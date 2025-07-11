@@ -1831,21 +1831,21 @@ def qtmexpand_cli():
 #################
 # OLC
 #################
-def olc_compact(olc_tokens):
-    olc_tokens = set(olc_tokens)  # Remove duplicates
+def olc_compact(olc_ids):
+    olc_ids = set(olc_ids)  # Remove duplicates
     # Main loop for compaction
     while True:
-        grouped_olc_tokens = defaultdict(set)
+        grouped_olc_ids = defaultdict(set)
         # Group cells by their parent
-        for olc_token in olc_tokens:
-            parent = olc.olc_parent(olc_token)
-            grouped_olc_tokens[parent].add(olc_token)
+        for olc_id in olc_ids:
+            parent = olc.olc_parent(olc_id)
+            grouped_olc_ids[parent].add(olc_id)
 
-        new_olc_tokens = set(olc_tokens)
+        new_olc_ids = set(olc_ids)
         changed = False
 
         # Check if we can replace children with parent
-        for parent, children in grouped_olc_tokens.items():
+        for parent, children in grouped_olc_ids.items():
             coord = olc.decode(parent)
             coord_len = coord.codeLength
             if coord_len <= 10:
@@ -1860,37 +1860,37 @@ def olc_compact(olc_tokens):
 
             # Check if the current children match the subcells at the next resolution
             if children == childcells_at_next_res:
-                new_olc_tokens.difference_update(children)  # Remove children
-                new_olc_tokens.add(parent)  # Add the parent
+                new_olc_ids.difference_update(children)  # Remove children
+                new_olc_ids.add(parent)  # Add the parent
                 changed = True  # A change occurred
 
         if not changed:
             break  # Stop if no more compaction is possible
-        olc_tokens = new_olc_tokens  # Continue compacting
+        olc_ids = new_olc_ids  # Continue compacting
 
-    return sorted(olc_tokens)  # Sorted for consistency
+    return sorted(olc_ids)  # Sorted for consistency
 
 
-def olccompact(geojson_data, olc_token=None):
-    if not olc_token:
-        olc_token = "olc"
+def olccompact(geojson_data, olc_id=None):
+    if not olc_id:
+        olc_id = "olc"
     try:
-        olc_tokens = [
-            feature["properties"][olc_token]
+        olc_ids = [
+            feature["properties"][olc_id]
             for feature in geojson_data.get("features", [])
-            if olc_token in feature.get("properties", {})
+            if olc_id in feature.get("properties", {})
         ]
-        if not olc_tokens:
-            print(f"No OLC Tokens found in <{olc_token}> field.")
+        if not olc_ids:
+            print(f"No OLC Tokens found in <{olc_id}> field.")
             return
-        olc_tokens_compact = olc_compact(olc_tokens)
+        olc_ids_compact = olc_compact(olc_ids)
     except Exception:
         raise Exception("Compact cells failed. Please check your OLC Token field.")
 
-    if olc_tokens_compact:
+    if olc_ids_compact:
         olc_features = []
-        for olc_token_compact in tqdm(olc_tokens_compact, desc="Compacting cells "):
-            coord = olc.decode(olc_token_compact)
+        for olc_id_compact in tqdm(olc_ids_compact, desc="Compacting cells "):
+            coord = olc.decode(olc_id_compact)
             # Create the bounding box coordinates for the polygon
             min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
             max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
@@ -1907,7 +1907,7 @@ def olccompact(geojson_data, olc_token=None):
                 ]
             )
             olc_feature = graticule_dggs_to_feature(
-                "olc", olc_token_compact, cell_resolution, cell_polygon
+                "olc", olc_id_compact, cell_resolution, cell_polygon
             )
             olc_features.append(olc_feature)
 
@@ -1963,33 +1963,33 @@ def olc_expand(olc_ids, resolution):
     return expand_cells
 
 
-def olcexpand(geojson_data, resolution, olc_token=None):
-    if not olc_token:
-        olc_token = "olc"
-    olc_tokens_expand = []
+def olcexpand(geojson_data, resolution, olc_id=None):
+    if not olc_id:
+        olc_id = "olc"
+    olc_ids_expand = []
     try:
-        olc_tokens = [
-            feature["properties"][olc_token]
+        olc_ids = [
+            feature["properties"][olc_id]
             for feature in geojson_data.get("features", [])
-            if olc_token in feature.get("properties", {})
+            if olc_id in feature.get("properties", {})
         ]
-        olc_tokens = list(set(olc_tokens))
-        if not olc_tokens:
-            print(f"No OLC Tokens found in <{olc_token}> field.")
+        olc_ids = list(set(olc_ids))
+        if not olc_ids:
+            print(f"No OLC Tokens found in <{olc_id}> field.")
             return
-        max_res = max(olc.decode(olc_token).codeLength for olc_token in olc_tokens)
+        max_res = max(olc.decode(olc_id).codeLength for olc_id in olc_ids)
         if resolution <= max_res:
             print(f"Target expand resolution ({resolution}) must > {max_res}.")
             return
 
-        olc_tokens_expand = olc_expand(olc_tokens, resolution)
+        olc_ids_expand = olc_expand(olc_ids, resolution)
     except Exception:
         raise Exception("Expand cells failed. Please check your OLC Token field.")
 
-    if olc_tokens_expand:
+    if olc_ids_expand:
         olc_features = []
-        for olc_token_expand in tqdm(olc_tokens_expand, desc="Expanding cells "):
-            coord = olc.decode(olc_token_expand)
+        for olc_id_expand in tqdm(olc_ids_expand, desc="Expanding cells "):
+            coord = olc.decode(olc_id_expand)
             # Create the bounding box coordinates for the polygon
             min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
             max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
@@ -2005,7 +2005,7 @@ def olcexpand(geojson_data, resolution, olc_token=None):
                 ]
             )
             olc_feature = graticule_dggs_to_feature(
-                "olc", olc_token_expand, cell_resolution, cell_polygon
+                "olc", olc_id_expand, cell_resolution, cell_polygon
             )
             olc_features.append(olc_feature)
 

@@ -4,11 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "vgrid"
-version = "1.3.12"
+version = "1.3.14"
 description = "Vgrid - DGGS and Cell-based Geocoding Utilites"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
+keywords = ["Vgrid", "DGGS", "Cell-based Geocoding"]
 authors = [
     {name = "Thang Quach", email = "quachdongthang@gmail.com"}
 ]
@@ -23,7 +24,9 @@ dependencies = [
     "future",
     "texttable",
     "rasterio",
-    "requests"
+    "requests",
+    "fiona",
+    "pyproj"
 ]
 
 [project.scripts]
@@ -201,7 +204,35 @@ dggridfix = "vgrid.correction.dggridfix:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["vgrid"]
-include-package-data = true 
+include-package-data = true
+exclude = [
+    "docs",
+    "site",
+    "references", 
+    "data",
+    "meta-backup.yaml",
+    "requirements_docs.txt",
+    ".github",
+    ".gitignore",
+    ".gitattributes",
+    ".pypirc",
+    ".git"
+]
+
+[tool.hatch.build.targets.sdist]
+exclude = [
+    "docs",
+    "site",
+    "references",
+    "data", 
+    "meta-backup.yaml",
+    "requirements_docs.txt",
+    ".github",
+    ".gitignore",
+    ".gitattributes",
+    ".pypirc",
+    ".git"
+]
 
 [project.optional-dependencies]
 dev = [
