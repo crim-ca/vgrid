@@ -32,4 +32,4 @@ jobs:
                   uv pip install .
 
             - name: Test import
-              run: uv run python -c "import vgridpandas; print('vgridpandas import successful')"
+              run: uv run python -c "import vgrid; print('vgrid import successful')"
