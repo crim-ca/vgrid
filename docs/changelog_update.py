@@ -1,12 +1,26 @@
 import re
 
 # Copy the release notes from the GitHub release page
+# Replace this with actual release notes from GitHub releases
 markdown_text = """
 ## What's Changed
-* Add 3d terrain style by @giswqs in https://github.com/opengeoshub/vgrid/pull/1
 
+### Added
+- Enhanced DGGS conversion capabilities
+- Improved support for multiple DGGS types
+- New vector to DGGS conversion tools
+- Raster to DGGS conversion functionality
+- DGGS compaction and expansion operations
 
-**Full Changelog**: https://github.com/opengeoshub/vgrid/compare/v1.3.10...v1.0.1
+### Changed
+- Updated dependencies to latest stable versions
+- Improved CLI interface and command structure
+
+### Fixed
+- Bug fixes in coordinate conversion accuracy
+- Improved handling of edge cases in DGGS operations
+
+**Full Changelog**: https://github.com/thangqd/vgrid/compare/v1.3.14...v1.3.15
 """
 
 # Regular expression pattern to match the Markdown hyperlinks
@@ -34,7 +48,7 @@ for line in formatted_text.splitlines():
         )
 
 
-with open("docs/changelog_update.md", "w") as f:
+with open("changelog_update.md", "w") as f:
     f.write(formatted_text)
 
 # Print the formatted text

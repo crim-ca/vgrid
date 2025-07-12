@@ -1,7 +1,7 @@
-site_name: Vgrid
-site_description: A Python package for working with popular DGGS
+site_name: Vgrid DGGS
+site_description: A Python package for working with popular geodesic DGGS and graticule_based DGGS 
 site_author: Thang Quach
-site_url: https://vgrid.vn
+site_url: https://vgrid.gishub.vn
 
 repo_url: https://github.com/opengeoshub/vgrid
 
@@ -44,9 +44,6 @@ plugins:
               python:
                   options:
                       docstring_style: google
-                  rendering:
-                      show_root_heading: true
-                      show_source: false
 
     # - git-revision-date
     # - git-revision-date-localized:
@@ -57,14 +54,15 @@ plugins:
     - mkdocs-jupyter:
           include_source: True
           ignore_h1_titles: True
-          execute: True
+          execute: False
           allow_errors: false
-          ignore: ["conf.py", "data/README.md", "usage.md"]
+          ignore: ["usage.md"]
           execute_ignore:
               [
                   "changelog_update.py",
-                  "notebooks/00_intro.ipynb",
               ]
+          # Uncomment and modify the line below to execute only specific notebooks
+          # execute_include: ["notebooks/00_intro.ipynb", "notebooks/01_h3.ipynb"]
 
 markdown_extensions:
     - admonition
@@ -87,17 +85,17 @@ extra:
 
 nav:
     - Home: index.md
-    - Book: https://book.opengeoshub.vn
     - Installation: installation.md
-    - Get Started: get-started.md
     - Usage: notebooks/00_intro.ipynb
-    - Web App: https://vgrid.vn
     - Tutorials: tutorials.md
     - Contributing: contributing.md
-    - FAQ: faq.md
     - Changelog: changelog.md
     - Report Issues: https://github.com/opengeoshub/vgrid/issues
     - API Reference:
-          - dggsconversion: dggsconversion.md
+          - DGGS Conversion: conversion.md
+          - DGGS Generator: generator.md
+          - DGGS Resampling: resampling.md
+          - DGGS Statistics: stats.md
     - Notebooks:
-          - notebooks/00_intro.ipynb   
+          - notebooks/00_intro.ipynb
+          - notebooks/01_h3.ipynb
