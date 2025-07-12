@@ -11,7 +11,8 @@ The key functionality of the vgrid Python package is organized into nine modules
 | conversion | Convert latlon to DGGS, geojson to DGGS, raster to DGGS, CSV to DGGS, compact, expand DGGS |
 | generator  | Generate DGGS at a specfic bounding box and resolution                                     |
 | resampling | Resampling different DGGS                                                                  |
-| binning    | Point binning to DGGS                                                                      |
+| binning    | Aggregate points into DGGS cells, supporting common statistics like count, min, max,       |
+|            | and category-based groups                                                                  |
 
 ## Launch Jupyter notebook
 
@@ -19,4 +20,6 @@ The key functionality of the vgrid Python package is organized into nine modules
 conda activate env_name
 jupyter notebook
 ```
+
+
 
