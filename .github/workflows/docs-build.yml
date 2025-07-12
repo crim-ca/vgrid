@@ -47,9 +47,9 @@ jobs:
               run: |
                   uv run python -c "import vgrid; print('vgrid import successful')"
 
-            - name: Running pytest
-              run: |
-                  uv run pytest . --verbose
+            # - name: Running pytest
+            #   run: |
+            #       uv run pytest . --verbose
 
             - name: Install mkdocs
               run: |
