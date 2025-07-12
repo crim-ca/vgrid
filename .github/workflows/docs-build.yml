@@ -45,7 +45,7 @@ jobs:
 
             - name: Test import
               run: |
-                  uv run python -c "import vgridpandas; print('vgridpandas import successful')"
+                  uv run python -c "import vgrid; print('vgrid import successful')"
 
             - name: Running pytest
               run: |
