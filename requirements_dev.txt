@@ -10,3 +10,5 @@ rasterio
 requests
 fiona
 pyproj
+gdown
+pyarrow

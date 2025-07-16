@@ -79,7 +79,61 @@ def generate_grid_resample(resolution, geojson_features):
     return {"type": "FeatureCollection", "features": tilecode_features}
 
 
-def main():
+def convert_tilecodegrid_output_format(tilecode_features, output_format=None, output_path=None, resolution=None):
+    if not tilecode_features:
+        return []
+    def default_path(ext):
+        return f"tilecode_grid_{resolution}.{ext}" if resolution is not None else f"tilecode_grid.{ext}"
+    import geopandas as gpd
+    import pandas as pd
+    from shapely.geometry import shape
+    if output_format is None:
+        return [f["properties"]["tilecode"] for f in tilecode_features["features"]]
+    elif output_format == "geo":
+        return [shape(f["geometry"]) for f in tilecode_features["features"]]
+    elif output_format == "gpd":
+        gdf = gpd.GeoDataFrame.from_features(tilecode_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        return gdf
+    elif output_format == "csv":
+        gdf = gpd.GeoDataFrame.from_features(tilecode_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("csv")
+        gdf.to_csv(output_path, index=False)
+        return output_path
+    elif output_format == "geojson":
+        if output_path is None:
+            output_path = default_path("geojson")
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(tilecode_features, f)
+        return output_path
+    elif output_format == "shapefile":
+        gdf = gpd.GeoDataFrame.from_features(tilecode_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("shp")
+        gdf.to_file(output_path, driver="ESRI Shapefile")
+        return output_path
+    elif output_format == "gpkg":
+        gdf = gpd.GeoDataFrame.from_features(tilecode_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("gpkg")
+        gdf.to_file(output_path, driver="GPKG")
+        return output_path
+    elif output_format == "parquet":
+        gdf = gpd.GeoDataFrame.from_features(tilecode_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("parquet")
+        gdf.to_parquet(output_path, index=False)
+        return output_path
+    else:
+        raise ValueError(f"Unsupported output_format: {output_format}")
+
+
+def tilecodegrid_cli():
     parser = argparse.ArgumentParser(description="Generate Tilecode DGGS.")
     parser.add_argument(
         "-r", "--resolution", type=int, required=True, help="resolution [0..26]"
@@ -91,34 +145,51 @@ def main():
         nargs=4,
         help="Bounding box in the format: min_lon min_lat max_lon max_lat (default is the whole world)",
     )
-
+    parser.add_argument(
+        "-f",
+        "--format",
+        type=str,
+        choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
+        default=None,
+        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of Tilecode IDs)",
+    )
+    parser.add_argument(
+        "-o", "--output", type=str, help="Output file path (optional)", default=None
+    )
     args = parser.parse_args()
+    if args.format == "None":
+        args.format = None
     resolution = args.resolution
     bbox = args.bbox if args.bbox else [-180.0, -85.05112878, 180.0, 85.05112878]
-
     if resolution < 0 or resolution > 26:
         print("Please select a resolution in [0..26] range and try again ")
         return
-
     if bbox == [-180.0, -85.05112878, 180.0, 85.05112878]:
         num_cells = 4**resolution
         if num_cells > max_cells:
-            print(
-                f"Resolution {resolution} will generate {num_cells} cells "
-                f"which exceeds the limit of {max_cells}."
-            )
+            print(f"Resolution {resolution} will generate {num_cells} cells "
+                  f"which exceeds the limit of {max_cells}.")
             print("Please select a smaller resolution and try again.")
             return
-
-    geojson_features = generate_grid(resolution, bbox)
-    if geojson_features:
-        # Define the GeoJSON file path
-        geojson_path = f"tilecode_grid_{resolution}.geojson"
-        with open(geojson_path, "w") as f:
-            json.dump(geojson_features, f, indent=2)
-
-        print(f"GeoJSON saved as {geojson_path}")
+    tilecode_features = generate_grid(resolution, bbox)
+    try:
+        result = convert_tilecodegrid_output_format(tilecode_features, args.format, args.output, resolution)
+        if result is None:
+            return
+        if args.format is None:
+            print(result)
+        elif args.format in ["geo", "gpd"]:
+            print(result)
+        elif args.format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+            print(f"Output saved as {result}")
+        elif args.format == "geojson" and isinstance(result, dict):
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"Output saved as {args.output}")
+    except ValueError as e:
+        print(f"Error: {str(e)}")
+        return
 
 
 if __name__ == "__main__":
-    main()
+    tilecodegrid_cli()

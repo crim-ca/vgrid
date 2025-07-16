@@ -6,7 +6,7 @@ import pandas as pd
 import geopandas as gpd
 from shapely.geometry import MultiPoint, MultiLineString, MultiPolygon
 from vgrid.conversion.latlon2dggs import latlon2mgrs
-from vgrid.conversion.dggs2geojson import mgrs2geojson
+from vgrid.conversion.dggs2geo.mgrs2geo import mgrs2geojson
 from vgrid.utils.geometry import (
     shortest_point_distance,
     shortest_polyline_distance,

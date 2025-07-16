@@ -10,7 +10,7 @@ from vgrid.generator.settings import geodesic_dggs_metrics, geodesic_dggs_to_fea
 from math import cos, radians
 from vgrid.utils.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.utils.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
-from vgrid.conversion.dggs2geojson import rhealpix_cell_to_polygon
+from vgrid.generator.settings import rhealpix_cell_to_polygon
 
 
 def get_nearest_rhealpix_resolution(raster_path):

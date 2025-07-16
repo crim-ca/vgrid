@@ -1,7 +1,20 @@
 from pyproj import Geod
-
+import geopandas as gpd
 geod = Geod(ellps="WGS84")
 from shapely.geometry import mapping
+from shapely.wkt import loads
+import platform 
+from vgrid.utils.rhealpixdggs.utils import my_round
+from shapely.geometry import Polygon
+from vgrid.utils.antimeridian import fix_polygon
+
+if platform.system() == "Windows":
+    from vgrid.utils.eaggr.enums.shape_string_format import ShapeStringFormat
+    from vgrid.utils.eaggr.eaggr import Eaggr
+    from vgrid.utils.eaggr.enums.model import Model
+    isea4t_dggs = Eaggr(Model.ISEA4T)
+    isea3h_dggs = Eaggr(Model.ISEA3H)
+    
 
 max_cells = 1_000_000
 chunk_size = 100_000
@@ -53,6 +66,83 @@ isea3h_base_cells = [
     "19000,0",
 ]
 
+def fix_h3_antimeridian_cells(hex_boundary, threshold=-128):
+    if any(lon < threshold for _, lon in hex_boundary):
+        # Adjust all longitudes accordingly
+        return [(lat, lon - 360 if lon > 0 else lon) for lat, lon in hex_boundary]
+    return hex_boundary
+
+
+# Function to filter cells crossing the antimeridian
+def fix_rhealpix_antimeridian_cells(boundary, threshold=-128):
+    if any(lon < threshold for lon, _ in boundary):
+        return [(lon - 360 if lon > 0 else lon, lat) for lon, lat in boundary]
+    return boundary
+
+def rhealpix_cell_to_polygon(cell):
+    vertices = [
+        tuple(my_round(coord, 14) for coord in vertex)
+        for vertex in cell.vertices(plane=False)
+    ]
+    if vertices[0] != vertices[-1]:
+        vertices.append(vertices[0])
+    vertices = fix_rhealpix_antimeridian_cells(vertices)
+    return Polygon(vertices)
+
+
+def fix_isea4t_wkt(isea4t_wkt):
+    # Extract the coordinate section
+    coords_section = isea4t_wkt[isea4t_wkt.index("((") + 2 : isea4t_wkt.index("))")]
+    coords = coords_section.split(",")
+    # Append the first point to the end if not already closed
+    if coords[0] != coords[-1]:
+        coords.append(coords[0])
+    fixed_coords = ", ".join(coords)
+    return f"POLYGON (({fixed_coords}))"
+
+
+def fix_isea4t_antimeridian_cells(isea4t_boundary, threshold=-100):
+    """
+    Adjusts polygon coordinates to handle antimeridian crossings.
+    """
+    lon_lat = [(float(lon), float(lat)) for lon, lat in isea4t_boundary.exterior.coords]
+
+    if any(lon < threshold for lon, _ in lon_lat):
+        adjusted_coords = [(lon - 360 if lon > 0 else lon, lat) for lon, lat in lon_lat]
+    else:
+        adjusted_coords = lon_lat
+
+    return Polygon(adjusted_coords)
+
+def isea4t_cell_to_polygon(isea4t_cell):
+    cell_to_shp = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
+        isea4t_cell, ShapeStringFormat.WKT
+    )
+    cell_to_shp_fixed = fix_isea4t_wkt(cell_to_shp)
+    cell_polygon = loads(cell_to_shp_fixed)
+    return cell_polygon
+
+
+def isea3h_cell_to_polygon(isea3h_id):
+    if platform.system() == "Windows":
+        cell_to_shape = isea3h_dggs.convert_dggs_cell_outline_to_shape_string(
+            isea3h_id, ShapeStringFormat.WKT
+        )
+        if cell_to_shape:
+            coordinates_part = cell_to_shape.replace("POLYGON ((", "").replace("))", "")
+            coordinates = []
+            for coord_pair in coordinates_part.split(","):
+                lon, lat = map(float, coord_pair.strip().split())
+                coordinates.append([lon, lat])
+
+            # Ensure the polygon is closed (first and last point must be the same)
+            if coordinates[0] != coordinates[-1]:
+                coordinates.append(coordinates[0])
+
+        cell_polygon = Polygon(coordinates)
+        fixed_polygon = fix_polygon(cell_polygon)
+        return fixed_polygon
+
 
 def graticule_dggs_metrics(cell_polygon):
     min_lon, min_lat, max_lon, max_lat = cell_polygon.bounds
@@ -97,7 +187,6 @@ def graticule_dggs_to_feature(dggs_name, cell_id, resolution, cell_polygon):
         },
     }
     return feature
-
 
 # Convert Geodesic DGGS cell to GeoJSON feature
 def geodesic_dggs_to_feature(dggs_name, cell_id, resolution, cell_polygon, num_edges):

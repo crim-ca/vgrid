@@ -21,14 +21,13 @@ if is_windows():
     from vgrid.utils.eaggr.shapes.lat_long_point import LatLongPoint
     from vgrid.stats.isea3hstats import isea3h_metrics
     from vgrid.generator.isea3hgrid import (
-        isea3h_cell_to_polygon,
         isea3h_res_accuracy_dict,
         isea3h_accuracy_res_dict,
         get_isea3h_children_cells_within_bbox,
     )
     from vgrid.conversion.dggscompact import isea3h_compact
-    from vgrid.generator.settings import geodesic_dggs_to_feature
-
+    from vgrid.generator.settings import geodesic_dggs_to_feature,isea3h_cell_to_polygon
+    isea3h_dggs = Eaggr(Model.ISEA3H)
 
 def validate_isea3h_resolution(resolution):
     """
@@ -102,7 +101,7 @@ def point2isea3h(
     accuracy = isea3h_res_accuracy_dict.get(resolution)
     lat_long_point = LatLongPoint(point.y, point.x, accuracy)
     isea3h_cell = isea3h_dggs.convert_point_to_dggs_cell(lat_long_point)
-    cell_polygon = isea3h_cell_to_polygon(isea3h_dggs, isea3h_cell)
+    cell_polygon = isea3h_cell_to_polygon(isea3h_cell)
     if cell_polygon:
         isea3h_id = isea3h_cell.get_cell_id()
         cell_resolution = resolution
@@ -180,10 +179,10 @@ def polyline2isea3h(
             isea3h_dggs, bounding_cell.get_cell_id(), bounding_box, resolution
         )
         if compact:
-            bounding_child_cells = isea3h_compact(isea3h_dggs, bounding_child_cells)
+            bounding_child_cells = isea3h_compact(bounding_child_cells)
         for child in bounding_child_cells:
             isea3h_cell = DggsCell(child)
-            cell_polygon = isea3h_cell_to_polygon(isea3h_dggs, isea3h_cell)
+            cell_polygon = isea3h_cell_to_polygon(isea3h_cell)
             if cell_polygon.intersects(polyline):
                 isea3h_id = isea3h_cell.get_cell_id()
                 isea3h2point = isea3h_dggs.convert_dggs_cell_to_point(isea3h_cell)
@@ -263,10 +262,10 @@ def polygon2isea3h(
             isea3h_dggs, bounding_cell.get_cell_id(), bounding_box, resolution
         )
         if compact:
-            bounding_child_cells = isea3h_compact(isea3h_dggs, bounding_child_cells)
+            bounding_child_cells = isea3h_compact(bounding_child_cells)
         for child in bounding_child_cells:
             isea3h_cell = DggsCell(child)
-            cell_polygon = isea3h_cell_to_polygon(isea3h_dggs, isea3h_cell)
+            cell_polygon = isea3h_cell_to_polygon(isea3h_cell)
             if check_predicate(cell_polygon, polygon, predicate):
                 isea3h_id = isea3h_cell.get_cell_id()
                 isea3h2point = isea3h_dggs.convert_dggs_cell_to_point(isea3h_cell)
@@ -320,7 +319,6 @@ def geometry2isea3h(
     elif not isinstance(properties_list, list):
         properties_list = [properties_list for _ in geometries]
 
-    isea3h_dggs = Eaggr(Model.ISEA3H)
     isea3h_features = []
     # Collect all points, polylines, and polygons for topology preservation if needed
     all_points = None

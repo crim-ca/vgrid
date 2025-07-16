@@ -135,7 +135,61 @@ def generate_grid_within_bbox(resolution, bbox):
         return {"type": "FeatureCollection", "features": ease_features}
 
 
-def main():
+def convert_easegrid_output_format(ease_features, output_format=None, output_path=None, resolution=None):
+    if not ease_features:
+        return []
+    def default_path(ext):
+        return f"ease_grid_{resolution}.{ext}" if resolution is not None else f"ease_grid.{ext}"
+    import geopandas as gpd
+    import pandas as pd
+    from shapely.geometry import shape
+    if output_format is None:
+        return [f["properties"]["ease"] for f in ease_features["features"]]
+    elif output_format == "geo":
+        return [shape(f["geometry"]) for f in ease_features["features"]]
+    elif output_format == "gpd":
+        gdf = gpd.GeoDataFrame.from_features(ease_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        return gdf
+    elif output_format == "csv":
+        gdf = gpd.GeoDataFrame.from_features(ease_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("csv")
+        gdf.to_csv(output_path, index=False)
+        return output_path
+    elif output_format == "geojson":
+        if output_path is None:
+            output_path = default_path("geojson")
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(ease_features, f)
+        return output_path
+    elif output_format == "shapefile":
+        gdf = gpd.GeoDataFrame.from_features(ease_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("shp")
+        gdf.to_file(output_path, driver="ESRI Shapefile")
+        return output_path
+    elif output_format == "gpkg":
+        gdf = gpd.GeoDataFrame.from_features(ease_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("gpkg")
+        gdf.to_file(output_path, driver="GPKG")
+        return output_path
+    elif output_format == "parquet":
+        gdf = gpd.GeoDataFrame.from_features(ease_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("parquet")
+        gdf.to_parquet(output_path, index=False)
+        return output_path
+    else:
+        raise ValueError(f"Unsupported output_format: {output_format}")
+
+
+def easegrid_cli():
     parser = argparse.ArgumentParser(description="Generate EASE-DGGS DGGS.")
     parser.add_argument(
         "-r", "--resolution", type=int, required=True, help="resolution [0..6]"
@@ -147,44 +201,60 @@ def main():
         nargs=4,
         help="Bounding box in the format: min_lon min_lat max_lon max_lat (default is the whole world)",
     )
-
+    parser.add_argument(
+        "-f",
+        "--format",
+        type=str,
+        choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
+        default=None,
+        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of EASE IDs)",
+    )
+    parser.add_argument(
+        "-o", "--output", type=str, help="Output file path (optional)", default=None
+    )
     args = parser.parse_args()
+    if args.format == "None":
+        args.format = None
     resolution = args.resolution
     bbox = (
         args.bbox
         if args.bbox
         else [min_longitude, min_lattitude, max_longitude, max_latitude]
     )
-
     if resolution < 0 or resolution > 6:
         print("Please select a resolution in [0..6] range and try again")
         return
-
     if bbox == [min_longitude, min_lattitude, max_longitude, max_latitude]:
         level_spec = levels_specs[resolution]
         n_row = level_spec["n_row"]
         n_col = level_spec["n_col"]
         total_cells = n_row * n_col
-
         print(f"Resolution {resolution} will generate {total_cells} cells ")
         if total_cells > max_cells:
             print(f"which exceeds the limit of {max_cells}.")
             print("Please select a smaller resolution and try again.")
             return
-        # Start generating and saving the grid in chunks
-        geojson_features = generate_grid(resolution)
-
+        ease_features = generate_grid(resolution)
     else:
-        geojson_features = generate_grid_within_bbox(resolution, bbox)
-
-    if geojson_features:
-        # Define the GeoJSON file path
-        geojson_path = f"ease_grid_{resolution}.geojson"
-        with open(geojson_path, "w") as f:
-            json.dump(geojson_features, f, indent=2)
-
-        print(f"GeoJSON saved as {geojson_path}")
+        ease_features = generate_grid_within_bbox(resolution, bbox)
+    try:
+        result = convert_easegrid_output_format(ease_features, args.format, args.output, resolution)
+        if result is None:
+            return
+        if args.format is None:
+            print(result)
+        elif args.format in ["geo", "gpd"]:
+            print(result)
+        elif args.format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+            print(f"Output saved as {result}")
+        elif args.format == "geojson" and isinstance(result, dict):
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"Output saved as {args.output}")
+    except ValueError as e:
+        print(f"Error: {str(e)}")
+        return
 
 
 if __name__ == "__main__":
-    main()
+    easegrid_cli()

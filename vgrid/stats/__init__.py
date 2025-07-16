@@ -6,12 +6,16 @@ discrete global grid systems (DGGS), including cell counts, areas, and edge leng
 """
 
 # DGGS statistics functions
+import platform
+
 from .h3stats import h3_stats
 from .s2stats import s2_metrics, s2_stats
 from .rhealpixstats import rhealpix_metrics, rhealpix_stats
-from .isea4tstats import isea4t_metrics, isea4t_stats
-from .isea3hstats import isea3h_metrics, isea3h_stats
-from .easestats import ease_metrics, ease_stats
+# if platform.system() == "Windows":
+    # Temporarily commented out to avoid circular import
+    # from .isea4tstats import isea4t_metrics, isea4t_stats
+    # from .isea3hstats import isea3h_metrics, isea3h_stats
+from .easestats import ease_stats
 from .qtmstats import qtm_metrics, qtm_stats
 from .olcstats import olc_metrics, olc_stats
 from .geohashstats import geohash_metrics, geohash_stats
@@ -32,12 +36,11 @@ __all__ = [
     's2_metrics', 's2_stats',
     # RHEALPix statistics
     'rhealpix_metrics', 'rhealpix_stats',
-    # ISEA4T statistics
-    'isea4t_metrics', 'isea4t_stats',
+    # ISEA4T statistics - temporarily disabled due to circular import
     # ISEA3H statistics
-    'isea3h_metrics', 'isea3h_stats',
+    # 'isea3h_metrics', 'isea3h_stats',
     # EASE statistics
-    'ease_metrics', 'ease_stats',
+    'ease_stats',
     # QTM statistics
     'qtm_metrics', 'qtm_stats',
     # OLC statistics

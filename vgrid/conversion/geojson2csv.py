@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Dict, Any
 from io import StringIO
 from urllib.parse import urlparse
-from vgrid.utils.download import is_url, read_geojson_file
+from vgrid.utils.download import read_geojson_file, is_url
 
 
 def extract_coordinates(geometry: Dict[str, Any]) -> Dict[str, float]:

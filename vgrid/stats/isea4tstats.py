@@ -1,11 +1,11 @@
 import locale
 import argparse
 import csv
+import math
 from shapely.wkt import loads
 from vgrid.conversion.latlon2dggs import latlon2isea4t
 from texttable import Texttable
 import platform
-import math
 from pyproj import Geod
 
 geod = Geod(ellps="WGS84")
@@ -17,7 +17,7 @@ if platform.system() == "Windows":
     from vgrid.utils.eaggr.eaggr import Eaggr
     from vgrid.utils.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.utils.eaggr.enums.model import Model
-
+    isea4t_dggs = Eaggr(Model.ISEA4T)
 
 def fix_eaggr_wkt(eaggr_wkt):
     # Extract the coordinate section
@@ -30,7 +30,7 @@ def fix_eaggr_wkt(eaggr_wkt):
     return f"POLYGON (({fixed_coords}))"
 
 
-def isea4t_metrics(isea4t_dggs, res):
+def isea4t_metrics(res):
     num_cells = 20 * (4**res)
     lat, lon = 10.775275567242561, 106.70679737574993
     eaggr_cell = DggsCell(latlon2isea4t(lat, lon, res))
@@ -58,7 +58,7 @@ def isea4t_metrics(isea4t_dggs, res):
     # return num_cells, avg_edge_length, avg_area
 
 
-def isea4t_stats(isea4t_dggs, output_file=None):
+def isea4t_stats(output_file=None):
     min_res = 0
     max_res = 39
     t = Texttable()
@@ -91,16 +91,12 @@ def isea4t_stats(isea4t_dggs, output_file=None):
 
             # Iterate through resolutions and write rows to the CSV file
             for res in range(min_res, max_res):
-                num_cells, avg_edge_length, avg_area = isea4t_metrics(
-                    isea4t_dggs, res
-                )
+                num_cells, avg_edge_length, avg_area = isea4t_metrics(res)
                 writer.writerow([res, num_cells, avg_edge_length, avg_area, accuracy])
         print(f"OpenEAGGGR ISEA4T stats saved to {output_file}.")
     else:
         for res in range(min_res, max_res + 1):
-            num_cells, avg_edge_length, avg_area = isea4t_metrics(
-                isea4t_dggs, res
-            )
+            num_cells, avg_edge_length, avg_area = isea4t_metrics(res)
             formatted_num_cells = locale.format_string("%d", num_cells, grouping=True)
             formatted_edge_length = locale.format_string(
                 "%.5f", avg_edge_length, grouping=True
@@ -130,10 +126,9 @@ def main():
     parser.add_argument("-o", "--output", help="Output CSV file name.")
     args = parser.parse_args()
 
-    if platform.system() == "Windows":
-        isea4t_dggs = Eaggr(Model.ISEA4T)
+    if platform.system() == "Windows":        
         # Call the function with the provided output file (if any)
-        isea4t_stats(isea4t_dggs, args.output)
+        isea4t_stats(args.output)
 
 
 if __name__ == "__main__":

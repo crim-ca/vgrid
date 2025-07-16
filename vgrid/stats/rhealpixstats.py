@@ -16,7 +16,7 @@ def rhealpix_metrics(res):
     return num_cells, avg_edge_length, avg_area
 
 
-def rheapix_stats(output_file=None):
+def rhealpix_stats(output_file=None):
     min_res = 0
     max_res = 15
     # Create a Texttable object for displaying in the terminal
@@ -68,7 +68,7 @@ def main():
     args = parser.parse_args()
 
     # Call the function with the provided output file (if any)
-    rheapix_stats(args.output)
+    rhealpix_stats(args.output)
 
 
 if __name__ == "__main__":

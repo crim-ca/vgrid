@@ -105,8 +105,62 @@ def generate_grid(gzd, resolution):  # Define the UTM CRS
     return {"type": "FeatureCollection", "features": mgrs_features}
 
 
-def main():
-    # Set up argument parser
+def convert_mgrsgrid_output_format(mgrs_features, output_format=None, output_path=None, resolution=None, gzd=None):
+    if not mgrs_features:
+        return []
+    def default_path(ext):
+        base = f"mgrs_grid_{gzd}_{resolution}" if gzd is not None else f"mgrs_grid_{resolution}"
+        return f"{base}.{ext}"
+    import geopandas as gpd
+    import pandas as pd
+    from shapely.geometry import shape
+    if output_format is None:
+        return [f["properties"]["mgrs"] for f in mgrs_features["features"]]
+    elif output_format == "geo":
+        return [shape(f["geometry"]) for f in mgrs_features["features"]]
+    elif output_format == "gpd":
+        gdf = gpd.GeoDataFrame.from_features(mgrs_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        return gdf
+    elif output_format == "csv":
+        gdf = gpd.GeoDataFrame.from_features(mgrs_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("csv")
+        gdf.to_csv(output_path, index=False)
+        return output_path
+    elif output_format == "geojson":
+        if output_path is None:
+            output_path = default_path("geojson")
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(mgrs_features, f)
+        return output_path
+    elif output_format == "shapefile":
+        gdf = gpd.GeoDataFrame.from_features(mgrs_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("shp")
+        gdf.to_file(output_path, driver="ESRI Shapefile")
+        return output_path
+    elif output_format == "gpkg":
+        gdf = gpd.GeoDataFrame.from_features(mgrs_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("gpkg")
+        gdf.to_file(output_path, driver="GPKG")
+        return output_path
+    elif output_format == "parquet":
+        gdf = gpd.GeoDataFrame.from_features(mgrs_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("parquet")
+        gdf.to_parquet(output_path, index=False)
+        return output_path
+    else:
+        raise ValueError(f"Unsupported output_format: {output_format}")
+
+
+def mgrsgrid_cli():
     parser = argparse.ArgumentParser(description="Generate MGRS DGGS.")
     parser.add_argument(
         "-r",
@@ -123,28 +177,47 @@ def main():
         required=True,
         help="GZD - Grid Zone Designator, e.g. 48P",
     )
-    # Parse the arguments
+    parser.add_argument(
+        "-f",
+        "--format",
+        type=str,
+        choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
+        default=None,
+        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of MGRS IDs)",
+    )
+    parser.add_argument(
+        "-o", "--output", type=str, help="Output file path (optional)", default=None
+    )
     args = parser.parse_args()
-
     gzd = args.gzd
     if not is_valid_gzd(gzd):
         print("Invalid GZD. Please input a valid GZD and try again.")
         return
-
     resolution = args.resolution
+    if args.format == "None":
+        args.format = None
     if resolution < 0 or resolution > 5:
         print("Please select a resolution in [0..5] range and try again ")
         return
-
-    geojson_features = generate_grid(gzd, resolution)
-
-    if geojson_features:
-        geojson_path = f"mgrs_grid_{gzd}_{resolution}.geojson"
-        with open(geojson_path, "w") as f:
-            json.dump(geojson_features, f, indent=2)
-
-        print(f"GeoJSON saved as {geojson_path}")
+    mgrs_features = generate_grid(gzd, resolution)
+    try:
+        result = convert_mgrsgrid_output_format(mgrs_features, args.format, args.output, resolution, gzd)
+        if result is None:
+            return
+        if args.format is None:
+            print(result)
+        elif args.format in ["geo", "gpd"]:
+            print(result)
+        elif args.format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+            print(f"Output saved as {result}")
+        elif args.format == "geojson" and isinstance(result, dict):
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"Output saved as {args.output}")
+    except ValueError as e:
+        print(f"Error: {str(e)}")
+        return
 
 
 if __name__ == "__main__":
-    main()
+    mgrsgrid_cli()

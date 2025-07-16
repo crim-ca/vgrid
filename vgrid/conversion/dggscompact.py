@@ -6,6 +6,7 @@ import os
 import argparse
 import requests
 from urllib.parse import urlparse
+from vgrid.utils.download import is_url, read_geojson_file
 
 from vgrid.utils import s2, olc, geohash, mercantile, tilecode
 from vgrid.utils import qtm
@@ -21,9 +22,8 @@ if platform.system() == "Windows":
     from vgrid.utils.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.utils.eaggr.enums.model import Model
     from vgrid.generator.isea4tgrid import fix_isea4t_wkt, fix_isea4t_antimeridian_cells
-
-if platform.system() == "Linux":
-    pass
+    isea4t_dggs = Eaggr(Model.ISEA4T)
+    isea3h_dggs = Eaggr(Model.ISEA3H)
 
 from vgrid.utils.easedggs.constants import levels_specs
 from vgrid.utils.easedggs.dggs.grid_addressing import grid_ids_to_geos
@@ -36,8 +36,10 @@ from vgrid.generator.settings import (
     graticule_dggs_to_feature,
     geodesic_dggs_to_feature,
     isea3h_accuracy_res_dict,
+    rhealpix_cell_to_polygon,
+    isea4t_cell_to_polygon,
+    isea3h_cell_to_polygon
 )
-from vgrid.conversion.dggs2geojson import rhealpix_cell_to_polygon
 from vgrid.utils.easedggs.dggs.hierarchy import _parent_to_children
 from vgrid.generator.geohashgrid import geohash_to_polygon
 from collections import defaultdict
@@ -46,6 +48,7 @@ from pyproj import Geod
 
 geod = Geod(ellps="WGS84")
 E = WGS84_ELLIPSOID
+rhealpix_dggs = RHEALPixDGGS()
 
 #################
 # H3
@@ -88,39 +91,6 @@ def h3compact(geojson_data, h3_id=None):
                 h3_features.append(h3_feature)
 
         return {"type": "FeatureCollection", "features": h3_features}
-
-
-def is_url(path):
-    """Check if the given path is a URL."""
-    try:
-        result = urlparse(path)
-        return all([result.scheme, result.netloc])
-    except Exception:
-        return False
-
-
-def read_geojson_file(geojson_path):
-    """Read GeoJSON from either a local file or URL."""
-    if is_url(geojson_path):
-        try:
-            response = requests.get(geojson_path)
-            response.raise_for_status()
-            return json.loads(response.text)
-        except requests.RequestException as e:
-            print(
-                f"Error: Failed to download GeoJSON from URL {geojson_path}: {str(e)}"
-            )
-            return None
-    else:
-        if not os.path.exists(geojson_path):
-            print(f"Error: The file {geojson_path} does not exist.")
-            return None
-        try:
-            with open(geojson_path, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception as e:
-            print(f"Error reading GeoJSON file: {e}")
-            return None
 
 
 def h3compact_cli():
@@ -446,7 +416,7 @@ def s2expand_cli():
 #################
 # rHEALPix
 #################
-def rhealpix_compact(rhealpix_dggs, rhealpix_ids):
+def rhealpix_compact(rhealpix_ids):
     rhealpix_ids = set(rhealpix_ids)  # Remove duplicates
 
     # Main loop for compaction
@@ -489,7 +459,7 @@ def rhealpix_compact(rhealpix_dggs, rhealpix_ids):
     return sorted(rhealpix_ids)  # Sorted for consistency
 
 
-def rhealpixcompact(rhealpix_dggs, geojson_data, rhealpix_id=None):
+def rhealpixcompact(geojson_data, rhealpix_id=None):
     if not rhealpix_id:
         rhealpix_id = "rhealpix"
     rhealpix_ids_compact = []
@@ -503,7 +473,7 @@ def rhealpixcompact(rhealpix_dggs, geojson_data, rhealpix_id=None):
             print(f"No rHEALPix IDs found in <{rhealpix_id}> field.")
             return
 
-        rhealpix_ids_compact = rhealpix_compact(rhealpix_dggs, rhealpix_ids)
+        rhealpix_ids_compact = rhealpix_compact(rhealpix_ids)
     except Exception:
         raise Exception("Compact cells failed. Please check your rHEALPix ID field.")
 
@@ -544,9 +514,7 @@ def rhealpixcompact_cli():
         help="Input rHEALPix in GeoJSON file path or URL",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="rHEALPix ID field")
-
-    rhealpix_dggs = RHEALPixDGGS()
-
+    
     args = parser.parse_args()
     geojson = args.geojson
     cellid = args.cellid
@@ -556,7 +524,7 @@ def rhealpixcompact_cli():
     if geojson_data is None:
         return
 
-    geojson_features = rhealpixcompact(rhealpix_dggs, geojson_data, cellid)
+    geojson_features = rhealpixcompact(geojson_data, cellid)
     if geojson_features:
         # Define the GeoJSON file path
         geojson_path = "rhealpix_compacted.geojson"
@@ -568,7 +536,7 @@ def rhealpixcompact_cli():
         print("rHEALPix compact failed.")
 
 
-def rhealpix_expand(rhealpix_dggs, rhealpix_ids, resolution):
+def rhealpix_expand(rhealpix_ids, resolution):
     expand_cells = []
     for rhealpix_id in rhealpix_ids:
         rhealpix_uids = (rhealpix_id[0],) + tuple(map(int, rhealpix_id[1:]))
@@ -584,7 +552,7 @@ def rhealpix_expand(rhealpix_dggs, rhealpix_ids, resolution):
     return expand_cells
 
 
-def get_rhealpix_resolution(rhealpix_dggs, rhealpix_id):
+def get_rhealpix_resolution(rhealpix_id):
     try:
         rhealpix_uids = (rhealpix_id[0],) + tuple(map(int, rhealpix_id[1:]))
         rhealpix_cell = rhealpix_dggs.cell(rhealpix_uids)
@@ -593,7 +561,7 @@ def get_rhealpix_resolution(rhealpix_dggs, rhealpix_id):
         raise ValueError(f"Invalid cell ID <{rhealpix_id}>: {e}")
 
 
-def rhealpixexpand(rhealpix_dggs, geojson_data, resolution, rhealpix_id=None):
+def rhealpixexpand(geojson_data, resolution, rhealpix_id=None):
     if not rhealpix_id:
         rhealpix_id = "rhealpix"
 
@@ -611,14 +579,14 @@ def rhealpixexpand(rhealpix_dggs, geojson_data, resolution, rhealpix_id=None):
             return
 
         max_res = max(
-            get_rhealpix_resolution(rhealpix_dggs, rhealpix_id)
+            get_rhealpix_resolution(rhealpix_id)
             for rhealpix_id in rhealpix_ids
         )
         if resolution <= max_res:
             print(f"Target expand resolution ({resolution}) must > {max_res}.")
             return
 
-        rhealpix_cells_expand = rhealpix_expand(rhealpix_dggs, rhealpix_ids, resolution)
+        rhealpix_cells_expand = rhealpix_expand(rhealpix_ids, resolution)
     except Exception:
         raise Exception("Expand cells failed. Please check your rHEALPix ID field.")
 
@@ -658,8 +626,6 @@ def rhealpixexpand_cli():
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="rHEALPix ID field")
 
-    rhealpix_dggs = RHEALPixDGGS()
-
     args = parser.parse_args()
     geojson = args.geojson
     resolution = args.resolution
@@ -674,7 +640,7 @@ def rhealpixexpand_cli():
     if geojson_data is None:
         return
 
-    geojson_features = rhealpixexpand(rhealpix_dggs, geojson_data, resolution, cellid)
+    geojson_features = rhealpixexpand(geojson_data, resolution, cellid)
     if geojson_features:
         # Define the GeoJSON file path
         geojson_path = f"rhealpix_{resolution}_expanded.geojson"
@@ -689,7 +655,7 @@ def rhealpixexpand_cli():
 #################
 # ISEA4T
 #################
-def get_isea4t_cell_children(isea4t_dggs, isea4t_cell, resolution):
+def get_isea4t_cell_children(isea4t_cell, resolution):
     if platform.system() == "Windows":
         """Recursively expands a DGGS cell until all children reach the desired resolution."""
         cell_id = isea4t_cell.get_cell_id()
@@ -705,13 +671,13 @@ def get_isea4t_cell_children(isea4t_dggs, isea4t_cell, resolution):
 
         for child in children:
             expanded_cells.extend(
-                get_isea4t_cell_children(isea4t_dggs, child, resolution)
+                get_isea4t_cell_children(child, resolution)
             )
 
         return expanded_cells
 
 
-def isea4t_compact(isea4t_dggs, isea4t_ids):
+def isea4t_compact(isea4t_ids):
     if platform.system() == "Windows":
         isea4t_ids = set(isea4t_ids)  # Remove duplicates
         # Main loop for compaction
@@ -748,7 +714,7 @@ def isea4t_compact(isea4t_dggs, isea4t_ids):
         return sorted(isea4t_ids)  # Sorted for consistency
 
 
-def isea4tcompact(isea4t_dggs, geojson_data, isea4t_id=None):
+def isea4tcompact(geojson_data, isea4t_id=None):
     if platform.system() == "Windows":
         if not isea4t_id:
             isea4t_id = "isea4t"
@@ -762,12 +728,12 @@ def isea4tcompact(isea4t_dggs, geojson_data, isea4t_id=None):
             if not isea4t_ids:
                 print(f"No ISEA4T IDs found in <{isea4t_id}> field.")
                 return
-            rhealpix_ids_compact = isea4t_compact(isea4t_dggs, isea4t_ids)
+            rhealpix_ids_compact = isea4t_compact(isea4t_ids)
         except Exception:
             raise Exception("Compact cells failed. Please check your ISEA4T ID field.")
 
         if rhealpix_ids_compact:
-            isea4t_ids_compact = isea4t_compact(isea4t_dggs, isea4t_ids)
+            isea4t_ids_compact = isea4t_compact(isea4t_ids)
             isea4t_features = []
             for isea4t_id_compact in tqdm(isea4t_ids_compact, desc="Compacting cells "):
                 isea4t_cell_compact = DggsCell(isea4t_id_compact)
@@ -815,9 +781,7 @@ def isea4tcompact_cli():
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="ISEA4T ID field")
 
-    if platform.system() == "Windows":
-        isea4t_dggs = Eaggr(Model.ISEA4T)
-    else:
+    if platform.system() != "Windows":
         print("ISEA4T DGGS conversion is only supported on Windows")
         return
 
@@ -830,7 +794,7 @@ def isea4tcompact_cli():
     if geojson_data is None:
         return
 
-    geojson_features = isea4tcompact(isea4t_dggs, geojson_data, cellid)
+    geojson_features = isea4tcompact(geojson_data, cellid)
     if geojson_features:
         # Define the GeoJSON file path
         geojson_path = "isea4t_compacted.geojson"
@@ -842,19 +806,19 @@ def isea4tcompact_cli():
         print("ISEA4T compact failed.")
 
 
-def isea4t_expand(isea4t_dggs, isea4t_ids, resolution):
+def isea4t_expand(isea4t_ids, resolution):
     """Expands a list of DGGS cells to the target resolution."""
     if platform.system() == "Windows":
         expand_cells = []
         for isea4t_id in isea4t_ids:
             isea4t_cell = DggsCell(isea4t_id)
             expand_cells.extend(
-                get_isea4t_cell_children(isea4t_dggs, isea4t_cell, resolution)
+                get_isea4t_cell_children(isea4t_cell, resolution)
             )
         return expand_cells
 
 
-def isea4texpand(isea4t_dggs, geojson_data, resolution, isea4t_id=None):
+def isea4texpand(geojson_data, resolution, isea4t_id=None):
     if platform.system() == "Windows":
         if not isea4t_id:
             isea4t_id = "isea4t"
@@ -875,7 +839,7 @@ def isea4texpand(isea4t_dggs, geojson_data, resolution, isea4t_id=None):
                 print(f"Target expand resolution ({resolution}) must > {max_res}.")
                 return
 
-            isea4t_cells_expand = isea4t_expand(isea4t_dggs, isea4t_ids, resolution)
+            isea4t_cells_expand = isea4t_expand(isea4t_ids, resolution)
         except Exception:
             raise Exception("Expand cells failed. Please check your ISEA4T ID field.")
 
@@ -927,9 +891,7 @@ def isea4texpand_cli():
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="ISEA4T ID field")
 
-    if platform.system() == "Windows":
-        isea4t_dggs = Eaggr(Model.ISEA4T)
-    else:
+    if platform.system() != "Windows":
         print("ISEA4T DGGS conversion is only supported on Windows")
         return
 
@@ -947,7 +909,7 @@ def isea4texpand_cli():
     if geojson_data is None:
         return
 
-    geojson_features = isea4texpand(isea4t_dggs, geojson_data, resolution, cellid)
+    geojson_features = isea4texpand(geojson_data, resolution, cellid)
     if geojson_features:
         # Define the GeoJSON file path
         geojson_path = f"isea4t_{resolution}_expanded.geojson"
@@ -962,7 +924,7 @@ def isea4texpand_cli():
 #################
 # ISEA3H
 #################
-def get_isea3h_cell_children(isea3h_dggs, isea3h_cell, resolution):
+def get_isea3h_cell_children(isea3h_cell, resolution):
     if platform.system() == "Windows":
         """Recursively expands a DGGS cell until all children reach the desired resolution."""
         isea3h2point = isea3h_dggs.convert_dggs_cell_to_point(isea3h_cell)
@@ -979,13 +941,13 @@ def get_isea3h_cell_children(isea3h_dggs, isea3h_cell, resolution):
 
         for child in children:
             expanded_cells.extend(
-                get_isea3h_cell_children(isea3h_dggs, child, resolution)
+                get_isea3h_cell_children(child, resolution)
             )
 
         return expanded_cells
 
 
-def isea3h_cell_to_polygon(isea3h_dggs, isea3h_cell):
+def isea3h_cell_to_polygon(isea3h_cell):
     if platform.system() == "Windows":
         cell_to_shape = isea3h_dggs.convert_dggs_cell_outline_to_shape_string(
             isea3h_cell, ShapeStringFormat.WKT
@@ -1006,7 +968,7 @@ def isea3h_cell_to_polygon(isea3h_dggs, isea3h_cell):
         return fixed_polygon
 
 
-def isea3h_compact(isea3h_dggs, isea3h_ids):
+def isea3h_compact(isea3h_ids):
     isea3h_ids = set(isea3h_ids)  # Remove duplicates
     cell_cache = {cell_id: DggsCell(cell_id) for cell_id in isea3h_ids}
 
@@ -1059,10 +1021,10 @@ def isea3h_compact(isea3h_dggs, isea3h_ids):
     return sorted(isea3h_ids)
 
 
-def get_isea3h_resolution(isea3h_dggs, isea3h_id):
+def get_isea3h_resolution(isea3h_id):
     try:
         isea3h_cell = DggsCell(isea3h_id)
-        cell_polygon = isea3h_cell_to_polygon(isea3h_dggs, isea3h_cell)
+        cell_polygon = isea3h_cell_to_polygon(isea3h_cell)
         cell_perimeter = abs(geod.geometry_area_perimeter(cell_polygon)[1])
 
         isea3h2point = isea3h_dggs.convert_dggs_cell_to_point(isea3h_cell)
@@ -1098,7 +1060,7 @@ def get_isea3h_resolution(isea3h_dggs, isea3h_id):
         raise ValueError(f"Invalid cell ID <{isea3h_id}> : {e}")
 
 
-def isea3hcompact(isea3h_dggs, geojson_data, isea3h_id=None):
+def isea3hcompact(geojson_data, isea3h_id=None):
     if platform.system() == "Windows":
         if not isea3h_id:
             isea3h_id = "isea3h"
@@ -1112,7 +1074,7 @@ def isea3hcompact(isea3h_dggs, geojson_data, isea3h_id=None):
             if not isea3h_ids:
                 print(f"No ISEA3H IDs found in <{isea3h_id}> field.")
                 return
-            isea3h_ids_compact = isea3h_compact(isea3h_dggs, isea3h_ids)
+            isea3h_ids_compact = isea3h_compact(isea3h_ids)
         except Exception:
             raise Exception("Compact cells failed. Please check your ISEA3H ID field.")
 
@@ -1121,7 +1083,7 @@ def isea3hcompact(isea3h_dggs, geojson_data, isea3h_id=None):
             for isea3h_id_compact in tqdm(isea3h_ids_compact, desc="Compacting cells "):
                 isea3h_cell = DggsCell(isea3h_id_compact)
 
-                cell_polygon = isea3h_cell_to_polygon(isea3h_dggs, isea3h_cell)
+                cell_polygon = isea3h_cell_to_polygon(isea3h_cell)
                 cell_centroid = cell_polygon.centroid
                 center_lat = round(cell_centroid.y, 7)
                 center_lon = round(cell_centroid.x, 7)
@@ -1190,9 +1152,7 @@ def isea3hcompact_cli():
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="ISEA3H ID field")
 
-    if platform.system() == "Windows":
-        isea3h_dggs = Eaggr(Model.ISEA3H)
-    else:
+    if platform.system() != "Windows":
         print("ISEA3H DGGS conversion is only supported on Windows")
         return
 
@@ -1205,7 +1165,7 @@ def isea3hcompact_cli():
     if geojson_data is None:
         return
 
-    geojson_features = isea3hcompact(isea3h_dggs, geojson_data, cellid)
+    geojson_features = isea3hcompact(geojson_data, cellid)
     if geojson_features:
         # Define the GeoJSON file path
         geojson_path = "isea3h_compacted.geojson"
@@ -1217,19 +1177,19 @@ def isea3hcompact_cli():
         print("ISEA3H compact failed.")
 
 
-def isea3h_expand(isea3h_dggs, isea3h_ids, resolution):
+def isea3h_expand(isea3h_ids, resolution):
     """Expands a list of DGGS cells to the target resolution."""
     if platform.system() == "Windows":
         expand_cells = []
         for isea3h_id in isea3h_ids:
             isea3h_cell = DggsCell(isea3h_id)
             expand_cells.extend(
-                get_isea3h_cell_children(isea3h_dggs, isea3h_cell, resolution)
+                get_isea3h_cell_children(isea3h_cell, resolution)
             )
         return expand_cells
 
 
-def isea3hexpand(isea3h_dggs, geojson_data, resolution, isea3h_id=None):
+def isea3hexpand(geojson_data, resolution, isea3h_id=None):
     if platform.system() == "Windows":
         if not isea3h_id:
             isea3h_id = "isea3h"
@@ -1245,14 +1205,14 @@ def isea3hexpand(isea3h_dggs, geojson_data, resolution, isea3h_id=None):
                 print(f"No ISEA3H IDs found in <{isea3h_id}> field.")
                 return
             max_res = max(
-                get_isea3h_resolution(isea3h_dggs, isea3h_id)
+                get_isea3h_resolution(isea3h_id)
                 for isea3h_id in isea3h_ids
             )
             if resolution <= max_res:
                 print(f"Target expand resolution ({resolution}) must > {max_res}.")
                 return
 
-            isea3h_cells_expand = isea3h_expand(isea3h_dggs, isea3h_ids, resolution)
+            isea3h_cells_expand = isea3h_expand(isea3h_ids, resolution)
         except Exception:
             raise Exception("Expand cells failed. Please check your ISEA3H ID field.")
 
@@ -1261,7 +1221,7 @@ def isea3hexpand(isea3h_dggs, geojson_data, resolution, isea3h_id=None):
             for isea3h_cell_expand in tqdm(
                 isea3h_cells_expand, desc="Expanding cells "
             ):
-                cell_polygon = isea3h_cell_to_polygon(isea3h_dggs, isea3h_cell_expand)
+                cell_polygon = isea3h_cell_to_polygon(isea3h_cell_expand)
 
                 isea3h_id = isea3h_cell_expand.get_cell_id()
                 cell_centroid = cell_polygon.centroid
@@ -1337,9 +1297,7 @@ def isea3hexpand_cli():
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="ISEA3H ID field")
 
-    if platform.system() == "Windows":
-        isea3h_dggs = Eaggr(Model.ISEA3H)
-    else:
+    if platform.system() != "Windows":
         print("ISEA3H DGGS conversion is only supported on Windows")
         return
 
@@ -1357,7 +1315,7 @@ def isea3hexpand_cli():
     if geojson_data is None:
         return
 
-    geojson_features = isea3hexpand(isea3h_dggs, geojson_data, resolution, cellid)
+    geojson_features = isea3hexpand(geojson_data, resolution, cellid)
     if geojson_features:
         # Define the GeoJSON file path
         geojson_path = f"isea3h_{resolution}_expanded.geojson"

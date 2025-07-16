@@ -115,7 +115,61 @@ def generate_grid_resample(resolution, geojson_features):
     return {"type": "FeatureCollection", "features": s2_features}
 
 
-def main():
+def convert_s2grid_output_format(s2_features, output_format=None, output_path=None, resolution=None):
+    if not s2_features:
+        return []
+    def default_path(ext):
+        return f"s2_grid_{resolution}.{ext}" if resolution is not None else f"s2_grid.{ext}"
+    import geopandas as gpd
+    import pandas as pd
+    from shapely.geometry import shape
+    if output_format is None:
+        return [f["properties"]["s2"] for f in s2_features["features"]]
+    elif output_format == "geo":
+        return [shape(f["geometry"]) for f in s2_features["features"]]
+    elif output_format == "gpd":
+        gdf = gpd.GeoDataFrame.from_features(s2_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        return gdf
+    elif output_format == "csv":
+        gdf = gpd.GeoDataFrame.from_features(s2_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("csv")
+        gdf.to_csv(output_path, index=False)
+        return output_path
+    elif output_format == "geojson":
+        if output_path is None:
+            output_path = default_path("geojson")
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(s2_features, f)
+        return output_path
+    elif output_format == "shapefile":
+        gdf = gpd.GeoDataFrame.from_features(s2_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("shp")
+        gdf.to_file(output_path, driver="ESRI Shapefile")
+        return output_path
+    elif output_format == "gpkg":
+        gdf = gpd.GeoDataFrame.from_features(s2_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("gpkg")
+        gdf.to_file(output_path, driver="GPKG")
+        return output_path
+    elif output_format == "parquet":
+        gdf = gpd.GeoDataFrame.from_features(s2_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("parquet")
+        gdf.to_parquet(output_path, index=False)
+        return output_path
+    else:
+        raise ValueError(f"Unsupported output_format: {output_format}")
+
+
+def s2grid_cli():
     # Parse command-line arguments
     parser = argparse.ArgumentParser(description="Generate S2 DGGS.")
     parser.add_argument(
@@ -128,20 +182,44 @@ def main():
         nargs=4,
         help="Bounding box in the format: min_lon min_lat max_lon max_lat (default is the whole world)",
     )
+    parser.add_argument(
+        "-f",
+        "--format",
+        type=str,
+        choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
+        default=None,
+        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of S2 IDs)",
+    )
+    parser.add_argument(
+        "-o", "--output", type=str, help="Output file path (optional)", default=None
+    )
     args = parser.parse_args()
+    if args.format == "None":
+        args.format = None
     resolution = args.resolution
     bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
-
     if resolution < 0 or resolution > 30:
         print("Please select a resolution in [0..30] range and try again ")
         return
-
-    geojson_features = generate_grid(resolution, bbox)
-    # Define the GeoJSON file path
-    geojson_path = f"s2_grid_{resolution}.geojson"
-    with open(geojson_path, "w") as f:
-        json.dump(geojson_features, f, indent=2)
+    s2_features = generate_grid(resolution, bbox)
+    try:
+        result = convert_s2grid_output_format(s2_features, args.format, args.output, resolution)
+        if result is None:
+            return
+        if args.format is None:
+            print(result)
+        elif args.format in ["geo", "gpd"]:
+            print(result)
+        elif args.format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+            print(f"Output saved as {result}")
+        elif args.format == "geojson" and isinstance(result, dict):
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"Output saved as {args.output}")
+    except ValueError as e:
+        print(f"Error: {str(e)}")
+        return
 
 
 if __name__ == "__main__":
-    main()
+    s2grid_cli()

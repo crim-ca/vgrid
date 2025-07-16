@@ -50,7 +50,7 @@ h3_id
 
 ### DGGS to GeoJSON
 ```python
->>> from vgrid.conversion.dggs2geojson import h32geojson
+>>> from vgrid.conversion.dggs2geo import h32geojson
 >>> h3_geojson = h32geojson(h3_id)
 >>> h3_geojson
 

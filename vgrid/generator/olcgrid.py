@@ -250,19 +250,65 @@ def generate_grid_resample(resolution, geojson_features):
     return {"type": "FeatureCollection", "features": final_features}
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="Generate OpenLocationCode/ Google Pluscode DGGS."
-    )
-    parser.add_argument(
-        "-r",
-        "--resolution",
-        type=int,
-        choices=[2, 4, 6, 8, 10, 11, 12, 13, 14, 15],
-        default=8,
-        help="Resolution [2, 4, 6, 8, 10, 11, 12, 13, 14, 15]",
-    )
+def convert_olcgrid_output_format(olc_features, output_format=None, output_path=None, resolution=None):
+    if not olc_features:
+        return []
+    def default_path(ext):
+        return f"olc_grid_{resolution}.{ext}" if resolution is not None else f"olc_grid.{ext}"
+    import geopandas as gpd
+    import pandas as pd
+    from shapely.geometry import shape
+    if output_format is None:
+        return [f["properties"]["olc"] for f in olc_features["features"]]
+    elif output_format == "geo":
+        return [shape(f["geometry"]) for f in olc_features["features"]]
+    elif output_format == "gpd":
+        gdf = gpd.GeoDataFrame.from_features(olc_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        return gdf
+    elif output_format == "csv":
+        gdf = gpd.GeoDataFrame.from_features(olc_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("csv")
+        gdf.to_csv(output_path, index=False)
+        return output_path
+    elif output_format == "geojson":
+        if output_path is None:
+            output_path = default_path("geojson")
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(olc_features, f)
+        return output_path
+    elif output_format == "shapefile":
+        gdf = gpd.GeoDataFrame.from_features(olc_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("shp")
+        gdf.to_file(output_path, driver="ESRI Shapefile")
+        return output_path
+    elif output_format == "gpkg":
+        gdf = gpd.GeoDataFrame.from_features(olc_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("gpkg")
+        gdf.to_file(output_path, driver="GPKG")
+        return output_path
+    elif output_format == "parquet":
+        gdf = gpd.GeoDataFrame.from_features(olc_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("parquet")
+        gdf.to_parquet(output_path, index=False)
+        return output_path
+    else:
+        raise ValueError(f"Unsupported output_format: {output_format}")
 
+
+def olcgrid_cli():
+    parser = argparse.ArgumentParser(description="Generate OLC DGGS.")
+    parser.add_argument(
+        "-r", "--resolution", type=int, required=True, help="Resolution [2..15]"
+    )
     parser.add_argument(
         "-b",
         "--bbox",
@@ -270,31 +316,44 @@ def main():
         nargs=4,
         help="Bounding box in the format: min_lon min_lat max_lon max_lat (default is the whole world)",
     )
-
+    parser.add_argument(
+        "-f",
+        "--format",
+        type=str,
+        choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
+        default=None,
+        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of OLC IDs)",
+    )
+    parser.add_argument(
+        "-o", "--output", type=str, help="Output file path (optional)", default=None
+    )
     args = parser.parse_args()
+    if args.format == "None":
+        args.format = None
     resolution = args.resolution
     bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
-
-    num_cells = calculate_total_cells(resolution, bbox)
-
-    if bbox == [-180, -90, 180, 90]:
-        print(f"Resolution {resolution} will generate {num_cells} cells ")
-
-        if num_cells > max_cells:
-            print(f"which exceeds the limit of {max_cells}. ")
-            print("Please select a smaller resolution and try again.")
+    if resolution < 2 or resolution > 15:
+        print("Please select a resolution in [2..15] range and try again ")
+        return
+    olc_features = generate_grid(resolution)
+    try:
+        result = convert_olcgrid_output_format(olc_features, args.format, args.output, resolution)
+        if result is None:
             return
-        geojson_features = generate_grid(resolution, verbose=True)
-
-    else:
-        geojson_features = generate_grid_within_bbox(resolution, bbox)
-
-    geojson_path = f"olc_grid_{resolution}.geojson"
-    with open(geojson_path, "w") as f:
-        json.dump(geojson_features, f, indent=2)
-
-    print(f"OLC grid saved to {geojson_path}")
+        if args.format is None:
+            print(result)
+        elif args.format in ["geo", "gpd"]:
+            print(result)
+        elif args.format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+            print(f"Output saved as {result}")
+        elif args.format == "geojson" and isinstance(result, dict):
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"Output saved as {args.output}")
+    except ValueError as e:
+        print(f"Error: {str(e)}")
+        return
 
 
 if __name__ == "__main__":
-    main()
+    olcgrid_cli()
