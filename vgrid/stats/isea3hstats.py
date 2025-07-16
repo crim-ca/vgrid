@@ -16,6 +16,7 @@ if platform.system() == "Windows":
     from vgrid.utils.eaggr.eaggr import Eaggr
     from vgrid.utils.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.utils.eaggr.enums.model import Model
+    isea3h_dggs = Eaggr(Model.ISEA3H)
 
 
 def fix_eaggr_wkt(eaggr_wkt):
@@ -29,7 +30,7 @@ def fix_eaggr_wkt(eaggr_wkt):
     return f"POLYGON (({fixed_coords}))"
 
 
-def isea3h_metrics(isea3h_dggs, res):
+def isea3h_metrics(res):
     num_cells = 20 * (7**res)
     lat, lon = 10.775275567242561, 106.70679737574993
 
@@ -64,7 +65,7 @@ def isea3h_metrics(isea3h_dggs, res):
 
 
 
-def isea3h_stats(isea3h_dggs, output_file=None):
+def isea3h_stats(output_file=None):
     min_res = 0
     max_res = 40
     t = Texttable()
@@ -134,7 +135,6 @@ def main():
     parser.add_argument("-o", "--output", help="Output CSV file name.")
     args = parser.parse_args()
     if platform.system() == "Windows":
-        isea3h_dggs = Eaggr(Model.ISEA3H)
         # Call the function with the provided output file (if any)
         isea3h_stats(isea3h_dggs, args.output)
 

@@ -10,19 +10,70 @@ from tqdm import tqdm
 from pyproj import Geod
 from shapely.geometry import shape
 from shapely.ops import unary_union
-from vgrid.generator.settings import geodesic_dggs_to_feature
-
+from vgrid.generator.settings import geodesic_dggs_to_feature, fix_h3_antimeridian_cells
+import geopandas as gpd
+import pandas as pd
 geod = Geod(ellps="WGS84")
 max_cells = 100_000_000
 
-def fix_h3_antimeridian_cells(hex_boundary, threshold=-128):
-    if any(lon < threshold for _, lon in hex_boundary):
-        # Adjust all longitudes accordingly
-        return [(lat, lon - 360 if lon > 0 else lon) for lat, lon in hex_boundary]
-    return hex_boundary
+def convert_h3grid_output_format(h3_features, output_format=None, output_path=None, resolution=None):
+    """
+    Convert h3_features (list of GeoJSON features) to the requested output format.
+    output_format: None (list of H3 IDs), 'geo' (list of Shapely Polygons),
+                  'gpd' (GeoDataFrame), 'csv', 'geojson', 'shapefile', 'gpkg', 'parquet', or file formats.
+    If output_path is None and output_format is a file-based format, use './h3grid_{resolution}.{ext}'.
+    """
+    if not h3_features:
+        return []
+    def default_path(ext):
+        return f"h3grid_{resolution}.{ext}" if resolution is not None else f"h3grid.{ext}"
+    if output_format is None:
+        return [f["properties"]["h3"] for f in h3_features]
+    elif output_format == "geo":
+        return [shape(f["geometry"]) for f in h3_features]
+    elif output_format == "gpd":
+        gdf = gpd.GeoDataFrame.from_features(h3_features)
+        gdf.set_crs(epsg=4326, inplace=True)
+        return gdf
+    elif output_format == "csv":
+        gdf = gpd.GeoDataFrame.from_features(h3_features)
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("csv")
+        gdf.to_csv(output_path, index=False)
+        return output_path
+    elif output_format == "geojson":
+        fc = {"type": "FeatureCollection", "features": h3_features}
+        if output_path is None:
+            output_path = default_path("geojson")
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(fc, f)
+        return output_path
+    elif output_format == "shapefile":
+        gdf = gpd.GeoDataFrame.from_features(h3_features)
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("shp")
+        gdf.to_file(output_path, driver="ESRI Shapefile")
+        return output_path
+    elif output_format == "gpkg":
+        gdf = gpd.GeoDataFrame.from_features(h3_features)
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("gpkg")
+        gdf.to_file(output_path, driver="GPKG")
+        return output_path
+    elif output_format == "parquet":
+        gdf = gpd.GeoDataFrame.from_features(h3_features)
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("parquet")
+        gdf.to_parquet(output_path, index=False)
+        return output_path
+    else:
+        raise ValueError(f"Unsupported output_format: {output_format}")
 
-
-def generate_grid(resolution, format="geojson"):
+def generate_grid(resolution, output_format="geojson", output_path=None):
     base_cells = h3.get_res0_cells()
     num_base_cells = len(base_cells)
     h3_features = []
@@ -52,18 +103,7 @@ def generate_grid(resolution, format="geojson"):
                     h3_features.append(h3_feature)
                     pbar.update(1)
 
-    if format.lower() == "csv":
-        csv_rows = []
-        for feature in h3_features:
-            props = feature["properties"]
-            row = {"h3": props["h3"]}
-            csv_rows.append(row)
-        return csv_rows
-    else:
-        return {
-            "type": "FeatureCollection",
-            "features": h3_features,
-        }
+    return convert_h3grid_output_format(h3_features, output_format, output_path, resolution)
 
 
 def geodesic_buffer(polygon, distance):
@@ -83,7 +123,7 @@ def geodesic_buffer(polygon, distance):
     return Polygon(all_coords).convex_hull
 
 
-def generate_grid_within_bbox(resolution, bbox, format="geojson"):
+def generate_grid_within_bbox(resolution, bbox, output_format="geojson", output_path=None):
     bbox_polygon = box(*bbox)  # Create a bounding box polygon
     distance = h3.average_hexagon_edge_length(resolution, unit="m") * 2
     bbox_buffer = geodesic_buffer(bbox_polygon, distance)
@@ -118,21 +158,10 @@ def generate_grid_within_bbox(resolution, bbox, format="geojson"):
                 )
                 h3_features.append(h3_feature)
 
-        if format.lower() == "csv":
-            csv_rows = []
-            for feature in h3_features:
-                props = feature["properties"]
-                row = {"h3": props["h3"]}
-                csv_rows.append(row)
-            return csv_rows
-        else:
-            return {
-                "type": "FeatureCollection",
-                "features": h3_features,
-            }
+        return convert_h3grid_output_format(h3_features, output_format, output_path, resolution)
 
 
-def generate_grid_resample(resolution, geojson_features):
+def generate_grid_resample(resolution, geojson_features, output_format="geojson", output_path=None):
     # Create a unified geometry from all features
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
@@ -163,13 +192,10 @@ def generate_grid_resample(resolution, geojson_features):
             )
             h3_features.append(h3_feature)
 
-    return {
-        "type": "FeatureCollection",
-        "features": h3_features,
-    }
+    return convert_h3grid_output_format(h3_features, output_format, output_path, resolution)
 
 
-def h3grid(resolution, bbox=None, format="geojson"):
+def h3grid(resolution, bbox=None, output_format="geojson", output_path=None):
     """
     Generate H3 grid for pure Python usage.
 
@@ -191,9 +217,9 @@ def h3grid(resolution, bbox=None, format="geojson"):
             raise ValueError(
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {max_cells}"
             )
-        return generate_grid(resolution, format)
+        return generate_grid(resolution, output_format, output_path)
     else:
-        return generate_grid_within_bbox(resolution, bbox, format)
+        return generate_grid_within_bbox(resolution, bbox, output_format, output_path)
 
 
 def h3grid_cli():
@@ -213,33 +239,32 @@ def h3grid_cli():
         "-f",
         "--format",
         type=str,
-        choices=["geojson", "csv"],
-        default="geojson",
-        help="Output format (geojson or csv)",
+        choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
+        default=None,
+        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of H3 IDs)",
+    )
+    parser.add_argument(
+        "-o", "--output", type=str, help="Output file path (optional)", default=None
     )
     args = parser.parse_args()
-
+    # Ensure Python None, not string 'None'
+    if args.format == "None":
+        args.format = None
     try:
-        result = h3grid(args.resolution, args.bbox, args.format)
+        result = h3grid(args.resolution, args.bbox, args.format, args.output)
         if result is None:
             return
-
-        # Define the output file path
-        output_path = f"h3_grid_{args.resolution}.{args.format}"
-
-        if args.format == "csv":
-            with open(output_path, "w", newline="") as f:
-                writer = csv.DictWriter(
-                    f, fieldnames=["h3_id", "resolution", "num_edges", "geometry"]
-                )
-                writer.writeheader()
-                writer.writerows(result)
+        if args.format is None:
+            # Print the entire Python list of H3 IDs at once
+            print(result)
+        elif args.format in ["geo", "gpd"]:
+            print(result)
+        elif args.format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+            print(f"Output saved as {result}")
+        elif args.format == "geojson" and isinstance(result, dict):
+            print(json.dumps(result, indent=2))
         else:
-            with open(output_path, "w") as f:
-                json.dump(result, f, indent=2)
-
-        print(f"Output saved as {output_path}")
-
+            print(f"Output saved as {args.output}")
     except ValueError as e:
         print(f"Error: {str(e)}")
         return

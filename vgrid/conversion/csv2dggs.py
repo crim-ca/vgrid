@@ -19,7 +19,7 @@ from vgrid.utils.antimeridian import fix_polygon
 
 from vgrid.utils.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.utils.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
-from vgrid.conversion.dggs2geojson import rhealpix_cell_to_polygon
+from vgrid.generator.settings import rhealpix_cell_to_polygon
 
 import platform
 
@@ -29,8 +29,9 @@ if platform.system() == "Windows":
     from vgrid.utils.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.utils.eaggr.enums.model import Model
     from vgrid.generator.isea4tgrid import fix_isea4t_wkt, fix_isea4t_antimeridian_cells
-
-    from vgrid.conversion.dggs2geojson import isea3h_cell_to_polygon
+    from vgrid.generator.settings import isea3h_cell_to_polygon
+    isea4t_dggs = Eaggr(Model.ISEA4T)
+    isea3h_dggs = Eaggr(Model.ISEA3H)
 
 from vgrid.utils.easedggs.constants import levels_specs
 from vgrid.utils.easedggs.dggs.grid_addressing import grid_ids_to_geos
@@ -291,7 +292,6 @@ def csv2rhealpix_cli():
 #################################################################################
 def isea4t2feature(isea4t_id):
     if platform.system() == "Windows":
-        isea4t_dggs = Eaggr(Model.ISEA4T)
         cell_to_shape = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
             DggsCell(isea4t_id), ShapeStringFormat.WKT
         )
@@ -382,7 +382,6 @@ def csv2isea4t_cli():
 #################################################################################
 def isea3h2feature(isea3h_id):
     if platform.system() == "Windows":
-        isea3h_dggs = Eaggr(Model.ISEA3H)
         cell_polygon = isea3h_cell_to_polygon(isea3h_id)
         if cell_polygon:
             cell_centroid = cell_polygon.centroid

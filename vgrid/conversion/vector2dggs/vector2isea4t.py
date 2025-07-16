@@ -8,11 +8,10 @@ import pandas as pd
 import geopandas as gpd
 from vgrid.utils.geometry import check_predicate, shortest_point_distance, shortest_polyline_distance, shortest_polygon_distance
 import math
-from vgrid.stats.isea4tstats import isea4t_metrics
+# Import isea4t_metrics locally to avoid circular import
 
 def is_windows():
     return platform.system() == "Windows"
-
 
 if is_windows():
     from vgrid.utils.eaggr.eaggr import Eaggr
@@ -21,14 +20,13 @@ if is_windows():
     from vgrid.utils.eaggr.enums.shape_string_format import ShapeStringFormat
     from vgrid.utils.eaggr.shapes.lat_long_point import LatLongPoint
     from vgrid.generator.isea4tgrid import (
-        isea4t_cell_to_polygon,
         isea4t_res_accuracy_dict,
         fix_isea4t_antimeridian_cells,
         get_isea4t_children_cells_within_bbox,
     )
     from vgrid.conversion.dggscompact import isea4t_compact
-    from vgrid.generator.settings import geodesic_dggs_to_feature
-
+    from vgrid.generator.settings import geodesic_dggs_to_feature,isea4t_cell_to_polygon
+    isea4t_dggs = Eaggr(Model.ISEA4T)
 
 def validate_isea4t_resolution(resolution):
     """
@@ -56,7 +54,6 @@ def validate_isea4t_resolution(resolution):
 
 
 def point2isea4t(
-    isea4t_dggs,
     resolution,
     point,
     feature_properties=None,
@@ -71,8 +68,10 @@ def point2isea4t(
             raise ValueError("all_points parameter is required when topology=True")
         shortest_distance = shortest_point_distance(all_points)
         if shortest_distance > 0:
+            # Import locally to avoid circular import
+            from vgrid.stats.isea4tstats import isea4t_metrics
             for res in range(26):
-                _, avg_edge_length, _ = isea4t_metrics(isea4t_dggs,res)
+                _, avg_edge_length, _ = isea4t_metrics(res)
                 cell_diameter = avg_edge_length * 2
                 if cell_diameter < shortest_distance:
                     resolution = res
@@ -84,7 +83,7 @@ def point2isea4t(
     lat_long_point = LatLongPoint(point.y, point.x, accuracy)
     isea4t_cell = isea4t_dggs.convert_point_to_dggs_cell(lat_long_point)
     isea4t_id = isea4t_cell.get_cell_id()
-    cell_polygon = isea4t_cell_to_polygon(isea4t_dggs, isea4t_cell)
+    cell_polygon = isea4t_cell_to_polygon(isea4t_cell)
     if isea4t_id.startswith(("00", "09", "14", "04", "19")):
         cell_polygon = fix_isea4t_antimeridian_cells(cell_polygon)
     if cell_polygon:
@@ -99,7 +98,6 @@ def point2isea4t(
 
 
 def polyline2isea4t(
-    isea4t_dggs,
     resolution,
     feature,
     feature_properties=None,
@@ -114,8 +112,10 @@ def polyline2isea4t(
             raise ValueError("all_polylines parameter is required when topology=True")
         shortest_distance = shortest_polyline_distance(all_polylines)
         if shortest_distance > 0:
+            # Import locally to avoid circular import
+            from vgrid.stats.isea4tstats import isea4t_metrics
             for res in range(26):
-                _, avg_edge_length, _ = isea4t_metrics(isea4t_dggs,res)
+                _, avg_edge_length, _ = isea4t_metrics(res)
                 cell_diameter = avg_edge_length * 4
                 if cell_diameter < shortest_distance:
                     resolution = res
@@ -143,10 +143,10 @@ def polyline2isea4t(
             isea4t_dggs, bounding_cell.get_cell_id(), bounding_box, resolution
         )
         if compact:
-            bounding_child_cells = isea4t_compact(isea4t_dggs, bounding_child_cells)
+            bounding_child_cells = isea4t_compact(bounding_child_cells)
         for child in bounding_child_cells:
             isea4t_cell = DggsCell(child)
-            cell_polygon = isea4t_cell_to_polygon(isea4t_dggs, isea4t_cell)
+            cell_polygon = isea4t_cell_to_polygon(isea4t_cell)
             isea4t_id = isea4t_cell.get_cell_id()
             if isea4t_id.startswith(("00", "09", "14", "04", "19")):
                 cell_polygon = fix_isea4t_antimeridian_cells(cell_polygon)
@@ -163,7 +163,6 @@ def polyline2isea4t(
 
 
 def polygon2isea4t(
-    isea4t_dggs,
     resolution,
     feature,
     feature_properties=None,
@@ -178,8 +177,10 @@ def polygon2isea4t(
             raise ValueError("all_polygons parameter is required when topology=True")
         shortest_distance = shortest_polygon_distance(all_polygons)
         if shortest_distance > 0:
+            # Import locally to avoid circular import
+            from vgrid.stats.isea4tstats import isea4t_metrics
             for res in range(26):
-                _, avg_edge_length, _ = isea4t_metrics(isea4t_dggs,res)
+                _, avg_edge_length, _ = isea4t_metrics(res)
                 cell_diameter = avg_edge_length * 4
                 if cell_diameter < shortest_distance:
                     resolution = res
@@ -207,10 +208,10 @@ def polygon2isea4t(
             isea4t_dggs, bounding_cell.get_cell_id(), bounding_box, resolution
         )
         if compact:
-            bounding_child_cells = isea4t_compact(isea4t_dggs, bounding_child_cells)
+            bounding_child_cells = isea4t_compact(bounding_child_cells)
         for child in bounding_child_cells:
             isea4t_cell = DggsCell(child)
-            cell_polygon = isea4t_cell_to_polygon(isea4t_dggs, isea4t_cell)
+            cell_polygon = isea4t_cell_to_polygon(isea4t_cell)
             isea4t_id = isea4t_cell.get_cell_id()
             if isea4t_id.startswith(("00", "09", "14", "04", "19")):
                 cell_polygon = fix_isea4t_antimeridian_cells(cell_polygon)
@@ -249,7 +250,6 @@ def geometry2isea4t(
     elif not isinstance(properties_list, list):
         properties_list = [properties_list for _ in geometries]
 
-    isea4t_dggs = Eaggr(Model.ISEA4T)
     isea4t_features = []
     # Collect all points, polylines, and polygons for topology preservation if needed
     all_points = None
@@ -294,7 +294,6 @@ def geometry2isea4t(
         if geom.geom_type == "Point":
             isea4t_features.extend(
                 point2isea4t(
-                    isea4t_dggs,
                     resolution,
                     geom,
                     props,
@@ -309,7 +308,6 @@ def geometry2isea4t(
             for pt in geom.geoms:
                 isea4t_features.extend(
                     point2isea4t(
-                        isea4t_dggs,
                         resolution,
                         pt,
                         props,
@@ -323,7 +321,6 @@ def geometry2isea4t(
         elif geom.geom_type in ("LineString", "MultiLineString"):
             isea4t_features.extend(
                 polyline2isea4t(
-                    isea4t_dggs,
                     resolution,
                     geom,
                     props,
@@ -337,7 +334,6 @@ def geometry2isea4t(
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
             isea4t_features.extend(
                 polygon2isea4t(
-                    isea4t_dggs,
                     resolution,
                     geom,
                     props,

@@ -1,8 +1,43 @@
 import os
 import zipfile
 import tarfile
+import requests
+import json
+from urllib.parse import urlparse
+
 # Reference: https://github.com/opengeos/segment-geospatial/blob/main/samgeo/common.py
 
+
+def is_url(path):
+    """Check if the given path is a URL."""
+    try:
+        result = urlparse(path)
+        return all([result.scheme, result.netloc])
+    except Exception:
+        return False
+
+def read_geojson_file(geojson_path):
+    """Read GeoJSON from either a local file or URL."""
+    if is_url(geojson_path):
+        try:
+            response = requests.get(geojson_path)
+            response.raise_for_status()
+            return json.loads(response.text)
+        except requests.RequestException as e:
+            print(
+                f"Error: Failed to download GeoJSON from URL {geojson_path}: {str(e)}"
+            )
+            return None
+    else:
+        if not os.path.exists(geojson_path):
+            print(f"Error: The file {geojson_path} does not exist.")
+            return None
+        try:
+            with open(geojson_path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception as e:
+            print(f"Error reading GeoJSON file: {e}")
+            return None
 
 def github_raw_url(url):
     """Get the raw URL for a GitHub file.

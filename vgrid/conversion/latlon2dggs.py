@@ -14,6 +14,8 @@ if platform.system() == "Windows":
     from vgrid.utils.eaggr.enums.model import Model
     from vgrid.generator.isea3hgrid import isea3h_res_accuracy_dict
     from vgrid.generator.isea4tgrid import isea4t_res_accuracy_dict
+    isea4t_dggs = Eaggr(Model.ISEA4T)
+    isea3h_dggs = Eaggr(Model.ISEA3H)
 
 if platform.system() == "Linux":
     from vgrid.utils.dggrid4py import DGGRIDv7, dggs_types
@@ -147,7 +149,6 @@ def latlon2isea4t(lat, lon, res=21):
             raise ValueError(
                 f"Invalid resolution {res}. Please input a valid resolution in [0..39]."
             )
-        isea4t_dggs = Eaggr(Model.ISEA4T)
         max_accuracy = isea4t_res_accuracy_dict[
             39
         ]  # maximum cell_id length with 41 characters
@@ -192,7 +193,6 @@ def latlon2isea3h(lat, lon, res=27):
             raise ValueError(
                 f"Invalid resolution {res}. Please input a valid resolution in [0..40]."
             )
-        isea3h_dggs = Eaggr(Model.ISEA3H)
         accuracy = isea3h_res_accuracy_dict.get(res)
         lat_long_point = LatLongPoint(lat, lon, accuracy)
         isea3h_cell = isea3h_dggs.convert_point_to_dggs_cell(lat_long_point)

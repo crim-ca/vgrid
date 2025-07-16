@@ -25,18 +25,26 @@ from .latlon2dggs import (
 )
 
 # DGGS to GeoJSON conversions
-from .dggs2geojson import (
-    h32geojson, s22geojson, rhealpix2geojson, isea4t2geojson, isea3h2geojson,
-    dggrid2geojson, ease2geojson, qtm2geojson, olc2geojson, geohash2geojson,
-    mgrs2geojson, georef2geojson, tilecode2geojson, quadkey2geojson,
-    maidenhead2geojson, gars2geojson
-)
+from .dggs2geo.h32geo import h32geo, h32geojson
+from .dggs2geo.s22geo import s22geo, s22geojson
+from .dggs2geo.rhealpix2geo import rhealpix2geo, rhealpix2geojson
+from .dggs2geo.isea4t2geo import isea4t2geo, isea4t2geojson
+from .dggs2geo.isea3h2geo import isea3h2geo, isea3h2geojson
+from .dggs2geo.dggrid2geo import dggrid2geojson
+from .dggs2geo.ease2geo import ease2geo, ease2geojson
+from .dggs2geo.qtm2geo import qtm2geo, qtm2geojson
+from .dggs2geo.olc2geo import olc2geo, olc2geojson
+from .dggs2geo.geohash2geo import geohash2geo, geohash2geojson
+from .dggs2geo.georef2geo import georef2geo, georef2geojson
+from .dggs2geo.mgrs2geo import mgrs2geo, mgrs2geojson
+from .dggs2geo.maidenhead2geo import maidenhead2geo, maidenhead2geojson
+from .dggs2geo.gars2geo import gars2geo, gars2geojson
 
 # GeoJSON to CSV conversion
 from .geojson2csv import geojson2csv
 
 # DGGS compaction
-from .dggscompact import dggs_compact
+from .dggscompact import h3compact, s2compact, rhealpixcompact, isea4tcompact, isea3hcompact, easecompact, qtmcompact, olccompact, geohashcompact, tilecodecompact, quadkeycompact
 
 # Vector to DGGS conversions
 from .vector2dggs.vector2h3 import vector2h3
@@ -44,7 +52,6 @@ from .vector2dggs.vector2s2 import vector2s2
 from .vector2dggs.vector2rhealpix import vector2rhealpix
 from .vector2dggs.vector2isea4t import vector2isea4t
 from .vector2dggs.vector2isea3h import vector2isea3h
-from .vector2dggs.vector2dggrid import vector2dggrid
 from .vector2dggs.vector2ease import vector2ease
 from .vector2dggs.vector2qtm import vector2qtm
 from .vector2dggs.vector2olc import vector2olc
@@ -79,17 +86,14 @@ __all__ = [
     'latlon2georef', 'latlon2mgrs', 'latlon2tilecode', 'latlon2quadkey',
     'latlon2maidenhead', 'latlon2gars',
     # DGGS to GeoJSON
-    'h32geojson', 's22geojson', 'rhealpix2geojson', 'isea4t2geojson', 'isea3h2geojson',
-    'dggrid2geojson', 'ease2geojson', 'qtm2geojson', 'olc2geojson', 'geohash2geojson',
-    'mgrs2geojson', 'georef2geojson', 'tilecode2geojson', 'quadkey2geojson',
-    'maidenhead2geojson', 'gars2geojson',
+    'h32geojson',
     # GeoJSON to CSV
     'geojson2csv',
     # DGGS compaction
-    'dggs_compact',
+    'h3compact', 's2compact', 'rhealpixcompact', 'isea4tcompact', 'isea3hcompact', 'easecompact', 'qtmcompact', 'olccompact', 'geohashcompact', 'mgrscompact', 'tilecodecompact', 'quadkeycompact', 'maidenheadcompact', 'garscompact',
     # Vector to DGGS
     'vector2h3', 'vector2s2', 'vector2rhealpix', 'vector2isea4t', 'vector2isea3h',
-    'vector2dggrid', 'vector2ease', 'vector2qtm', 'vector2olc', 'vector2geohash',
+    'vector2ease', 'vector2qtm', 'vector2olc', 'vector2geohash',
     'vector2mgrs', 'vector2tilecode', 'vector2quadkey',
     # Raster to DGGS
     'raster2h3', 'raster2s2', 'raster2rhealpix', 'raster2isea4t', 'raster2qtm',

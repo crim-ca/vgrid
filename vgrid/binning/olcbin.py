@@ -9,110 +9,219 @@ from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_v
 from vgrid.generator.settings import graticule_dggs_to_feature
 from vgrid.conversion.latlon2dggs import latlon2olc
 from vgrid.utils import olc
+import pandas as pd
+import geopandas as gpd
 
+def process_input_data(data, lat_col="lat", lon_col="lon", delimiter=None, **kwargs):
+    if isinstance(data, gpd.GeoDataFrame):
+        return data
+    elif isinstance(data, pd.DataFrame):
+        if "geometry" in data.columns:
+            return gpd.GeoDataFrame(data, geometry="geometry", crs="EPSG:4326")
+        elif lat_col in data.columns and lon_col in data.columns:
+            gdf = gpd.GeoDataFrame(
+                data.copy(),
+                geometry=gpd.points_from_xy(data[lon_col], data[lat_col]),
+                crs="EPSG:4326",
+            )
+            return gdf
+        else:
+            raise ValueError(f"DataFrame must have either a 'geometry' column or '{lat_col}' and '{lon_col}' columns.")
+    elif isinstance(data, list):
+        gdf = gpd.GeoDataFrame.from_features(data)
+        gdf.set_crs(epsg=4326, inplace=True)
+        return gdf
+    elif isinstance(data, dict) and "type" in data:
+        if data["type"] == "FeatureCollection":
+            gdf = gpd.GeoDataFrame.from_features(data["features"])
+            gdf.set_crs(epsg=4326, inplace=True)
+            return gdf
+        elif data["type"] == "Feature":
+            gdf = gpd.GeoDataFrame.from_features([data])
+            gdf.set_crs(epsg=4326, inplace=True)
+            return gdf
+        else:
+            raise ValueError(f"Unsupported GeoJSON type: {data['type']}")
+    elif isinstance(data, str):
+        ext = os.path.splitext(data)[1].lower()
+        if ext in [".csv", ".txt", ".tsv"]:
+            if delimiter is None:
+                if ext == ".tsv":
+                    delimiter = "\t"
+                else:
+                    delimiter = ","
+            df = pd.read_csv(data, delimiter=delimiter, **kwargs)
+            if lat_col in df.columns and lon_col in df.columns:
+                gdf = gpd.GeoDataFrame(
+                    df.copy(),
+                    geometry=gpd.points_from_xy(df[lon_col], df[lat_col]),
+                    crs="EPSG:4326",
+                )
+                return gdf
+            else:
+                raise ValueError(f"Tabular file must have columns '{lat_col}' and '{lon_col}'")
+        else:
+            gdf = gpd.read_file(data, **kwargs)
+            return process_input_data(gdf, lat_col=lat_col, lon_col=lon_col)
+    else:
+        raise ValueError(f"Unsupported input type: {type(data)}")
 
-def olc_bin(point_features, resolution, stats, category, field_name):
+def olc_bin(data, resolution, stats, category=None, numeric_field=None, lat_col="lat", lon_col="lon", **kwargs):
+    gdf = process_input_data(data, lat_col=lat_col, lon_col=lon_col, **kwargs)
     olc_bins = defaultdict(lambda: defaultdict(get_default_stats_structure))
-
-    for feature in tqdm(point_features, desc="Binning points"):
-        geom = feature["geometry"]
-        props = feature.get("properties", {})
-
-        if geom["type"] == "Point":
-            point = Point(geom["coordinates"])
-            olc_id = latlon2olc(point.y, point.x, resolution)
-            append_stats_value(olc_bins, olc_id, props, stats, category, field_name)
-
-        elif geom["type"] == "MultiPoint":
-            for coords in geom["coordinates"]:
-                point = Point(coords)
-                olc_id = latlon2olc(point.y, point.x, resolution)
-                append_stats_value(olc_bins, olc_id, props, stats, category, field_name)
-
-    olc_features = []
+    for _, row in tqdm(gdf.iterrows(), total=len(gdf), desc="Binning points"):
+        geom = row.geometry
+        props = row.to_dict()
+        if geom is None:
+            continue
+        if geom.geom_type == "Point":
+            olc_id = latlon2olc(geom.y, geom.x, resolution)
+            append_stats_value(olc_bins, olc_id, props, stats, category, numeric_field)
+        elif geom.geom_type == "MultiPoint":
+            for p in geom.geoms:
+                olc_id = latlon2olc(p.y, p.x, resolution)
+                append_stats_value(olc_bins, olc_id, props, stats, category, numeric_field)
+    records = []
     for olc_id, categories in olc_bins.items():
         coord = olc.decode(olc_id)
-        # Create the bounding box coordinates for the polygon
         min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
         max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
-        # Define the polygon based on the bounding box
         cell_polygon = Polygon(
             [
-                [min_lon, min_lat],  # Bottom-left corner
-                [max_lon, min_lat],  # Bottom-right corner
-                [max_lon, max_lat],  # Top-right corner
-                [min_lon, max_lat],  # Top-left corner
-                [min_lon, min_lat],  # Closing the polygon (same as the first point)
+                [min_lon, min_lat],
+                [max_lon, min_lat],
+                [max_lon, max_lat],
+                [min_lon, max_lat],
+                [min_lon, min_lat],
             ]
         )
-
         if not cell_polygon.is_valid:
             continue
-
-        olc_feature = graticule_dggs_to_feature("olc", olc_id, resolution, cell_polygon)
-
+        row_data = {
+            "olc": olc_id,
+            "geometry": cell_polygon,
+            "resolution": resolution,
+        }
         for cat, values in categories.items():
             key_prefix = "" if category is None else f"{cat}_"
-
             if stats == "count":
-                olc_feature["properties"][f"{key_prefix}count"] = values["count"]
+                row_data[f"{key_prefix}count"] = values["count"]
             elif stats == "sum":
-                olc_feature["properties"][f"{key_prefix}sum"] = sum(values["sum"])
+                row_data[f"{key_prefix}sum"] = sum(values["sum"])
             elif stats == "min":
-                olc_feature["properties"][f"{key_prefix}min"] = min(values["min"])
+                row_data[f"{key_prefix}min"] = min(values["min"])
             elif stats == "max":
-                olc_feature["properties"][f"{key_prefix}max"] = max(values["max"])
+                row_data[f"{key_prefix}max"] = max(values["max"])
             elif stats == "mean":
-                olc_feature["properties"][f"{key_prefix}mean"] = statistics.mean(
-                    values["mean"]
-                )
+                row_data[f"{key_prefix}mean"] = statistics.mean(values["mean"])
             elif stats == "median":
-                olc_feature["properties"][f"{key_prefix}median"] = statistics.median(
-                    values["median"]
-                )
+                row_data[f"{key_prefix}median"] = statistics.median(values["median"])
             elif stats == "std":
-                olc_feature["properties"][f"{key_prefix}std"] = (
-                    statistics.stdev(values["std"]) if len(values["std"]) > 1 else 0
-                )
+                row_data[f"{key_prefix}std"] = statistics.stdev(values["std"]) if len(values["std"]) > 1 else 0
             elif stats == "var":
-                olc_feature["properties"][f"{key_prefix}var"] = (
-                    statistics.variance(values["var"]) if len(values["var"]) > 1 else 0
-                )
+                row_data[f"{key_prefix}var"] = statistics.variance(values["var"]) if len(values["var"]) > 1 else 0
             elif stats == "range":
-                olc_feature["properties"][f"{key_prefix}range"] = (
-                    max(values["range"]) - min(values["range"])
-                    if values["range"]
-                    else 0
-                )
-
+                row_data[f"{key_prefix}range"] = max(values["range"]) - min(values["range"]) if values["range"] else 0
             elif stats == "minority":
                 freq = Counter(values["values"])
                 min_item = min(freq.items(), key=lambda x: x[1])[0] if freq else None
-                olc_feature["properties"][f"{key_prefix}minority"] = min_item
-
+                row_data[f"{key_prefix}minority"] = min_item
             elif stats == "majority":
                 freq = Counter(values["values"])
                 max_item = max(freq.items(), key=lambda x: x[1])[0] if freq else None
-                olc_feature["properties"][f"{key_prefix}majority"] = max_item
-
+                row_data[f"{key_prefix}majority"] = max_item
             elif stats == "variety":
-                olc_feature["properties"][f"{key_prefix}variety"] = len(
-                    set(values["values"])
-                )
+                row_data[f"{key_prefix}variety"] = len(set(values["values"]))
+        records.append(row_data)
+    result_gdf = gpd.GeoDataFrame(records, geometry="geometry", crs="EPSG:4326")
+    return result_gdf
 
-        olc_features.append(olc_feature)
+def convert_to_output_format(result, output_format, output_path=None):
+    if result.empty:
+        print("Warning: No features found in result. This may happen when:")
+        print("  - No point features were found in the input data")
+        print("  - Input geometry contains no valid Point or MultiPoint features")
+        print("Suggestions:")
+        print("  - Check that input data contains Point or MultiPoint geometries")
+        print("  - Verify that input file can be read properly")
+        raise ValueError("No features found in result")
+    if 'geometry' in result.columns:
+        result.set_geometry('geometry', inplace=True)
+    else:
+        geom_cols = [col for col in result.columns if hasattr(result[col].iloc[0], 'geom_type')]
+        if geom_cols:
+            result.set_geometry(geom_cols[0], inplace=True)
+        else:
+            raise ValueError("No geometry column found in GeoDataFrame")
+        if result.empty:
+            raise ValueError("GeoDataFrame is empty")
+        if not result.geometry.is_valid.all():
+            print("Warning: Some geometries are invalid")
+    def get_default_path(ext):
+        res = None
+        if 'resolution' in result.columns:
+            res = result['resolution'].iloc[0]
+        else:
+            res = 'unknown'
+        return f"olcbin_{res}.{ext}"
+    if output_format is None:
+        return result
+    if output_format.lower() == "geojson":
+        if output_path is None:
+            return result.to_json()
+        result.to_file(output_path, driver="GeoJSON")
+        return output_path
+    elif output_format.lower() == "gpkg":
+        if output_path is None:
+            output_path = get_default_path("gpkg")
+        result.to_file(output_path, driver="GPKG")
+        return output_path
+    elif output_format.lower() == "parquet":
+        if output_path is None:
+            output_path = get_default_path("parquet")
+        result.to_parquet(output_path, index=False)
+        return output_path
+    elif output_format.lower() == "csv":
+        if output_path is None:
+            return result.to_csv(index=False)
+        result.to_csv(output_path, index=False)
+        return output_path
+    elif output_format.lower() == "shapefile":
+        if output_path is None:
+            output_path = get_default_path("shp")
+        result.to_file(output_path, driver="ESRI Shapefile")
+        return output_path
+    else:
+        raise ValueError(
+            f"Unsupported output format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
+        )
 
-    return olc_features
+def olcbin(
+    data,
+    resolution,
+    stats,
+    category=None,
+    numeric_field=None,
+    output_format=None,
+    output_path=None,
+    **kwargs,
+):
+    if not isinstance(resolution, int):
+        raise TypeError(f"Resolution must be an integer, got {type(resolution).__name__}")
+    if resolution not in [2, 4, 6, 8, 10, 11, 12, 13, 14, 15]:
+        raise ValueError(f"Resolution must be one of [2, 4, 6, 8, 10, 11, 12, 13, 14, 15], got {resolution}")
+    if stats != "count" and not numeric_field:
+        raise ValueError("A numeric_field is required for statistics other than 'count'")
+    result_gdf = olc_bin(data, resolution, stats, category, numeric_field, **kwargs)
+    return convert_to_output_format(result_gdf, output_format, output_path)
 
-
-def main():
-    parser = argparse.ArgumentParser(description="Binning point to OLC DGGS")
+def olcbin_cli():
+    parser = argparse.ArgumentParser(description="Binning point data to OLC DGGS")
     parser.add_argument(
-        "-point",
-        "--point",
+        "-i", "--input",
         type=str,
         required=True,
-        help="GeoJSON file path (Point or MultiPoint)",
+        help="Input data: GeoJSON file path, URL, or other vector file formats",
     )
     parser.add_argument(
         "-r",
@@ -142,7 +251,6 @@ def main():
         required=True,
         help="Statistic option",
     )
-
     parser.add_argument(
         "-category",
         "--category",
@@ -150,39 +258,36 @@ def main():
         help="Optional category field for grouping",
     )
     parser.add_argument(
-        "-field", "--field", required=False, help="Numeric field to compute statistics"
+        "-field", "--field", dest="numeric_field", required=False, help="Numeric field to compute statistics (required if stats != 'count')"
     )
-
+    parser.add_argument(
+        "-o", "--output", 
+        required=False, 
+        help="Output file path (optional, will auto-generate if not provided)"
+    )
+    parser.add_argument(
+        "-f", "--format",
+        required=False,
+        default=None,
+        choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
+        help="Output format (default: None, returns GeoDataFrame)",
+    )
     args = parser.parse_args()
-
-    resolution = args.resolution
-    point = args.point
-    stats = args.statistics
-    category = args.category
-    field_name = args.field
-
-    if not os.path.exists(point):
-        print(f"Error: The file {point} does not exist.")
+    try:
+        result = olcbin(
+            data=args.input,
+            resolution=args.resolution,
+            stats=args.statistics,
+            category=args.category,
+            numeric_field=args.numeric_field,
+            output_format=args.format,
+            output_path=args.output,
+        )
+        if isinstance(result, str):
+            print(f"Output saved to {result}")      
+    except Exception as e:
+        print(f"Error: {str(e)}")
         return
-
-    if stats != "count" and not field_name:
-        print("Error: A field name is required for statistics other than 'count'.")
-        return
-
-    with open(point, "r", encoding="utf-8") as f:
-        point_data = json.load(f)
-
-    point_features = point_data["features"]
-    olc_features = olc_bin(point_features, resolution, stats, category, field_name)
-
-    out_name = os.path.splitext(os.path.basename(point))[0]
-    out_path = f"{out_name}_bin_olc_{resolution}_{stats}.geojson"
-
-    with open(out_path, "w", encoding="utf-8") as f:
-        json.dump({"type": "FeatureCollection", "features": olc_features}, f, indent=2)
-
-    print(f"GeoJSON saved as {out_path}")
-
 
 if __name__ == "__main__":
-    main()
+    olcbin_cli()

@@ -19,10 +19,11 @@ if platform.system() == "Windows":
     from vgrid.utils.eaggr.shapes.lat_long_point import LatLongPoint
     from vgrid.generator.isea4tgrid import fix_isea4t_wkt, fix_isea4t_antimeridian_cells
     from vgrid.generator.settings import isea4t_res_accuracy_dict
+    isea4t_dggs = Eaggr(Model.ISEA4T)
 from shapely.wkt import loads
 
 
-def get_nearest_isea4t_resolution(isea4t_dggs, raster_path):
+def get_nearest_isea4t_resolution(raster_path):
     if platform.system() == "Windows":
         with rasterio.open(raster_path) as src:
             transform = src.transform
@@ -49,7 +50,7 @@ def get_nearest_isea4t_resolution(isea4t_dggs, raster_path):
 
         # Check resolutions from 0 to 23
         for res in range(24):
-            _, _, avg_area, _ = isea4t_metrics(isea4t_dggs, res)
+            _, _, avg_area, _ = isea4t_metrics(res)
             diff = abs(avg_area - cell_size)
             # If the difference is smaller than the current minimum, update the nearest resolution
             if diff < min_diff:
@@ -71,11 +72,11 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2isea4t(isea4t_dggs, raster_path, resolution=None, format="geojson"):
+def raster2isea4t(raster_path, resolution=None, format="geojson"):
     if platform.system() == "Windows":
         # Step 1: Determine the nearest isea4t resolution if none is provided
         if resolution is None:
-            resolution = get_nearest_isea4t_resolution(isea4t_dggs, raster_path)
+            resolution = get_nearest_isea4t_resolution(raster_path)
             print(f"Nearest isea4t resolution determined: {resolution}")
 
         # Open the raster file to get metadata and data
@@ -214,7 +215,6 @@ def raster2isea4t_cli():
         raster = args.raster
         resolution = args.resolution
         format = args.format
-        isea4t_dggs = Eaggr(Model.ISEA4T)
 
         if not os.path.exists(raster):
             print(f"Error: The file {raster} does not exist.")
@@ -224,7 +224,7 @@ def raster2isea4t_cli():
                 print("Please select a resolution in [0..23] range and try again ")
                 return
 
-        result = raster2isea4t(isea4t_dggs, raster, resolution, format)
+        result = raster2isea4t(raster, resolution, format)
         base_name = os.path.splitext(os.path.basename(raster))[0]
 
         if format.lower() == "csv":

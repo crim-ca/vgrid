@@ -35,7 +35,7 @@ import platform
 if platform.system() == "Windows":
     from vgrid.utils.eaggr.eaggr import Eaggr
     from vgrid.utils.eaggr.enums.model import Model
-
+    isea4t_dggs = Eaggr(Model.ISEA4T)
 
 geod = Geod(ellps="WGS84")
 E = WGS84_ELLIPSOID
@@ -70,9 +70,8 @@ def get_nearest_resolution(geojson_features, from_dggs, to_dggs, from_field=None
 
         elif from_dggs == "isea4t":
             if platform.system() == "Windows":
-                isea4t_dggs = Eaggr(Model.ISEA4T)
                 from_resolution = len(from_field) - 2
-                _, _, from_area, _ = isea4t_metrics(isea4t_dggs, from_resolution)
+                _, _, from_area, _ = isea4t_metrics(from_resolution)
 
         elif from_dggs == "qtm":
             from_resolution = len(from_field)
@@ -132,9 +131,8 @@ def get_nearest_resolution(geojson_features, from_dggs, to_dggs, from_field=None
 
     elif to_dggs == "isea4t":
         if platform.system() == "Windows":
-            isea4t_dggs = Eaggr(Model.ISEA4T)
             for res in range(26):
-                _, _, avg_area, _ = isea4t_metrics(isea4t_dggs, res)
+                _, _, avg_area, _ = isea4t_metrics(res)
                 diff = abs(avg_area - from_area)
                 # If the difference is smaller than the current minimum, update the nearest resolution
                 if diff < min_diff:
@@ -200,7 +198,6 @@ def generate_grid(geojson_features, to_dggs, resolution):
         dggs_grid = rhealpixgrid.generate_grid_resample(resolution, geojson_features)
     elif to_dggs == "isea4t":
         if platform.system() == "Windows":
-            isea4t_dggs = Eaggr(Model.ISEA4T)
             dggs_grid = isea4tgrid.generate_grid_resample(
                 isea4t_dggs, resolution, geojson_features
             )
