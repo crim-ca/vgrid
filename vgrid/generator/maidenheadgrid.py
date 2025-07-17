@@ -10,9 +10,11 @@ import json
 import math
 import argparse
 from vgrid.dggs import maidenhead
+import geopandas as gpd
+import pandas as pd
 from tqdm import tqdm
 from vgrid.generator.settings import MAX_CELLS, graticule_dggs_to_feature
-from shapely.geometry import Polygon
+from shapely.geometry import shape, Polygon
 from vgrid.stats.maidenheadstats import maidenhead_metrics
 
 
@@ -35,9 +37,7 @@ def generate_grid(resolution):
     total_cells = x_cells * y_cells
 
     maidenhead_features = []
-    with tqdm(
-        total=total_cells, desc="Generating Maidenhead DGGS", unit=" cells"
-    ) as pbar:
+    with tqdm(total=total_cells, desc="Generating Maidenhead DGGS", unit=" cells") as pbar:
         for i in range(x_cells):
             for j in range(y_cells):
                 cell_min_lon = min_lon + i * lon_width
@@ -46,40 +46,25 @@ def generate_grid(resolution):
                 cell_max_lat = cell_min_lat + lat_width
 
                 cell_center_lat = (cell_min_lat + cell_max_lat) / 2
-                cell_center_lat = (cell_min_lon + cell_max_lon) / 2
-                maidenhead_id = maidenhead.toMaiden(
-                    cell_center_lat, cell_center_lat, resolution
-                )
-                (
-                    _,
-                    _,
-                    min_lat_maiden,
-                    min_lon_maiden,
-                    max_lat_maiden,
-                    max_lon_maiden,
-                    _,
-                ) = maidenhead.maidenGrid(maidenhead_id)
+                cell_center_lon = (cell_min_lon + cell_max_lon) / 2
+                maidenhead_id = maidenhead.toMaiden(cell_center_lat, cell_center_lon, resolution)
+                _, _, min_lat_maiden, min_lon_maiden, max_lat_maiden, max_lon_maiden, _ = maidenhead.maidenGrid(maidenhead_id)
                 # Define the polygon based on the bounding box
-                cell_polygon = Polygon(
-                    [
-                        [min_lon_maiden, min_lat_maiden],  # Bottom-left corner
-                        [max_lon_maiden, min_lat_maiden],  # Bottom-right corner
-                        [max_lon_maiden, max_lat_maiden],  # Top-right corner
-                        [min_lon_maiden, max_lat_maiden],  # Top-left corner
-                        [
-                            min_lon_maiden,
-                            min_lat_maiden,
-                        ],  # Closing the polygon (same as the first point)
-                    ]
-                )
-                maidenhead_feature = graticule_dggs_to_feature(
-                    "maidenhead", maidenhead_id, resolution, cell_polygon
-                )
+                cell_polygon = Polygon([
+                    [min_lon_maiden, min_lat_maiden],  # Bottom-left corner
+                    [max_lon_maiden, min_lat_maiden],  # Bottom-right corner
+                    [max_lon_maiden, max_lat_maiden],  # Top-right corner
+                    [min_lon_maiden, max_lat_maiden],  # Top-left corner
+                    [min_lon_maiden, min_lat_maiden]   # Closing the polygon (same as the first point)
+                ])
+                maidenhead_feature = graticule_dggs_to_feature('maidenhead',maidenhead_id,resolution,cell_polygon)
                 maidenhead_features.append(maidenhead_feature)
                 pbar.update(1)
 
-    return {"type": "FeatureCollection", "features": maidenhead_features}
-
+    return {
+        "type": "FeatureCollection",
+        "features": maidenhead_features
+    }
 
 def generate_grid_within_bbox(resolution, bbox):
     # Define the grid parameters based on the resolution
@@ -118,61 +103,40 @@ def generate_grid_within_bbox(resolution, bbox):
                 cell_max_lat = cell_min_lat + lat_width
 
                 # Ensure the cell intersects with the bounding box
-                if not (
-                    cell_max_lon < min_lon
-                    or cell_min_lon > max_lon
-                    or cell_max_lat < min_lat
-                    or cell_min_lat > max_lat
-                ):
+                if not (cell_max_lon < min_lon or cell_min_lon > max_lon or
+                        cell_max_lat < min_lat or cell_min_lat > max_lat):
                     # Center point for the Maidenhead code
                     cell_center_lat = (cell_min_lat + cell_max_lat) / 2
-                    cell_center_lat = (cell_min_lon + cell_max_lon) / 2
-
-                    maidenhead_id = maidenhead.toMaiden(
-                        cell_center_lat, cell_center_lat, resolution
-                    )
-                    (
-                        _,
-                        _,
-                        min_lat_maiden,
-                        min_lon_maiden,
-                        max_lat_maiden,
-                        max_lon_maiden,
-                        _,
-                    ) = maidenhead.maidenGrid(maidenhead_id)
+                    cell_center_lon = (cell_min_lon + cell_max_lon) / 2
+                    
+                    maidenhead_id = maidenhead.toMaiden(cell_center_lat, cell_center_lon, resolution)
+                    _, _, min_lat_maiden, min_lon_maiden, max_lat_maiden, max_lon_maiden, _ = maidenhead.maidenGrid(maidenhead_id)
                     # Define the polygon based on the bounding box
-                    cell_polygon = Polygon(
-                        [
-                            [min_lon_maiden, min_lat_maiden],  # Bottom-left corner
-                            [max_lon_maiden, min_lat_maiden],  # Bottom-right corner
-                            [max_lon_maiden, max_lat_maiden],  # Top-right corner
-                            [min_lon_maiden, max_lat_maiden],  # Top-left corner
-                            [
-                                min_lon_maiden,
-                                min_lat_maiden,
-                            ],  # Closing the polygon (same as the first point)
-                        ]
-                    )
-
-                    maidenhead_feature = graticule_dggs_to_feature(
-                        "maidenhead", maidenhead_id, resolution, cell_polygon
-                    )
-
+                    cell_polygon = Polygon([
+                        [min_lon_maiden, min_lat_maiden],  # Bottom-left corner
+                        [max_lon_maiden, min_lat_maiden],  # Bottom-right corner
+                        [max_lon_maiden, max_lat_maiden],  # Top-right corner
+                        [min_lon_maiden, max_lat_maiden],  # Top-left corner
+                        [min_lon_maiden, min_lat_maiden]   # Closing the polygon (same as the first point)
+                    ])
+                    
+                    maidenhead_feature = graticule_dggs_to_feature('maidenhead',maidenhead_id,resolution,cell_polygon)            
+                 
                     maidenhead_features.append(maidenhead_feature)
 
                 pbar.update(1)
 
-    return {"type": "FeatureCollection", "features": maidenhead_features}
-
+    return {
+        "type": "FeatureCollection",
+        "features": maidenhead_features
+    }
+   
 
 def convert_maidenheadgrid_output_format(maidenhead_features, output_format=None, output_path=None, resolution=None):
     if not maidenhead_features:
         return []
     def default_path(ext):
         return f"maidenhead_grid_{resolution}.{ext}" if resolution is not None else f"maidenhead_grid.{ext}"
-    import geopandas as gpd
-    import pandas as pd
-    from shapely.geometry import shape
     if output_format is None:
         return [f["properties"]["maidenhead"] for f in maidenhead_features["features"]]
     elif output_format == "geo":
