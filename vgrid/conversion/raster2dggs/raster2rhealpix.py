@@ -1,3 +1,26 @@
+
+"""
+Raster to rHEALPix DGGS Conversion Module
+
+This module provides functionality to convert raster data to rHEALPix (Rectified Hierarchical
+Equal Area isoLatitude Pixelization) Discrete Global Grid System (DGGS) output_format.
+
+The module supports:
+- Automatic resolution determination based on raster cell size
+- Multi-band raster processing
+- Output in both GeoJSON and CSV formats
+- Command-line interface for batch processing
+
+Key Functions:
+- raster2rhealpix: Main conversion function
+- get_nearest_rhealpix_resolution: Determines optimal rHEALPix resolution
+- raster2rhealpix_cli: Command-line interface
+
+The rHEALPix DGGS provides equal-area hierarchical tessellations of the sphere,
+making it suitable for global raster data analysis and visualization.
+
+"""
+
 import os
 import argparse
 import json
@@ -8,12 +31,14 @@ import csv
 from vgrid.stats.rhealpixstats import rhealpix_metrics
 from vgrid.generator.settings import geodesic_dggs_metrics, geodesic_dggs_to_feature
 from math import cos, radians
-from vgrid.utils.rhealpixdggs.dggs import RHEALPixDGGS
-from vgrid.utils.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
+from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
+from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 from vgrid.generator.settings import rhealpix_cell_to_polygon
 
-
 def get_nearest_rhealpix_resolution(raster_path):
+    """
+    Determine the nearest rHEALPix resolution based on the raster cell size.
+    """
     with rasterio.open(raster_path) as src:
         transform = src.transform
         crs = src.crs
@@ -59,7 +84,10 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2rhealpix(rhealpix_dggs, raster_path, resolution=None, format="geojson"):
+def raster2rhealpix(rhealpix_dggs, raster_path, resolution=None, output_format="geojson"):
+    """
+    Convert raster data to rHEALPix DGGS.
+    """
     # Step 1: Determine the nearest rhealpix resolution if none is provided
     if resolution is None:
         resolution = get_nearest_rhealpix_resolution(raster_path)
@@ -111,7 +139,7 @@ def raster2rhealpix(rhealpix_dggs, raster_path, resolution=None, format="geojson
                 }
             )
 
-    if format.lower() == "csv":
+    if output_format.lower() == "csv":
         import io
 
         output = io.StringIO()
@@ -159,12 +187,12 @@ def raster2rhealpix_cli():
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         required=False,
         default="geojson",
         choices=["geojson", "csv"],
-        help="Output format (geojson or csv)",
+        help="Output output_format (geojson or csv)",
     )
 
     args = parser.parse_args()
@@ -178,12 +206,12 @@ def raster2rhealpix_cli():
     if args.resolution is not None and (args.resolution < 0 or args.resolution > 15):
         raise ValueError("Resolution must be in range [0..15]")
 
-    result = raster2rhealpix(rhealpix_dggs, args.raster, args.resolution, args.format)
+    result = raster2rhealpix(rhealpix_dggs, args.raster, args.resolution, args.output_format)
 
     # Generate output filename
     base_name = os.path.splitext(os.path.basename(args.raster))[0]
 
-    if args.format.lower() == "csv":
+    if args.output_format.lower() == "csv":
         output_path = f"{base_name}2rhealpix.csv"
         with open(output_path, "w", newline="") as f:
             f.write(result)

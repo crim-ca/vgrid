@@ -200,7 +200,7 @@ def convert_to_output_format(result, output_format, output_path=None):
         return output_path
     else:
         raise ValueError(
-            f"Unsupported output format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
+            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
         )
 
 def polygonbin(
@@ -269,11 +269,11 @@ def polygonbin_cli():
         help="Output file path (optional, will auto-generate if not provided)"
     )
     parser.add_argument(
-        "-f", "--format",
+        "-f", "--output_format",
         required=False,
         default=None,
         choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output format (default: None, returns GeoDataFrame)",
+        help="Output output_format (default: None, returns GeoDataFrame)",
     )
     args = parser.parse_args()
     try:
@@ -283,7 +283,7 @@ def polygonbin_cli():
             stat=args.statistic,
             category=args.category,
             field_name=args.field_name,
-            output_format=args.format,
+            output_format=args.output_format,
             output_path=args.output,
         )
         if isinstance(result, str):

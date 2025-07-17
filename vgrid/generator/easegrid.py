@@ -1,13 +1,16 @@
+"""
+EASE DGGS Grid Generator Module
+"""
 import argparse
 import json
 from shapely.geometry import Polygon, box
 from tqdm import tqdm
-from vgrid.utils.easedggs.constants import grid_spec, ease_crs, geo_crs, levels_specs
-from vgrid.utils.easedggs.dggs.grid_addressing import (
+from vgrid.dggs.easedggs.constants import grid_spec, ease_crs, geo_crs, levels_specs
+from vgrid.dggs.easedggs.dggs.grid_addressing import (
     grid_ids_to_geos,
     geo_polygon_to_grid_ids,
 )
-from vgrid.generator.settings import max_cells, geodesic_dggs_to_feature
+from vgrid.generator.settings import MAX_CELLS, geodesic_dggs_to_feature
 
 # Initialize the geodetic model
 
@@ -188,6 +191,36 @@ def convert_easegrid_output_format(ease_features, output_format=None, output_pat
     else:
         raise ValueError(f"Unsupported output_format: {output_format}")
 
+def easegrid(resolution, bbox=None, output_format=None, output_path=None):
+    """
+    Generate EASE grid for pure Python usage.
+
+    Args:
+        resolution (int): EASE grid resolution [0..6]
+        bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
+        output_format (str, optional): Output output_format ('geojson', 'csv', 'geo', 'gpd', 'shapefile', 'gpkg', 'parquet', or None for list of EASE IDs). Defaults to None.
+        output_path (str, optional): Output file path. Defaults to None.
+
+    Returns:
+        dict, list, or str: Output in the requested output_format (GeoJSON FeatureCollection, list of IDs, file path, etc.)
+    """
+    if resolution < 0 or resolution > 6:
+        raise ValueError("Resolution must be in range [0..6]")
+
+    if bbox is None:
+        bbox = [min_longitude, min_lattitude, max_longitude, max_latitude]
+        level_spec = levels_specs[resolution]
+        n_row = level_spec["n_row"]
+        n_col = level_spec["n_col"]
+        total_cells = n_row * n_col
+        if total_cells > MAX_CELLS:
+            raise ValueError(
+                f"Resolution {resolution} will generate {total_cells} cells which exceeds the limit of {MAX_CELLS}"
+            )
+        ease_features = generate_grid(resolution)
+    else:
+        ease_features = generate_grid_within_bbox(resolution, bbox)
+    return convert_easegrid_output_format(ease_features, output_format, output_path, resolution)
 
 def easegrid_cli():
     parser = argparse.ArgumentParser(description="Generate EASE-DGGS DGGS.")
@@ -199,22 +232,22 @@ def easegrid_cli():
         "--bbox",
         type=float,
         nargs=4,
-        help="Bounding box in the format: min_lon min_lat max_lon max_lat (default is the whole world)",
+        help="Bounding box in the output_format: min_lon min_lat max_lon max_lat (default is the whole world)",
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
         default=None,
-        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of EASE IDs)",
+        help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of EASE IDs)",
     )
     parser.add_argument(
         "-o", "--output", type=str, help="Output file path (optional)", default=None
     )
     args = parser.parse_args()
-    if args.format == "None":
-        args.format = None
+    if args.output_format == "None":
+        args.output_format = None
     resolution = args.resolution
     bbox = (
         args.bbox
@@ -230,31 +263,30 @@ def easegrid_cli():
         n_col = level_spec["n_col"]
         total_cells = n_row * n_col
         print(f"Resolution {resolution} will generate {total_cells} cells ")
-        if total_cells > max_cells:
-            print(f"which exceeds the limit of {max_cells}.")
+        if total_cells > MAX_CELLS:
+            print(f"which exceeds the limit of {MAX_CELLS}.")
             print("Please select a smaller resolution and try again.")
             return
         ease_features = generate_grid(resolution)
     else:
         ease_features = generate_grid_within_bbox(resolution, bbox)
     try:
-        result = convert_easegrid_output_format(ease_features, args.format, args.output, resolution)
+        result = convert_easegrid_output_format(ease_features, args.output_format, args.output, resolution)
         if result is None:
             return
-        if args.format is None:
+        if args.output_format is None:
             print(result)
-        elif args.format in ["geo", "gpd"]:
+        elif args.output_format in ["geo", "gpd"]:
             print(result)
-        elif args.format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
             print(f"Output saved as {result}")
-        elif args.format == "geojson" and isinstance(result, dict):
+        elif args.output_format == "geojson" and isinstance(result, dict):
             print(json.dumps(result, indent=2))
         else:
             print(f"Output saved as {args.output}")
     except ValueError as e:
         print(f"Error: {str(e)}")
         return
-
 
 if __name__ == "__main__":
     easegrid_cli()

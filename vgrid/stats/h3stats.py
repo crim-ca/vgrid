@@ -1,3 +1,7 @@
+"""
+This module provides functions for generating statistics for H3 DGGS cells.
+"""
+
 import locale
 import argparse
 import csv
@@ -7,7 +11,10 @@ from texttable import Texttable
 locale.setlocale(locale.LC_ALL, "")
 
 
-def h3_stats(output_file=None):
+def h3stats(output_file=None):
+    """
+    Generate statistics for H3 DGGS cells.
+    """
     min_res = 0
     max_res = 15
 
@@ -22,7 +29,7 @@ def h3_stats(output_file=None):
     # Check if an output file is specified (for CSV export)
     if output_file:
         # Open the output CSV file for writing
-        with open(output_file, mode="w", newline="") as file:
+        with open(output_file, mode="w",newline="",encoding="utf-8") as file:
             writer = csv.writer(file)
             writer.writerow(
                 [
@@ -59,15 +66,18 @@ def h3_stats(output_file=None):
         print(t.draw())
 
 
-def main():
+def h3stats_cli():
+    """
+    Command-line interface for generating H3 DGGS statistics.
+    """
     # Set up command-line argument parsing
     parser = argparse.ArgumentParser(description="Export or display H3 DGGS stats.")
     parser.add_argument("-o", "--output", help="Output CSV file name.")
     args = parser.parse_args()
 
     # Call the function with the provided output file (if any)
-    h3_stats(args.output)
+    h3stats(args.output)
 
 
 if __name__ == "__main__":
-    main()
+    h3stats_cli()

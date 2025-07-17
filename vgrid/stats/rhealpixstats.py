@@ -1,7 +1,10 @@
+"""
+This module provides functions for generating statistics for RHEALPix DGGS cells.
+"""
 import locale
 import argparse
 import csv
-from vgrid.utils.rhealpixdggs.dggs import RHEALPixDGGS
+from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from texttable import Texttable
 
 locale.setlocale(locale.LC_ALL, "")
@@ -10,13 +13,19 @@ rdggs = RHEALPixDGGS()
 
 
 def rhealpix_metrics(res):
+    """
+    Calculate metrics for RHEALPix DGGS cells.
+    """
     num_cells = rdggs.num_cells(res)
     avg_edge_length = rdggs.cell_width(res)
     avg_area = rdggs.cell_area(res)
     return num_cells, avg_edge_length, avg_area
 
 
-def rhealpix_stats(output_file=None):
+def rhealpixstats(output_file=None):
+    """
+    Generate statistics for RHEALPix DGGS cells.
+    """
     min_res = 0
     max_res = 15
     # Create a Texttable object for displaying in the terminal
@@ -30,7 +39,7 @@ def rhealpix_stats(output_file=None):
     # Check if an output file is specified (for CSV export)
     if output_file:
         # Open the output CSV file for writing
-        with open(output_file, mode="w", newline="") as file:
+        with open(output_file, mode="w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
             writer.writerow(
                 [
@@ -59,7 +68,10 @@ def rhealpix_stats(output_file=None):
         print(t.draw())
 
 
-def main():
+def rhealpixstats_cli():
+    """
+    Command-line interface for generating RHEALPix DGGS statistics.
+    """
     # Set up command-line argument parsing
     parser = argparse.ArgumentParser(
         description="Export or display RHEALPix DGGS stats."
@@ -68,8 +80,8 @@ def main():
     args = parser.parse_args()
 
     # Call the function with the provided output file (if any)
-    rhealpix_stats(args.output)
+    rhealpixstats(args.output)
 
 
 if __name__ == "__main__":
-    main()
+    rhealpixstats_cli()

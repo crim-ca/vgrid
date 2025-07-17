@@ -1,16 +1,20 @@
-# Reference:
-# https://github.com/aaliddell/s2cell,
-# https://medium.com/@claude.ducharme/selecting-a-geo-representation-81afeaf3bf01
-# https://github.com/sidewalklabs/s2
-# https://github.com/google/s2geometry/tree/master/src/python
-# https://github.com/google/s2geometry
-# https://gis.stackexchange.com/questions/293716/creating-shapefile-of-s2-cells-for-given-level
-# https://s2.readthedocs.io/en/latest/quickstart.html
-from vgrid.utils import s2
+"""
+Cube S2 Grid Generator Module.
+This module provides functionality to generate S2 cube.
+Reference:
+    https://github.com/aaliddell/s2cell,
+    https://medium.com/@claude.ducharme/selecting-a-geo-representation-81afeaf3bf01
+    https://github.com/sidewalklabs/s2
+    https://github.com/google/s2geometry/tree/master/src/python
+    https://github.com/google/s2geometry
+    https://gis.stackexchange.com/questions/293716/creating-shapefile-of-s2-cells-for-given-level
+    https://s2.readthedocs.io/en/latest/quickstart.html
+"""
+
 import json
 from tqdm import tqdm
 from shapely.geometry import Polygon, mapping
-
+from vgrid.dggs import s2
 
 def cell_to_polygon(cell_id):
     cell = s2.Cell(cell_id)

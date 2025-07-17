@@ -591,13 +591,13 @@ def vector2h3(
         predicate (str or int): Spatial predicate to apply (see check_predicate function)
         compact (bool): Enable H3 compact mode for polygons (default: False)
         topology (bool): Enable H3 topology preserving mode (default: False)
-        output_format (str): Output format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
+        output_format (str): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
         output_path (str): Output file path (optional)
         include_properties (bool): If False, do not include original feature properties. (default: True)
         **kwargs: Additional arguments passed to geopandas read functions
 
     Returns:
-        dict or str: Output in the specified format
+        dict or str: Output in the specified output_format
     """
     # Process input data directly
     if hasattr(data, "geometry") and hasattr(data, "columns"):
@@ -639,21 +639,21 @@ def vector2h3(
     else:
         raise ValueError(f"Unsupported input type: {type(data)}")
 
-    # Convert result to specified output format
+    # Convert result to specified output output_format
     return convert_to_output_format(result, output_format, output_path)
 
 
 def convert_to_output_format(result, output_format, output_path=None):
     """
-    Convert H3 result to specified output format.
+    Convert H3 result to specified output output_format.
 
     Args:
         result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output format
+        output_format (str): Desired output output_format
         output_path (str): Output file path (optional)
 
     Returns:
-        dict or str: Output in the specified format
+        dict or str: Output in the specified output_format
     """
     # Check if result has features
     if not result or "features" not in result or not result["features"]:
@@ -707,7 +707,7 @@ def convert_to_output_format(result, output_format, output_path=None):
                 json.dump(result, f)
             return output_path
         else:
-            return result  # Already in GeoJSON format
+            return result  # Already in GeoJSON output_format
 
     elif output_format.lower() == "gpkg":
         if output_path:
@@ -742,7 +742,7 @@ def convert_to_output_format(result, output_format, output_path=None):
 
     else:
         raise ValueError(
-            f"Unsupported output format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
+            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
         )
 
 
@@ -783,10 +783,10 @@ def vector2h3_cli():
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         default="geojson",
         choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output format (default: geojson)",
+        help="Output output_format (default: geojson)",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
 
@@ -806,15 +806,15 @@ def vector2h3_cli():
     # Handle output path
     output_path = args.output
 
-    # If output path is not specified but format requires a file, generate default name
-    if not output_path and args.format in [
+    # If output path is not specified but output_format requires a file, generate default name
+    if not output_path and args.output_format in [
         "geojson",
         "gpkg",
         "parquet",
         "csv",
         "shapefile",
     ]:
-        # Generate default filename based on format
+        # Generate default filename based on output_format
         extensions = {
             "geojson": ".geojson",
             "gpkg": ".gpkg",
@@ -822,7 +822,7 @@ def vector2h3_cli():
             "csv": ".csv",
             "shapefile": ".shp",
         }
-        output_path = f"vector2h3{extensions.get(args.format, '')}"
+        output_path = f"vector2h3{extensions.get(args.output_format, '')}"
 
     try:
         vector2h3(
@@ -831,7 +831,7 @@ def vector2h3_cli():
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
-            output_format=args.format,
+            output_format=args.output_format,
             output_path=output_path,
             include_properties=args.include_properties,
         )

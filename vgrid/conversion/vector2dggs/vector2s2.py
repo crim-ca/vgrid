@@ -1,3 +1,20 @@
+"""
+S2 Grid Conversion Module
+
+This module provides comprehensive functionality for converting vector geometries to S2 grid cells.
+S2 is a hierarchical geospatial indexing system that divides the Earth's surface into cells of
+varying resolutions, from 0 (coarsest) to 28 (finest).
+
+Key Features:
+- Convert points, lines, and polygons to S2 grid cells
+- Support for multiple input formats (files, URLs, DataFrames, GeoDataFrames, GeoJSON)
+- Multiple spatial predicates for polygon conversion
+- Topology preservation mode to ensure disjoint features have disjoint S2 cells
+- S2 compact mode to reduce cell count
+- Multiple output formats (GeoJSON, GPKG, Parquet, CSV, Shapefile)
+- Command-line interface for batch processing
+"""
+
 import sys
 import argparse
 import json
@@ -6,19 +23,17 @@ from tqdm import tqdm
 from pyproj import Geod
 import pandas as pd
 import geopandas as gpd
-from shapely.geometry import Polygon, box, MultiPoint, MultiLineString, MultiPolygon
-from vgrid.utils import s2
+from shapely.geometry import MultiPoint, MultiLineString, MultiPolygon
+from vgrid.dggs import s2
 from vgrid.generator.s2grid import s2_cell_to_polygon
 from vgrid.generator.settings import geodesic_dggs_to_feature
 from vgrid.utils.geometry import (
-    geodesic_buffer,
     check_predicate,
     shortest_point_distance,
     shortest_polyline_distance,
     shortest_polygon_distance
 )
 from vgrid.stats.s2stats import s2_metrics
-
 geod = Geod(ellps="WGS84")
 
 
@@ -611,13 +626,13 @@ def vector2s2(
             - 'largest_overlap': Include cells with largest overlap with the polygon
         compact (bool, optional): Enable S2 compact mode to reduce cell count for polygons and lines
         topology (bool, optional): Enable S2 topology preserving mode - ensures disjoint features have disjoint S2 cells by automatically calculating appropriate resolution
-        output_format (str, optional): Output format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
+        output_format (str, optional): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
         output_path (str, optional): Output file path. If None, uses default naming
         include_properties (bool, optional): Whether to include original feature properties in output
         **kwargs: Additional arguments passed to geopandas read functions
 
     Returns:
-        dict or str: Output in the specified format. Returns file path if output_path is specified,
+        dict or str: Output in the specified output_format. Returns file path if output_path is specified,
         otherwise returns the data directly.
 
     Raises:
@@ -678,21 +693,21 @@ def vector2s2(
     return convert_to_output_format(result, output_format, output_path)
 
 
-# --- Output format conversion ---
+# --- Output output_format conversion ---
 def convert_to_output_format(result, output_format, output_path=None):
     """
     Convert GeoJSON FeatureCollection to various output formats.
 
     Args:
         result (dict): GeoJSON FeatureCollection dictionary
-        output_format (str): Output format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
+        output_format (str): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
         output_path (str, optional): Output file path. If None, uses default naming
 
     Returns:
-        dict or str: Output in the specified format or file path
+        dict or str: Output in the specified output_format or file path
 
     Raises:
-        ValueError: If output format is not supported
+        ValueError: If output output_format is not supported
 
     Example:
         >>> result = {"type": "FeatureCollection", "features": [...]}
@@ -778,7 +793,7 @@ def convert_to_output_format(result, output_format, output_path=None):
             return "vector2s2.shp"
     else:
         raise ValueError(
-            f"Unsupported output format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
+            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
         )
 
 
@@ -800,7 +815,7 @@ def vector2s2_cli():
         -c, --compact: Enable S2 compact mode
         -t, --topology: Enable topology preserving mode ensuring disjoint features have disjoint S2 cells by automatically calculating appropriate resolution.
         -np, --no-props: Do not include original feature properties
-        -f, --format: Output format (geojson, gpkg, parquet, csv, shapefile)
+        -f, --output_format: Output output_format (geojson, gpkg, parquet, csv, shapefile)
         -o, --output: Output file path
 
     Example:
@@ -842,10 +857,10 @@ def vector2s2_cli():
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         default="geojson",
         choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output format (default: geojson)",
+        help="Output output_format (default: geojson)",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
@@ -857,7 +872,7 @@ def vector2s2_cli():
             sys.exit(1)
     data = args.input
     output_path = args.output
-    if not output_path and args.format in [
+    if not output_path and args.output_format in [
         "geojson",
         "gpkg",
         "parquet",
@@ -871,7 +886,7 @@ def vector2s2_cli():
             "csv": ".csv",
             "shapefile": ".shp",
         }
-        output_path = f"vector2s2{extensions.get(args.format, '')}"
+        output_path = f"vector2s2{extensions.get(args.output_format, '')}"
     try:
         vector2s2(
             data,
@@ -879,7 +894,7 @@ def vector2s2_cli():
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
-            output_format=args.format,
+            output_format=args.output_format,
             output_path=output_path,
             include_properties=args.include_properties,
         )

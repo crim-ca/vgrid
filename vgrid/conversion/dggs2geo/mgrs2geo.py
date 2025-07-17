@@ -1,39 +1,23 @@
-from vgrid.utils import s2, olc, geohash, georef, mgrs, mercantile, maidenhead
-from vgrid.utils.gars import garsgrid
-from vgrid.utils.qtm import constructGeometry, qtm_id_to_facet
-import h3
+"""
+Convert MGRS grid cell IDs to Shapely Polygons and GeoJSON.
 
-from vgrid.utils.rhealpixdggs.dggs import RHEALPixDGGS
-from vgrid.utils.rhealpixdggs.utils import my_round
-from vgrid.utils.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
-import platform
+This module provides functions to convert MGRS (Military Grid Reference System)
+cell IDs to Shapely geometry objects and GeoJSON features. MGRS is a grid system
+used by the military for geographic coordinate reference.
 
-from vgrid.utils.easedggs.constants import levels_specs
-from vgrid.utils.easedggs.dggs.grid_addressing import grid_ids_to_geos
-
-from shapely.wkt import loads
-from shapely.geometry import shape, Polygon, mapping
+Functions:
+    mgrs2geo: Convert MGRS IDs to Shapely Polygon objects
+    mgrs2geojson: Convert MGRS IDs to GeoJSON FeatureCollection
+    mgrs2geo_cli: Command-line interface for mgrs2geo
+    mgrs2geojson_cli: Command-line interface for mgrs2geojson
+"""
 
 import json
-import re
 import os
 import argparse
-from vgrid.generator.h3grid import fix_h3_antimeridian_cells
-from vgrid.generator.rhealpixgrid import fix_rhealpix_antimeridian_cells
-
-from vgrid.utils.antimeridian import fix_polygon
-
-from vgrid.generator.settings import (
-    graticule_dggs_to_feature,
-    geodesic_dggs_to_feature,
-    isea3h_accuracy_res_dict,
-)
-
-from pyproj import Geod
-
-geod = Geod(ellps="WGS84")
-E = WGS84_ELLIPSOID
-rhealpix_dggs = RHEALPixDGGS(ellipsoid=E, north_square=1, south_square=3, N_side=3)
+from shapely.geometry import Polygon, shape
+from vgrid.generator.settings import graticule_dggs_to_feature
+from vgrid.dggs import mgrs
 
 def mgrs2geo(mgrs_ids):
     """
@@ -61,7 +45,7 @@ def mgrs2geo(mgrs_ids):
                 gzd_json_path = os.path.join(
                     os.path.dirname(__file__), "../generator/gzd.geojson"
                 )
-                with open(gzd_json_path, "r") as f:
+                with open(gzd_json_path, "r", encoding="utf-8") as f:
                     gzd_data = json.load(f)
                 gzd_features = gzd_data["features"]
                 gzd_feature = [
@@ -125,7 +109,7 @@ def mgrs2geojson(mgrs_ids):
                 gzd_json_path = os.path.join(
                     os.path.dirname(__file__), "../generator/gzd.geojson"
                 )
-                with open(gzd_json_path, "r") as f:
+                with open(gzd_json_path, "r", encoding="utf-8") as f:
                     gzd_data = json.load(f)
                 gzd_features = gzd_data["features"]
                 gzd_feature = [

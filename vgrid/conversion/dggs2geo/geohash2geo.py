@@ -1,39 +1,20 @@
-from vgrid.utils import s2, olc, geohash, georef, mgrs, mercantile, maidenhead
-from vgrid.utils.gars import garsgrid
-from vgrid.utils.qtm import constructGeometry, qtm_id_to_facet
-import h3
+"""
+Geohash to Geometry Conversion Module
 
-from vgrid.utils.rhealpixdggs.dggs import RHEALPixDGGS
-from vgrid.utils.rhealpixdggs.utils import my_round
-from vgrid.utils.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
-import platform
+This module provides functions to convert Geohash cell identifiers to geometric representations.
+It supports conversion to Shapely Polygon objects and GeoJSON FeatureCollections.
 
-from vgrid.utils.easedggs.constants import levels_specs
-from vgrid.utils.easedggs.dggs.grid_addressing import grid_ids_to_geos
-
-from shapely.wkt import loads
-from shapely.geometry import shape, Polygon, mapping
+Main functions:
+- geohash2geo: Convert Geohash IDs to Shapely Polygon objects
+- geohash2geojson: Convert Geohash IDs to GeoJSON FeatureCollection
+- Command-line interfaces for both functions
+"""
 
 import json
-import re
-import os
 import argparse
-from vgrid.generator.h3grid import fix_h3_antimeridian_cells
-from vgrid.generator.rhealpixgrid import fix_rhealpix_antimeridian_cells
-
-from vgrid.utils.antimeridian import fix_polygon
-
-from vgrid.generator.settings import (
-    graticule_dggs_to_feature,
-    geodesic_dggs_to_feature,
-    isea3h_accuracy_res_dict,
-)
-
-from pyproj import Geod
-
-geod = Geod(ellps="WGS84")
-E = WGS84_ELLIPSOID
-rhealpix_dggs = RHEALPixDGGS(ellipsoid=E, north_square=1, south_square=3, N_side=3)
+from shapely.geometry import Polygon
+from vgrid.dggs import geohash
+from vgrid.generator.settings import graticule_dggs_to_feature
 
 def geohash2geo(geohash_ids):
     """
@@ -84,6 +65,12 @@ def geohash2geo_cli():
 
 
 def geohash2geojson(geohash_ids):
+    """
+    Convert a list of Geohash cell IDs to GeoJSON FeatureCollection.
+    Accepts a single geohash_id (string) or a list of geohash_ids.
+    Skips invalid or error-prone cells.
+    Returns a GeoJSON FeatureCollection.
+    """
     if isinstance(geohash_ids, str):
         geohash_ids = [geohash_ids]
     geohash_features = []
@@ -110,7 +97,6 @@ def geohash2geojson(geohash_ids):
         except Exception:
             continue
     return {"type": "FeatureCollection", "features": geohash_features}
-
 
 def geohash2geojson_cli():
     """

@@ -34,8 +34,8 @@ Each DGGS system supports multiple generation methods:
 
 Grid generation functions support multiple output formats:
 
-- **GeoJSON**: Standard geographic data format with feature collections
-- **CSV**: Tabular format with cell identifiers
+- **GeoJSON**: Standard geographic data output_format with feature collections
+- **CSV**: Tabular output_format with cell identifiers
 
 ## Usage Examples
 
@@ -51,7 +51,7 @@ bbox = [-180, -90, 180, 90]  # [min_lon, min_lat, max_lon, max_lat]
 grid = h3grid(8, bbox=bbox)
 
 # Generate H3 grid as CSV
-grid_csv = h3grid(8, format="csv")
+grid_csv = h3grid(8, output_format="csv")
 ```
 
 ### Generate S2 Grid

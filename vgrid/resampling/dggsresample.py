@@ -1,4 +1,4 @@
-from vgrid.utils import s2, olc, mercantile
+from vgrid.dggs import s2, olc, mercantile
 import h3
 import argparse
 import json
@@ -27,14 +27,14 @@ from vgrid.generator import (
     quadkeygrid,
 )
 from numbers import Number
-from vgrid.utils.rhealpixdggs.dggs import RHEALPixDGGS
-from vgrid.utils.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
+from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
+from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 from pyproj import Geod
 import platform
 
 if platform.system() == "Windows":
-    from vgrid.utils.eaggr.eaggr import Eaggr
-    from vgrid.utils.eaggr.enums.model import Model
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.enums.model import Model
     isea4t_dggs = Eaggr(Model.ISEA4T)
 
 geod = Geod(ellps="WGS84")

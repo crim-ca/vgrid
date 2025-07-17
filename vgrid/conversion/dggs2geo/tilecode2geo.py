@@ -1,38 +1,27 @@
-from vgrid.utils import s2, olc, geohash, georef, mgrs, mercantile, maidenhead
-from vgrid.utils.gars import garsgrid
-from vgrid.utils.qtm import constructGeometry, qtm_id_to_facet
-import h3
+"""
+Tilecode to Geographic Conversion Module
 
-from vgrid.utils.rhealpixdggs.dggs import RHEALPixDGGS
-from vgrid.utils.rhealpixdggs.utils import my_round
-from vgrid.utils.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
+This module provides functionality to convert Tilecode identifiers to geographic
+representations. Tilecodes are hierarchical spatial identifiers in the format
+'z{x}x{y}y{z}' where z is the zoom level and x,y are tile coordinates.
 
-from vgrid.utils.easedggs.constants import levels_specs
-from vgrid.utils.easedggs.dggs.grid_addressing import grid_ids_to_geos
+Functions:
+    tilecode2: Convert Tilecode IDs to Shapely Polygon objects
+    tilecode2geojson: Convert Tilecode IDs to GeoJSON FeatureCollection
+    tilecode2geo_cli: Command-line interface for tilecode2eo
+    tilecode2geojson_cli: Command-line interface for tilecode2geojson
 
-from shapely.wkt import loads
-from shapely.geometry import shape, Polygon, mapping
+The module uses the mercantile library to convert tile coordinates to geographic
+bounds and creates appropriate geometric representations for spatial analysis.
+"""
 
 import json
 import re
-import os
 import argparse
-from vgrid.generator.h3grid import fix_h3_antimeridian_cells
-from vgrid.generator.rhealpixgrid import fix_rhealpix_antimeridian_cells
+from shapely.geometry import Polygon
+from vgrid.dggs import mercantile
+from vgrid.generator.settings import graticule_dggs_to_feature
 
-from vgrid.utils.antimeridian import fix_polygon
-
-from vgrid.generator.settings import (
-    graticule_dggs_to_feature,
-    geodesic_dggs_to_feature,
-    isea3h_accuracy_res_dict,
-)
-
-from pyproj import Geod
-
-geod = Geod(ellps="WGS84")
-E = WGS84_ELLIPSOID
-rhealpix_dggs = RHEALPixDGGS(ellipsoid=E, north_square=1, south_square=3, N_side=3)
 
 def tilecode2geo(tilecode_ids):
     """
@@ -119,7 +108,6 @@ def tilecode2geojson(tilecode_ids):
         except Exception:
             continue
     return {"type": "FeatureCollection", "features": tilecode_features}
-
 
 def tilecode2geojson_cli():
     """

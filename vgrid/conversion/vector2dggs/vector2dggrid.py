@@ -279,15 +279,15 @@ def polygon_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
 
 def convert_to_output_format(result, output_format, output_path=None):
     """
-    Convert DGGRID result to specified output format.
+    Convert DGGRID result to specified output output_format.
 
     Args:
         result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output format
+        output_format (str): Desired output output_format
         output_path (str): Output file path (optional)
 
     Returns:
-        dict or str: Output in the specified format
+        dict or str: Output in the specified output_format
     """
     # Check if result has features
     if not result or "features" not in result or not result["features"]:
@@ -341,7 +341,7 @@ def convert_to_output_format(result, output_format, output_path=None):
                 json.dump(result, f)
             return output_path
         else:
-            return result  # Already in GeoJSON format
+            return result  # Already in GeoJSON output_format
 
     elif output_format.lower() == "gpkg":
         if output_path:
@@ -376,7 +376,7 @@ def convert_to_output_format(result, output_format, output_path=None):
 
     else:
         raise ValueError(
-            f"Unsupported output format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
+            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
         )
 
 

@@ -1,3 +1,6 @@
+"""
+This module provides functions for generating statistics for GARS DGGS cells.
+"""
 import locale
 import argparse
 import csv
@@ -8,6 +11,9 @@ locale.setlocale(locale.LC_ALL, "")
 
 
 def gars_metrics(res):
+    """
+    Calculate metrics for GARS DGGS cells.
+    """
     earth_surface_area_km2 = 510_065_621.724
     if res == 1:
         num_cells = 360 * (60 / 30) * 180 * (60 / 30)  # 30 minutes
@@ -25,7 +31,10 @@ def gars_metrics(res):
     return num_cells, avg_edge_length, avg_area
 
 
-def gars_stats(output_file=None):
+def garsstats(output_file=None):
+    """
+    Generate statistics for GARS DGGS cells.
+    """
     min_res = 1
     max_res = 4
     # Create a Texttable object for displaying in the terminal
@@ -39,7 +48,7 @@ def gars_stats(output_file=None):
     # Check if an output file is specified (for CSV export)
     if output_file:
         # Open the output CSV file for writing
-        with open(output_file, mode="w", newline="") as file:
+        with open(output_file, mode="w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
             writer.writerow(
                 [
@@ -69,7 +78,10 @@ def gars_stats(output_file=None):
         print(t.draw())
 
 
-def main():
+def garsstats_cli():
+    """
+    Command-line interface for generating GARS DGGS statistics.
+    """
     # Set up command-line argument parsing
     parser = argparse.ArgumentParser(description="Export or display gars stats.")
     parser.add_argument("-o", "--output", help="Output CSV file name.")
@@ -81,8 +93,8 @@ def main():
     print("Resolution 4: 1 x 1 minutes")
 
     # Call the function with the provided output file (if any)
-    gars_stats(args.output)
+    garsstats(args.output)
 
 
 if __name__ == "__main__":
-    main()
+    garsstats_cli()

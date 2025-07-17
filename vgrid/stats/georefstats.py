@@ -1,3 +1,6 @@
+"""
+This module provides functions for generating statistics for GEOREF DGGS cells.
+"""
 import locale
 import argparse
 import csv
@@ -8,6 +11,9 @@ locale.setlocale(locale.LC_ALL, "")
 
 
 def georef_metrics(res):
+    """
+    Calculate metrics for GEOREF DGGS cells.
+    """
     earth_surface_area_km2 = 510_065_621.724
     if res == 0:
         num_cells = (180 / 15) * (360 / 15)  # 15 x 15 degrees
@@ -25,7 +31,10 @@ def georef_metrics(res):
     return num_cells, avg_edge_length, avg_area
 
 
-def georef_stats(output_file=None):
+def georefstats(output_file=None):
+    """
+    Generate statistics for GEOREF DGGS cells.
+    """
     min_res = 0
     max_res = 4
     # Create a Texttable object for displaying in the terminal
@@ -39,7 +48,7 @@ def georef_stats(output_file=None):
     # Check if an output file is specified (for CSV export)
     if output_file:
         # Open the output CSV file for writing
-        with open(output_file, mode="w", newline="") as file:
+        with open(output_file, mode="w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
             writer.writerow(
                 [
@@ -69,7 +78,10 @@ def georef_stats(output_file=None):
         print(t.draw())
 
 
-def main():
+def georefstats_cli():
+    """
+    Command-line interface for generating GEOREF DGGS statistics.
+    """
     # Set up command-line argument parsing
     parser = argparse.ArgumentParser(description="Export or display GEOREF stats.")
     parser.add_argument("-o", "--output", help="Output CSV file name.")
@@ -82,8 +94,8 @@ def main():
     print("Resolution 4: 0.01 x 0.01 minute")
 
     # Call the function with the provided output file (if any)
-    georef_stats(args.output)
+    georefstats(args.output)
 
 
 if __name__ == "__main__":
-    main()
+    georefstats_cli()

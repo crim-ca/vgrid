@@ -1,19 +1,26 @@
+"""
+Raster to Tilecode DGGS Grid Conversion Module
+"""
+
 import os
 import argparse
 import json
-from tqdm import tqdm
-import rasterio
-from vgrid.utils import tilecode, mercantile
-import numpy as np
-from shapely.geometry import Polygon
-from vgrid.stats.tilecodestats import tilecode_metrics
-from vgrid.generator.settings import graticule_dggs_to_feature
-from math import cos, radians
 import csv
 import re
+from math import cos, radians
+import numpy as np
+from tqdm import tqdm
+import rasterio
+from shapely.geometry import Polygon
+from vgrid.dggs import tilecode, mercantile
+from vgrid.stats.tilecodestats import tilecode_metrics
+from vgrid.generator.settings import graticule_dggs_to_feature
 
 
 def get_nearest_tilecode_resolution(raster_path):
+    """
+    Get the nearest Tilecode resolution for a given raster path
+    """
     with rasterio.open(raster_path) as src:
         transform = src.transform
         crs = src.crs
@@ -59,17 +66,17 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2tilecode(raster_path, resolution=None, format="geojson"):
-    """Convert raster to tilecode format
+def raster2tilecode(raster_path, resolution=None, output_format="geojson"):
+    """Convert raster to tilecode output_format
 
     Args:
         raster_path (str): Path to input raster file
         resolution (int, optional): Tilecode resolution level [0-26]. If None, will be determined automatically
-        format (str, optional): Output format, either 'geojson' or 'csv'. Defaults to 'geojson'
+        output_format (str, optional): Output output_format, either 'geojson' or 'csv'. Defaults to 'geojson'
 
     Returns:
-        dict: For geojson format, returns a GeoJSON FeatureCollection
-        str: For csv format, returns a CSV string
+        dict: For geojson output_format, returns a GeoJSON FeatureCollection
+        str: For csv output_format, returns a CSV string
     """
     # Step 1: Determine the nearest tilecode resolution if none is provided
     if resolution is None:
@@ -113,7 +120,7 @@ def raster2tilecode(raster_path, resolution=None, format="geojson"):
                 }
             )
 
-    if format == "csv":
+    if output_format == "csv":
         import io
 
         output = io.StringIO()
@@ -188,18 +195,18 @@ def raster2tilecode_cli():
 
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         required=False,
         default="geojson",
         choices=["geojson", "csv"],
-        help="Output format: 'geojson' for GeoJSON format with geometry, 'csv' for tabular data with tilecode and band values",
+        help="Output output_format: 'geojson' for GeoJSON output_format with geometry, 'csv' for tabular data with tilecode and band values",
     )
 
     args = parser.parse_args()
     raster = args.raster
     resolution = args.resolution
-    format = args.format.lower()
+    output_format = args.output_format.lower()
 
     if not os.path.exists(raster):
         print(f"Error: The file {raster} does not exist.")
@@ -210,12 +217,12 @@ def raster2tilecode_cli():
             print("Please select a resolution in [0..26] range and try again ")
             return
 
-    result = raster2tilecode(raster, resolution, format)
+    result = raster2tilecode(raster, resolution, output_format)
 
     output_name = os.path.splitext(os.path.basename(raster))[0]
-    output_path = f"{output_name}2tilecode.{format}"
+    output_path = f"{output_name}2tilecode.{output_format}"
 
-    if format.lower() == "csv":
+    if output_format.lower() == "csv":
         with open(output_path, "w", newline="") as f:
             f.write(result)
     else:  # geojson

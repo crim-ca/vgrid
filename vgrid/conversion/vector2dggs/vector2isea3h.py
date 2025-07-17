@@ -14,11 +14,11 @@ def is_windows():
 
 
 if is_windows():
-    from vgrid.utils.eaggr.eaggr import Eaggr
-    from vgrid.utils.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.utils.eaggr.enums.model import Model
-    from vgrid.utils.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.utils.eaggr.shapes.lat_long_point import LatLongPoint
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.enums.model import Model
+    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+    from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
     from vgrid.stats.isea3hstats import isea3h_metrics
     from vgrid.generator.isea3hgrid import (
         isea3h_res_accuracy_dict,
@@ -524,12 +524,12 @@ def vector2isea3h(
         data: File path, URL, DataFrame, GeoJSON dict, or Shapely geometry
         resolution (int): ISEA3H resolution [0..32]
         compact (bool): Enable ISEA3H compact mode for polygons (default: False)
-        output_format (str): Output format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
+        output_format (str): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
         output_path (str): Output file path (optional)
         include_properties (bool): If False, do not include original feature properties. (default: True)
         **kwargs: Additional arguments passed to geopandas read functions
     Returns:
-        dict or str: Output in the specified format
+        dict or str: Output in the specified output_format
     """
     if not is_windows():
         raise NotImplementedError("ISEA3H DGGS conversion is only supported on Windows")
@@ -571,15 +571,15 @@ def vector2isea3h(
 
 def convert_to_output_format(result, output_format, output_path=None):
     """
-    Convert ISEA3H result to specified output format.
+    Convert ISEA3H result to specified output output_format.
 
     Args:
         result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output format
+        output_format (str): Desired output output_format
         output_path (str): Output file path (optional)
 
     Returns:
-        dict or str: Output in the specified format
+        dict or str: Output in the specified output_format
     """
     # Check if result has features
     if not result or "features" not in result or not result["features"]:
@@ -633,7 +633,7 @@ def convert_to_output_format(result, output_format, output_path=None):
                 json.dump(result, f)
             return output_path
         else:
-            return result  # Already in GeoJSON format
+            return result  # Already in GeoJSON output_format
 
     elif output_format.lower() == "gpkg":
         if output_path:
@@ -668,7 +668,7 @@ def convert_to_output_format(result, output_format, output_path=None):
 
     else:
         raise ValueError(
-            f"Unsupported output format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
+            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
         )
 
 
@@ -686,7 +686,7 @@ def vector2isea3h_cli():
         -p, --predicate: Spatial predicate (intersect, within, centroid_within, largest_overlap)
         -t, --topology: Enable topology preserving mode
         -np, --no-props: Do not include original feature properties
-        -f, --format: Output format (geojson, gpkg, parquet, csv, shapefile)
+        -f, --output_format: Output output_format (geojson, gpkg, parquet, csv, shapefile)
         -o, --output: Output file path
     """
     parser = argparse.ArgumentParser(
@@ -725,10 +725,10 @@ def vector2isea3h_cli():
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         default="geojson",
         choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output format (default: geojson)",
+        help="Output output_format (default: geojson)",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
@@ -745,7 +745,7 @@ def vector2isea3h_cli():
 
     data = args.input
     output_path = args.output
-    if not output_path and args.format in [
+    if not output_path and args.output_format in [
         "geojson",
         "gpkg",
         "parquet",
@@ -759,7 +759,7 @@ def vector2isea3h_cli():
             "csv": ".csv",
             "shapefile": ".shp",
         }
-        output_path = f"vector2isea3h{extensions.get(args.format, '')}"
+        output_path = f"vector2isea3h{extensions.get(args.output_format, '')}"
     try:
         vector2isea3h(
             data,
@@ -768,7 +768,7 @@ def vector2isea3h_cli():
             compact=args.compact,
             topology=args.topology,
             include_properties=args.include_properties,
-            output_format=args.format,
+            output_format=args.output_format,
             output_path=output_path,
         )
         if output_path:

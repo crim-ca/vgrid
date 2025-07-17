@@ -3,8 +3,8 @@ import argparse
 import platform
 
 if platform.system() == "Linux":
-    from vgrid.utils.dggrid4py import DGGRIDv7, dggs_types
-    from vgrid.utils.dggrid4py.dggrid_runner import output_address_types
+    from vgrid.dggs.dggrid4py import DGGRIDv7, dggs_types
+    from vgrid.dggs.dggrid4py.dggrid_runner import output_address_types
 
 
 def generate_grid(dggrid_instance, dggs_type, resolution, bbox, address_type):

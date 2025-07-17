@@ -1,11 +1,14 @@
+"""
+Vector to Geohash DGGS Grid Conversion Module
+"""
+
 import sys
 import argparse
-import json
 from tqdm import tqdm
 from shapely.geometry import Polygon, shape, MultiPoint, MultiLineString, MultiPolygon
 import pandas as pd
 import geopandas as gpd
-from vgrid.utils import geohash
+from vgrid.dggs import geohash
 from vgrid.generator.settings import graticule_dggs_to_feature
 from vgrid.generator.geohashgrid import (
     initial_geohashes,
@@ -489,12 +492,12 @@ def vector2geohash(
         data: File path, URL, DataFrame, GeoJSON dict, or Shapely geometry
         resolution (int): Geohash resolution [1..10]
         compact (bool): Enable Geohash compact mode for polygons (default: False)
-        output_format (str): Output format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
+        output_format (str): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
         output_path (str): Output file path (optional)
         include_properties (bool): If False, do not include original feature properties. (default: True)
         **kwargs: Additional arguments passed to geopandas read functions
     Returns:
-        dict or str: Output in the specified format
+        dict or str: Output in the specified output_format
     """
 
     # Process input data directly
@@ -538,18 +541,18 @@ def vector2geohash(
     return convert_to_output_format(result, output_format, output_path)
 
 
-# --- Output format conversion ---
+# --- Output output_format conversion ---
 def convert_to_output_format(result, output_format, output_path=None):
     """
-    Convert Geohash result to specified output format.
+    Convert Geohash result to specified output output_format.
 
     Args:
         result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output format
+        output_format (str): Desired output output_format
         output_path (str): Output file path (optional)
 
     Returns:
-        dict or str: Output in the specified format
+        dict or str: Output in the specified output_format
     """
     # Check if result has features
     if not result or "features" not in result or not result["features"]:
@@ -603,7 +606,7 @@ def convert_to_output_format(result, output_format, output_path=None):
                 json.dump(result, f)
             return output_path
         else:
-            return result  # Already in GeoJSON format
+            return result  # Already in GeoJSON output_format
 
     elif output_format.lower() == "gpkg":
         if output_path:
@@ -638,7 +641,7 @@ def convert_to_output_format(result, output_format, output_path=None):
 
     else:
         raise ValueError(
-            f"Unsupported output format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
+            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
         )
 
 
@@ -657,7 +660,7 @@ def vector2geohash_cli():
         -p, --predicate: Spatial predicate (intersect, within, centroid_within, largest_overlap)
         -t, --topology: Enable topology preserving mode
         -np, --no-props: Do not include original feature properties
-        -f, --format: Output format (geojson, gpkg, parquet, csv, shapefile)
+        -f, --output_format: Output output_format (geojson, gpkg, parquet, csv, shapefile)
         -o, --output: Output file path
     """
     parser = argparse.ArgumentParser(
@@ -696,10 +699,10 @@ def vector2geohash_cli():
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         default="geojson",
         choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output format (default: geojson)",
+        help="Output output_format (default: geojson)",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
@@ -712,7 +715,7 @@ def vector2geohash_cli():
 
     data = args.input
     output_path = args.output
-    if not output_path and args.format in [
+    if not output_path and args.output_format in [
         "geojson",
         "gpkg",
         "parquet",
@@ -726,7 +729,7 @@ def vector2geohash_cli():
             "csv": ".csv",
             "shapefile": ".shp",
         }
-        output_path = f"vector2geohash{extensions.get(args.format, '')}"
+        output_path = f"vector2geohash{extensions.get(args.output_format, '')}"
     try:
         vector2geohash(
             data,
@@ -734,7 +737,7 @@ def vector2geohash_cli():
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
-            output_format=args.format,
+            output_format=args.output_format,
             output_path=output_path,
             include_properties=args.include_properties,
         )

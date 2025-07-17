@@ -1,10 +1,11 @@
 from shapely.geometry import shape, Polygon
 import argparse
 import json
-from vgrid.utils import qtm
+from vgrid.dggs import qtm
 from vgrid.generator.settings import geodesic_dggs_to_feature
 from shapely.ops import unary_union
 from tqdm import tqdm
+from vgrid.generator.settings import MAX_CELLS
 
 p90_n180, p90_n90, p90_p0, p90_p90, p90_p180 = (
     (90.0, -180.0),
@@ -262,6 +263,41 @@ def convert_qtmgrid_output_format(qtm_features, output_format=None, output_path=
         raise ValueError(f"Unsupported output_format: {output_format}")
 
 
+def qtmgrid(resolution, bbox=None, output_format=None, output_path=None):
+    """
+    Generate QTM grid for pure Python usage.
+
+    Args:
+        resolution (int): QTM resolution [1..24]
+        bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
+        output_format (str, optional): Output format ('geojson', 'csv', etc.). Defaults to None (list of QTM IDs).
+        output_path (str, optional): Output file path. Defaults to None.
+
+    Returns:
+        dict or list: GeoJSON FeatureCollection, list of QTM IDs, or file path depending on output_format
+    """
+    if resolution < 1 or resolution > 24:
+        raise ValueError("Resolution must be in range [1..24]")
+
+    if bbox is None:
+        bbox = [-180, -90, 180, 90]
+        # Estimate number of cells by generating the grid and counting features
+        qtm_features = generate_grid(resolution)
+        num_cells = len(qtm_features["features"])
+        if num_cells > MAX_CELLS:
+            raise ValueError(
+                f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
+            )
+        return convert_qtmgrid_output_format(qtm_features, output_format, output_path, resolution)
+    else:
+        qtm_features = generate_grid_within_bbox(resolution, bbox)
+        num_cells = len(qtm_features["features"])
+        if num_cells > MAX_CELLS:
+            raise ValueError(
+                f"Resolution {resolution} within bbox {bbox} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
+            )
+        return convert_qtmgrid_output_format(qtm_features, output_format, output_path, resolution)
+
 def qtmgrid_cli():
     parser = argparse.ArgumentParser(description="Generate QTM DGGS.")
     parser.add_argument(
@@ -272,22 +308,22 @@ def qtmgrid_cli():
         "--bbox",
         type=float,
         nargs=4,
-        help="Bounding box in the format: min_lon min_lat max_lon max_lat (default is the whole world)",
+        help="Bounding box in the output_format: min_lon min_lat max_lon max_lat (default is the whole world)",
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
         default=None,
-        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of QTM IDs)",
+        help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of QTM IDs)",
     )
     parser.add_argument(
         "-o", "--output", type=str, help="Output file path (optional)", default=None
     )
     args = parser.parse_args()
-    if args.format == "None":
-        args.format = None
+    if args.output_format == "None":
+        args.output_format = None
     resolution = args.resolution
     bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
     if resolution < 1 or resolution > 24:
@@ -298,22 +334,23 @@ def qtmgrid_cli():
     else:
         qtm_features = generate_grid_within_bbox(resolution, bbox)
     try:
-        result = convert_qtmgrid_output_format(qtm_features, args.format, args.output, resolution)
+        result = convert_qtmgrid_output_format(qtm_features, args.output_format, args.output, resolution)
         if result is None:
             return
-        if args.format is None:
+        if args.output_format is None:
             print(result)
-        elif args.format in ["geo", "gpd"]:
+        elif args.output_format in ["geo", "gpd"]:
             print(result)
-        elif args.format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
             print(f"Output saved as {result}")
-        elif args.format == "geojson" and isinstance(result, dict):
+        elif args.output_format == "geojson" and isinstance(result, dict):
             print(json.dumps(result, indent=2))
         else:
             print(f"Output saved as {args.output}")
     except ValueError as e:
         print(f"Error: {str(e)}")
         return
+
 
 
 if __name__ == "__main__":

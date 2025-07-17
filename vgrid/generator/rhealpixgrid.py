@@ -1,16 +1,18 @@
+"""
+rHEALPix DGGS Grid Generator Module
+"""
 import argparse
 import json
-from vgrid.utils.rhealpixdggs.dggs import RHEALPixDGGS
-from vgrid.utils.rhealpixdggs.utils import my_round
+from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
+from vgrid.dggs.rhealpixdggs.utils import my_round
 from shapely.geometry import Polygon, box, shape
 from tqdm import tqdm
 from vgrid.generator.settings import (
-    max_cells,
+    MAX_CELLS,
     geodesic_dggs_to_feature,
     fix_rhealpix_antimeridian_cells,
     rhealpix_cell_to_polygon,
 )
-from shapely.ops import unary_union
 
 from pyproj import Geod
 
@@ -257,22 +259,22 @@ def rhealpixgrid_cli():
         "--bbox",
         type=float,
         nargs=4,
-        help="Bounding box in the format: min_lon min_lat max_lon max_lat (default is the whole world)",
+        help="Bounding box in the output_format: min_lon min_lat max_lon max_lat (default is the whole world)",
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
         default=None,
-        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of rHEALPix IDs)",
+        help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of rHEALPix IDs)",
     )
     parser.add_argument(
         "-o", "--output", type=str, help="Output file path (optional)", default=None
     )
     args = parser.parse_args()
-    if args.format == "None":
-        args.format = None
+    if args.output_format == "None":
+        args.output_format = None
     resolution = args.resolution
     if resolution < 0 or resolution > 15:
         print("Please select a resolution in [0..15] range and try again ")
@@ -281,24 +283,24 @@ def rhealpixgrid_cli():
     if bbox == [-180, -90, 180, 90]:
         num_cells = rhealpix_dggs.num_cells(resolution)
         print(f"Resolution {resolution} will generate {num_cells} cells ")
-        if num_cells > max_cells:
-            print(f"which exceeds the limit of {max_cells}.")
+        if num_cells > MAX_CELLS:
+            print(f"which exceeds the limit of {MAX_CELLS}.")
             print("Please select a smaller resolution and try again.")
             return
         rhealpix_features = generate_grid(resolution)
     else:
         rhealpix_features = generate_grid_within_bbox(resolution, bbox)
     try:
-        result = convert_rhealpixgrid_output_format(rhealpix_features, args.format, args.output, resolution)
+        result = convert_rhealpixgrid_output_format(rhealpix_features, args.output_format, args.output, resolution)
         if result is None:
             return
-        if args.format is None:
+        if args.output_format is None:
             print(result)
-        elif args.format in ["geo", "gpd"]:
+        elif args.output_format in ["geo", "gpd"]:
             print(result)
-        elif args.format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
             print(f"Output saved as {result}")
-        elif args.format == "geojson" and isinstance(result, dict):
+        elif args.output_format == "geojson" and isinstance(result, dict):
             print(json.dumps(result, indent=2))
         else:
             print(f"Output saved as {args.output}")
@@ -307,5 +309,35 @@ def rhealpixgrid_cli():
         return
 
 
+def rhealpixgrid(resolution, bbox=None, output_format=None, output_path=None):
+    """
+    Generate rHEALPix grid for pure Python usage.
+
+    Args:
+        resolution (int): rHEALPix resolution [0..15]
+        bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
+        output_format (str, optional): Output output_format ('geojson', 'csv', 'geo', 'gpd', 'shapefile', 'gpkg', 'parquet', or None for list of rHEALPix IDs). Defaults to None.
+        output_path (str, optional): Output file path. Defaults to None.
+
+    Returns:
+        dict, list, or str: Output in the requested output_format (GeoJSON FeatureCollection, list of IDs, file path, etc.)
+    """
+    if resolution < 0 or resolution > 15:
+        raise ValueError("Resolution must be in range [0..15]")
+
+    if bbox is None:
+        bbox = [-180, -90, 180, 90]
+        num_cells = rhealpix_dggs.num_cells(resolution)
+        if num_cells > MAX_CELLS:
+            raise ValueError(
+                f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
+            )
+        rhealpix_features = generate_grid(resolution)
+    else:
+        rhealpix_features = generate_grid_within_bbox(resolution, bbox)
+    return convert_rhealpixgrid_output_format(rhealpix_features, output_format, output_path, resolution)
+
+
 if __name__ == "__main__":
     rhealpixgrid_cli()
+

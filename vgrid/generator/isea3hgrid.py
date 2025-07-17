@@ -1,21 +1,23 @@
+"""
+ISEA3H DGGS Grid Generator Module
+"""
+
 import argparse
 import json
-from shapely.geometry import Polygon
 import platform
+from shapely.geometry import box, mapping, Polygon
+from tqdm import tqdm
 
 if platform.system() == "Windows":
-    from vgrid.utils.eaggr.eaggr import Eaggr
-    from vgrid.utils.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.utils.eaggr.enums.model import Model
-    from vgrid.utils.eaggr.enums.shape_string_format import ShapeStringFormat
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.enums.model import Model
+    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
-from tqdm import tqdm
-from shapely.geometry import box, mapping
 from vgrid.utils.antimeridian import fix_polygon
-import platform
 from vgrid.generator.settings import (
-    max_cells,
+    MAX_CELLS,
     isea3h_base_cells,
     isea3h_accuracy_res_dict,
     isea3h_res_accuracy_dict,
@@ -48,7 +50,7 @@ def get_isea3h_children_cells(base_cells, target_resolution):
 
 
 def get_isea3h_children_cells_within_bbox(
-    isea3h_dggs, bounding_cell, bbox, target_resolution
+    bounding_cell, bbox, target_resolution
 ):
     """
     Recursively generate DGGS cells within a bounding box, avoiding duplicates.
@@ -88,12 +90,12 @@ def get_isea3h_children_cells_within_bbox(
             return None
 
 
-def generate_grid(isea3h_dggs, resolution):
+def generate_grid(resolution):
     """
     Generate DGGS cells and convert them to GeoJSON features.
     """
     if platform.system() == "Windows":
-        children = get_isea3h_children_cells(isea3h_dggs, isea3h_base_cells, resolution)
+        children = get_isea3h_children_cells(isea3h_base_cells, resolution)
         features = []
         for child in tqdm(children, desc="Generating ISEA3H DGGS", unit=" cells"):
             isea3h_cell = DggsCell(child)
@@ -127,7 +129,7 @@ def generate_grid(isea3h_dggs, resolution):
         return {"type": "FeatureCollection", "features": features}
 
 
-def generate_grid_within_bbox(isea3h_dggs, resolution, bbox):
+def generate_grid_within_bbox(resolution, bbox):
     if platform.system() == "Windows":
         accuracy = isea3h_res_accuracy_dict.get(resolution)
         # print(accuracy)
@@ -143,7 +145,7 @@ def generate_grid_within_bbox(isea3h_dggs, resolution, bbox):
         bounding_cell = isea3h_dggs.get_bounding_dggs_cell(bbox_cells)
         # print("boudingcell: ", bounding_cell.get_cell_id())
         bounding_children_cells = get_isea3h_children_cells_within_bbox(
-            isea3h_dggs, bounding_cell.get_cell_id(), bounding_box, resolution
+            bounding_cell.get_cell_id(), bounding_box, resolution
         )
         # print (bounding_children_cells)
         if bounding_children_cells:
@@ -245,23 +247,23 @@ def isea3hgrid_cli():
         "--bbox",
         type=float,
         nargs=4,
-        help="Bounding box in the format: min_lon min_lat max_lon max_lat (default is the whole world)",
+        help="Bounding box in the output_format: min_lon min_lat max_lon max_lat (default is the whole world)",
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
         default=None,
-        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of ISEA3H IDs)",
+        help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of ISEA3H IDs)",
     )
     parser.add_argument(
         "-o", "--output", type=str, help="Output file path (optional)", default=None
     )
     if platform.system() == "Windows":
         args = parser.parse_args()
-        if args.format == "None":
-            args.format = None
+        if args.output_format == "None":
+            args.output_format = None
         resolution = args.resolution
         bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
         if resolution < 0 or resolution > 32:
@@ -270,30 +272,60 @@ def isea3hgrid_cli():
         if bbox == [-180, -90, 180, 90]:
             total_cells = 20 * (7**resolution)
             print(f"Resolution {resolution} within bounding box {bbox} will generate {total_cells} cells ")
-            if total_cells > max_cells:
-                print(f"which exceeds the limit of {max_cells}. ")
+            if total_cells > MAX_CELLS:
+                print(f"which exceeds the limit of {MAX_CELLS}. ")
                 print("Please select a smaller resolution and try again.")
                 return
-            isea3h_features = generate_grid(isea3h_dggs, resolution)
+            isea3h_features = generate_grid(resolution)
         else:
-            isea3h_features = generate_grid_within_bbox(isea3h_dggs, resolution, bbox)
+            isea3h_features = generate_grid_within_bbox(resolution, bbox)
         try:
-            result = convert_isea3hgrid_output_format(isea3h_features, args.format, args.output, resolution)
+            result = convert_isea3hgrid_output_format(isea3h_features, args.output_format, args.output, resolution)
             if result is None:
                 return
-            if args.format is None:
+            if args.output_format is None:
                 print(result)
-            elif args.format in ["geo", "gpd"]:
+            elif args.output_format in ["geo", "gpd"]:
                 print(result)
-            elif args.format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+            elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
                 print(f"Output saved as {result}")
-            elif args.format == "geojson" and isinstance(result, dict):
+            elif args.output_format == "geojson" and isinstance(result, dict):
                 print(json.dumps(result, indent=2))
             else:
                 print(f"Output saved as {args.output}")
         except ValueError as e:
             print(f"Error: {str(e)}")
             return
+
+
+def isea3hgrid(resolution, bbox=None, output_format=None, output_path=None):
+    """
+    Generate ISEA3H grid for pure Python usage.
+
+    Args:
+        resolution (int): ISEA3H resolution [0..32]
+        bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
+        output_format (str, optional): Output output_format ('geojson', 'csv', etc). Defaults to None (list of IDs).
+        output_path (str, optional): Output file path. Defaults to None.
+
+    Returns:
+        dict or list: GeoJSON FeatureCollection, file path, or list of IDs depending on output_format
+    """
+    if resolution < 0 or resolution > 32:
+        raise ValueError("Resolution must be in range [0..32]")
+
+    if bbox is None:
+        bbox = [-180, -90, 180, 90]
+        total_cells = 20 * (7 ** resolution)
+        if total_cells > MAX_CELLS:
+            raise ValueError(
+                f"Resolution {resolution} will generate {total_cells} cells which exceeds the limit of {MAX_CELLS}"
+            )
+        isea3h_features = generate_grid(resolution)
+    else:
+        isea3h_features = generate_grid_within_bbox(resolution, bbox)
+
+    return convert_isea3hgrid_output_format(isea3h_features, output_format, output_path, resolution)
 
 
 if __name__ == "__main__":

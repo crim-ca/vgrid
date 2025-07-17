@@ -8,8 +8,8 @@ from tqdm import tqdm
 from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_value
 from vgrid.generator.settings import geodesic_dggs_to_feature, rhealpix_cell_to_polygon
 from vgrid.conversion.latlon2dggs import latlon2rhealpix
-from vgrid.utils.rhealpixdggs.dggs import RHEALPixDGGS
-from vgrid.utils.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
+from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
+from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 import pandas as pd
 import geopandas as gpd
 rhealpix_dggs = RHEALPixDGGS(ellipsoid=WGS84_ELLIPSOID, north_square=1, south_square=3, N_side=3)
@@ -189,7 +189,7 @@ def convert_to_output_format(result, output_format, output_path=None):
         return output_path
     else:
         raise ValueError(
-            f"Unsupported output format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
+            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
         )
 
 def rhealpixbin(
@@ -261,11 +261,11 @@ def rhealpixbin_cli():
         help="Output file path (optional, will auto-generate if not provided)"
     )
     parser.add_argument(
-        "-f", "--format",
+        "-f", "--output_format",
         required=False,
         default=None,
         choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output format (default: None, returns GeoDataFrame)",
+        help="Output output_format (default: None, returns GeoDataFrame)",
     )
     args = parser.parse_args()
     try:
@@ -275,7 +275,7 @@ def rhealpixbin_cli():
             stats=args.statistics,
             category=args.category,
             numeric_field=args.numeric_field,
-            output_format=args.format,
+            output_format=args.output_format,
             output_path=args.output,
         )
         if isinstance(result, str):

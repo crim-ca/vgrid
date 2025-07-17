@@ -3,7 +3,7 @@ import argparse
 import json
 from tqdm import tqdm
 import rasterio
-from vgrid.utils import olc
+from vgrid.dggs import olc
 import numpy as np
 from shapely.geometry import Polygon
 from vgrid.stats.olcstats import olc_metrics
@@ -60,7 +60,7 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2olc(raster_path, resolution=None, format="geojson"):
+def raster2olc(raster_path, resolution=None, output_format="geojson"):
     # Step 1: Determine the nearest olc resolution if none is provided
     if resolution is None:
         resolution = get_nearest_olc_resolution(raster_path)
@@ -104,7 +104,7 @@ def raster2olc(raster_path, resolution=None, format="geojson"):
                 }
             )
 
-    if format.lower() == "csv":
+    if output_format.lower() == "csv":
         import io
 
         output = io.StringIO()
@@ -169,18 +169,18 @@ def raster2olc_cli():
 
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         required=False,
         default="geojson",
         choices=["geojson", "csv"],
-        help="Output format (geojson or csv)",
+        help="Output output_format (geojson or csv)",
     )
 
     args = parser.parse_args()
     raster = args.raster
     resolution = args.resolution
-    format = args.format
+    output_format = args.output_format
 
     if not os.path.exists(raster):
         print(f"Error: The file {raster} does not exist.")
@@ -191,11 +191,11 @@ def raster2olc_cli():
             print("Please select a resolution in [10..12] range and try again ")
             return
 
-    output_data = raster2olc(raster, resolution, format)
+    output_data = raster2olc(raster, resolution, output_format)
     output_name = os.path.splitext(os.path.basename(raster))[0]
-    output_path = f"{output_name}2olc.{format}"
+    output_path = f"{output_name}2olc.{output_format}"
 
-    if format.lower() == "csv":
+    if output_format.lower() == "csv":
         with open(output_path, "w", newline="") as f:
             if output_data:
                 writer = csv.DictWriter(f, fieldnames=output_data[0].keys())

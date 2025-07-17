@@ -1,23 +1,29 @@
-from pyproj import Geod
-import geopandas as gpd
-geod = Geod(ellps="WGS84")
+"""
+Settings Module.
+
+This module provides settings for the DGGS Generator Module.
+"""
+
 from shapely.geometry import mapping
 from shapely.wkt import loads
 import platform 
-from vgrid.utils.rhealpixdggs.utils import my_round
 from shapely.geometry import Polygon
 from vgrid.utils.antimeridian import fix_polygon
+from vgrid.dggs.rhealpixdggs.utils import my_round
 
 if platform.system() == "Windows":
-    from vgrid.utils.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.utils.eaggr.eaggr import Eaggr
-    from vgrid.utils.eaggr.enums.model import Model
+    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.enums.model import Model
     isea4t_dggs = Eaggr(Model.ISEA4T)
     isea3h_dggs = Eaggr(Model.ISEA3H)
-    
 
-max_cells = 1_000_000
-chunk_size = 100_000
+from pyproj import Geod
+geod = Geod(ellps="WGS84")
+
+
+MAX_CELLS = 10_000_000
+CHUNK_SIZE = 100_000
 
 isea4t_base_cells = [
     "00",
@@ -143,6 +149,15 @@ def isea3h_cell_to_polygon(isea3h_id):
         fixed_polygon = fix_polygon(cell_polygon)
         return fixed_polygon
 
+def fix_eaggr_wkt(eaggr_wkt):
+    # Extract the coordinate section
+    coords_section = eaggr_wkt[eaggr_wkt.index("((") + 2 : eaggr_wkt.index("))")]
+    coords = coords_section.split(",")
+    # Append the first point to the end if not already closed
+    if coords[0] != coords[-1]:
+        coords.append(coords[0])
+    fixed_coords = ", ".join(coords)
+    return f"POLYGON (({fixed_coords}))"
 
 def graticule_dggs_metrics(cell_polygon):
     min_lon, min_lat, max_lon, max_lat = cell_polygon.bounds

@@ -1,9 +1,9 @@
 import json
 import argparse
-from vgrid.utils import olc
+from vgrid.dggs import olc
 from tqdm import tqdm
 from shapely.geometry import shape, box, Polygon
-from vgrid.generator.settings import max_cells, graticule_dggs_to_feature
+from vgrid.generator.settings import MAX_CELLS, graticule_dggs_to_feature
 from shapely.ops import unary_union
 
 
@@ -303,6 +303,29 @@ def convert_olcgrid_output_format(olc_features, output_format=None, output_path=
     else:
         raise ValueError(f"Unsupported output_format: {output_format}")
 
+def olcgrid(resolution, bbox=None, output_format=None, output_path=None):
+    """
+    Generate OLC grid for pure Python usage.
+
+    Args:
+        resolution (int): OLC resolution [2..15]
+        bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
+        output_format (str, optional): Output format ('geojson', 'csv', 'geo', 'gpd', 'shapefile', 'gpkg', 'parquet', or None for list of OLC IDs).
+        output_path (str, optional): Output file path. Defaults to None.
+
+    Returns:
+        dict, list, or str: Output in the requested format or file path.
+    """
+    if resolution < 2 or resolution > 15:
+        raise ValueError("Resolution must be in range [2..15]")
+
+    if bbox is None:
+        bbox = [-180, -90, 180, 90]
+        olc_features = generate_grid(resolution)
+    else:
+        olc_features = generate_grid_within_bbox(resolution, bbox)
+
+    return convert_olcgrid_output_format(olc_features, output_format, output_path, resolution)
 
 def olcgrid_cli():
     parser = argparse.ArgumentParser(description="Generate OLC DGGS.")
@@ -314,22 +337,22 @@ def olcgrid_cli():
         "--bbox",
         type=float,
         nargs=4,
-        help="Bounding box in the format: min_lon min_lat max_lon max_lat (default is the whole world)",
+        help="Bounding box in the output_format: min_lon min_lat max_lon max_lat (default is the whole world)",
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
         default=None,
-        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of OLC IDs)",
+        help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of OLC IDs)",
     )
     parser.add_argument(
         "-o", "--output", type=str, help="Output file path (optional)", default=None
     )
     args = parser.parse_args()
-    if args.format == "None":
-        args.format = None
+    if args.output_format == "None":
+        args.output_format = None
     resolution = args.resolution
     bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
     if resolution < 2 or resolution > 15:
@@ -337,16 +360,16 @@ def olcgrid_cli():
         return
     olc_features = generate_grid(resolution)
     try:
-        result = convert_olcgrid_output_format(olc_features, args.format, args.output, resolution)
+        result = convert_olcgrid_output_format(olc_features, args.output_format, args.output, resolution)
         if result is None:
             return
-        if args.format is None:
+        if args.output_format is None:
             print(result)
-        elif args.format in ["geo", "gpd"]:
+        elif args.output_format in ["geo", "gpd"]:
             print(result)
-        elif args.format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
             print(f"Output saved as {result}")
-        elif args.format == "geojson" and isinstance(result, dict):
+        elif args.output_format == "geojson" and isinstance(result, dict):
             print(json.dumps(result, indent=2))
         else:
             print(f"Output saved as {args.output}")

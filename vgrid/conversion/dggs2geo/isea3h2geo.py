@@ -2,9 +2,9 @@ import platform, json, argparse
 from shapely.geometry import Polygon, mapping
 
 if platform.system() == "Windows":
-    from vgrid.utils.eaggr.eaggr import Eaggr
-    from vgrid.utils.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.utils.eaggr.enums.model import Model
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.enums.model import Model
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
 

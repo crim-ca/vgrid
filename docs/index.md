@@ -1,7 +1,7 @@
 # Vgrid
 **Vgrid -  A Python package for working with popular geodesic DGGS and graticule_based DGGS**
 
-Vgrid supports a wide range of popular geodesic DGGS including H3, S2, A5, rHEALPix, Open-EAGGR ISEA4T, EASE-DGGS, QTM, as well as graticule-based systems such as OLC, Geohash, MGRS, GEOREF, TileCode, Quadkey, Maidenhead, and GARS.
+Vgrid supports a wide range of popular geodesic DGGS including H3, S2, A5, rHEALPix, Open-EAGGR ISEA4T, EASE-DGGS, QTM, as well as graticule-based systems such as OLC, Geohash, MGRS, GEOREF, Tilecode, Quadkey, Maidenhead, and GARS.
 
 [![logo](https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggs.png)](https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggs.png)
 
@@ -23,13 +23,7 @@ pip install vgrid --upgrade
 
 ## Key Features
 
-| conversion | Convert latlon to DGGS, geojson to DGGS, raster to DGGS, CSV to DGGS, compact, expand DGGS |
-| generator  | Generate DGGS at a specfic bounding box and resolution                                     |
-| resampling | Resampling different DGGS                                                                  |
-| binning    | Point binning to DGGS                                                                      |
-
-
-- **DGGS Conversion:** Convert latlon to DGGS, geojson to DGGS, raster to DGGS, CSV to DGGS, compact, expand DGGS.
+- **DGGS Conversion:** Convert latlon to DGGS, vector to DGGS, raster to DGGS, CSV to DGGS, compact, expand DGGS.
 - **DGGS Generator:** Generate DGGS at a specfic bounding box and resolution.
 - **DGGS Resampling** Resampling different DGGS.
 - **DGGS Binning:** Aggregate points into DGGS cells, supporting common statistics like count, min, max, and category-based groups.
@@ -50,7 +44,7 @@ h3_id
 
 ### DGGS to GeoJSON
 ```python
->>> from vgrid.conversion.dggs2geo import h32geojson
+>>> from vgrid.conversion.dggs2geo.h32geo import h32geojson
 >>> h3_geojson = h32geojson(h3_id)
 >>> h3_geojson
 

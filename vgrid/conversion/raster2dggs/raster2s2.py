@@ -4,7 +4,7 @@ import json
 import csv
 from tqdm import tqdm
 import rasterio
-from vgrid.utils import s2
+from vgrid.dggs import s2
 import numpy as np
 from shapely.geometry import Polygon
 from vgrid.stats.s2stats import s2_metrics
@@ -59,7 +59,7 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2s2(raster_path, resolution=None, format="geojson"):
+def raster2s2(raster_path, resolution=None, output_format="geojson"):
     # Step 1: Determine the nearest s2 resolution if none is provided
     if resolution is None:
         resolution = get_nearest_s2_resolution(raster_path)
@@ -123,7 +123,7 @@ def raster2s2(raster_path, resolution=None, format="geojson"):
                 }
             )
 
-    if format.lower() == "csv":
+    if output_format.lower() == "csv":
         import io
 
         output = io.StringIO()
@@ -141,7 +141,7 @@ def raster2s2(raster_path, resolution=None, format="geojson"):
         if s2_cell:
             # Get the vertices of the cell (4 vertices for a rectangular cell)
             vertices = [s2_cell.get_vertex(i) for i in range(4)]
-            # Prepare vertices in (longitude, latitude) format for Shapely
+            # Prepare vertices in (longitude, latitude) output_format for Shapely
             shapely_vertices = []
             for vertex in vertices:
                 lat_lng = s2.LatLng.from_point(vertex)  # Convert Point to LatLng
@@ -184,18 +184,18 @@ def raster2s2_cli():
 
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         required=False,
         default="geojson",
         choices=["geojson", "csv"],
-        help="Output format (geojson or csv)",
+        help="Output output_format (geojson or csv)",
     )
 
     args = parser.parse_args()
     raster = args.raster
     resolution = args.resolution
-    format = args.format
+    output_format = args.output_format
 
     if not os.path.exists(raster):
         print(f"Error: The file {raster} does not exist.")
@@ -207,17 +207,17 @@ def raster2s2_cli():
             return
 
     # Process the raster
-    result = raster2s2(raster, resolution, format)
+    result = raster2s2(raster, resolution, output_format)
 
     # Generate output filename
     base_name = os.path.splitext(os.path.basename(raster))[0]
-    output_path = f"{base_name}2s2.{format}"
+    output_path = f"{base_name}2s2.{output_format}"
 
     # Save the output
-    if format.lower() == "geojson":
+    if output_format.lower() == "geojson":
         with open(output_path, "w", encoding="utf-8") as f:
             json.dump(result, f)
-    elif format.lower() == "csv":
+    elif output_format.lower() == "csv":
         fieldnames = list(result[0].keys())
         with open(output_path, "w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)

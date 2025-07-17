@@ -1,38 +1,20 @@
-from vgrid.utils import s2, olc, geohash, georef, mgrs, mercantile, maidenhead
-from vgrid.utils.gars import garsgrid
-from vgrid.utils.qtm import constructGeometry, qtm_id_to_facet
-import h3
+"""
+Convert Maidenhead grid cell IDs to Shapely Polygons and GeoJSON.
 
-from vgrid.utils.rhealpixdggs.dggs import RHEALPixDGGS
-from vgrid.utils.rhealpixdggs.utils import my_round
-from vgrid.utils.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
+This module provides functions to convert Maidenhead locator grid cell IDs to
+Shapely geometry objects and GeoJSON features. Maidenhead locators are commonly
+used in amateur radio for specifying geographic locations.
 
-from vgrid.utils.easedggs.constants import levels_specs
-from vgrid.utils.easedggs.dggs.grid_addressing import grid_ids_to_geos
-
-from shapely.wkt import loads
-from shapely.geometry import shape, Polygon, mapping
+Functions:
+    maidenhead2geo: Convert Maidenhead IDs to Shapely Polygon objects
+    maidenhead2geojson: Convert Maidenhead IDs to GeoJSON FeatureCollection
+"""
 
 import json
-import re
-import os
 import argparse
-from vgrid.generator.h3grid import fix_h3_antimeridian_cells
-from vgrid.generator.rhealpixgrid import fix_rhealpix_antimeridian_cells
-
-from vgrid.utils.antimeridian import fix_polygon
-
-from vgrid.generator.settings import (
-    graticule_dggs_to_feature,
-    geodesic_dggs_to_feature,
-    isea3h_accuracy_res_dict,
-)
-
-from pyproj import Geod
-
-geod = Geod(ellps="WGS84")
-E = WGS84_ELLIPSOID
-rhealpix_dggs = RHEALPixDGGS(ellipsoid=E, north_square=1, south_square=3, N_side=3)
+from shapely.geometry import Polygon
+from vgrid.generator.settings import graticule_dggs_to_feature
+from vgrid.dggs import maidenhead
 
 def maidenhead2geo(maidenhead_ids):
     """
@@ -75,7 +57,7 @@ def maidenhead2geo_cli():
     parser.add_argument(
         "maidenhead",
         nargs="+",
-        help="Input Maidenhead cell ID(s), e.g., maidenhead2geo OK30is46 ...",
+        help="Input Maidenhead cell ID(s), e.g., maidenhead2geo OK3046.",
     )
     args = parser.parse_args()
     polys = maidenhead2geo(args.maidenhead)
@@ -121,7 +103,7 @@ def maidenhead2geojson_cli():
     parser.add_argument(
         "maidenhead",
         nargs="+",
-        help="Input Maidenhead cell ID(s), e.g., maidenhead2geojson OK30is46 ...",
+        help="Input Maidenhead cell ID(s), e.g., maidenhead2geojson OK3046.",
     )
     args = parser.parse_args()
     geojson_data = json.dumps(maidenhead2geojson(args.maidenhead))
