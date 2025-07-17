@@ -1,17 +1,20 @@
+"""
+Vector to rHEALPix DGGS Grid Conversion Module
+"""
+
 import sys
 import argparse
-import json
-from tqdm import tqdm
+import math
 from shapely.geometry import Polygon, box, MultiPoint, MultiLineString, MultiPolygon
 import pandas as pd
 import geopandas as gpd
-from vgrid.utils.rhealpixdggs.dggs import RHEALPixDGGS
-from vgrid.utils.rhealpixdggs.utils import my_round
+from tqdm import tqdm
+from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
+from vgrid.dggs.rhealpixdggs.utils import my_round
 from vgrid.generator.rhealpixgrid import fix_rhealpix_antimeridian_cells
 from vgrid.generator.settings import geodesic_dggs_to_feature
 from vgrid.conversion.dggscompact import rhealpix_compact
 from vgrid.utils.geometry import check_predicate
-import math
 from vgrid.stats.rhealpixstats import rhealpix_metrics
 from vgrid.utils.geometry import (
     shortest_point_distance,
@@ -585,7 +588,7 @@ def vector2rhealpix(
         predicate: Spatial predicate for filtering
         compact: Enable compact mode
         topology: Enable topology preserving mode
-        output_format: Output format (geojson, gpkg, parquet, csv, shapefile)
+        output_format: Output output_format (geojson, gpkg, parquet, csv, shapefile)
         output_path: Output file path
         include_properties: Whether to include properties
         **kwargs: Additional arguments for file reading
@@ -630,15 +633,15 @@ def vector2rhealpix(
 
 def convert_to_output_format(result, output_format, output_path=None):
     """
-    Convert rHEALPix result to specified output format.
+    Convert rHEALPix result to specified output output_format.
 
     Args:
         result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output format
+        output_format (str): Desired output output_format
         output_path (str): Output file path (optional)
 
     Returns:
-        dict or str: Output in the specified format
+        dict or str: Output in the specified output_format
     """
     # Check if result has features
     if not result or "features" not in result or not result["features"]:
@@ -692,7 +695,7 @@ def convert_to_output_format(result, output_format, output_path=None):
                 json.dump(result, f)
             return output_path
         else:
-            return result  # Already in GeoJSON format
+            return result  # Already in GeoJSON output_format
 
     elif output_format.lower() == "gpkg":
         if output_path:
@@ -727,7 +730,7 @@ def convert_to_output_format(result, output_format, output_path=None):
 
     else:
         raise ValueError(
-            f"Unsupported output format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
+            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
         )
 
 
@@ -769,10 +772,10 @@ def vector2rhealpix_cli():
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         default="geojson",
         choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output format (default: geojson)",
+        help="Output output_format (default: geojson)",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
@@ -785,7 +788,7 @@ def vector2rhealpix_cli():
 
     data = args.input
     output_path = args.output
-    if not output_path and args.format in [
+    if not output_path and args.output_format in [
         "geojson",
         "gpkg",
         "parquet",
@@ -799,7 +802,7 @@ def vector2rhealpix_cli():
             "csv": ".csv",
             "shapefile": ".shp",
         }
-        output_path = f"vector2rhealpix{extensions.get(args.format, '')}"
+        output_path = f"vector2rhealpix{extensions.get(args.output_format, '')}"
     try:
         vector2rhealpix(
             data,
@@ -807,7 +810,7 @@ def vector2rhealpix_cli():
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
-            output_format=args.format,
+            output_format=args.output_format,
             output_path=output_path,
             include_properties=args.include_properties,
         )

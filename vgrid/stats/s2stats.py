@@ -1,3 +1,6 @@
+"""
+This module provides functions for generating statistics for S2 DGGS cells.
+"""
 import locale
 import argparse
 import csv
@@ -15,7 +18,10 @@ def s2_metrics(res):
     return num_cells, avg_edge_length, avg_area
 
 
-def s2_stats(output_file=None):
+def s2stats(output_file=None):
+    """
+    Generate statistics for S2 DGGS cells.
+    """
     min_res = 0
     max_res = 30
     # Create a Texttable object for displaying in the terminal
@@ -29,7 +35,7 @@ def s2_stats(output_file=None):
     # Check if an output file is specified (for CSV export)
     if output_file:
         # Open the output CSV file for writing
-        with open(output_file, mode="w", newline="") as file:
+        with open(output_file, mode="w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
             writer.writerow(
                 [
@@ -56,15 +62,18 @@ def s2_stats(output_file=None):
         print(t.draw())
 
 
-def main():
+def s2stats_cli():
+    """
+    Command-line interface for generating S2 DGGS statistics.
+    """
     # Set up command-line argument parsing
     parser = argparse.ArgumentParser(description="Export or display S2 DGGS stats.")
     parser.add_argument("-o", "--output", help="Output CSV file name.")
     args = parser.parse_args()
 
     # Call the function with the provided output file (if any)
-    s2_stats(args.output)
+    s2stats(args.output)
 
 
 if __name__ == "__main__":
-    main()
+    s2stats_cli()

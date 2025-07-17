@@ -1,14 +1,20 @@
-# https://github.com/ha8tks/Leaflet.Maidenhead
-# https://ha8tks.github.io/Leaflet.Maidenhead/examples/
-# https://www.sotamaps.org/
+"""
+Maidenhead DGGS Grid Generator Module
+Reference:
+    https://github.com/ha8tks/Leaflet.Maidenhead
+    https://ha8tks.github.io/Leaflet.Maidenhead/examples/
+    https://www.sotamaps.org/
+"""
 
 import json
 import math
 import argparse
-from vgrid.utils import maidenhead
+from vgrid.dggs import maidenhead
+import geopandas as gpd
+import pandas as pd
 from tqdm import tqdm
-from vgrid.generator.settings import max_cells, graticule_dggs_to_feature
-from shapely.geometry import Polygon
+from vgrid.generator.settings import MAX_CELLS, graticule_dggs_to_feature
+from shapely.geometry import shape, Polygon
 from vgrid.stats.maidenheadstats import maidenhead_metrics
 
 
@@ -31,9 +37,7 @@ def generate_grid(resolution):
     total_cells = x_cells * y_cells
 
     maidenhead_features = []
-    with tqdm(
-        total=total_cells, desc="Generating Maidenhead DGGS", unit=" cells"
-    ) as pbar:
+    with tqdm(total=total_cells, desc="Generating Maidenhead DGGS", unit=" cells") as pbar:
         for i in range(x_cells):
             for j in range(y_cells):
                 cell_min_lon = min_lon + i * lon_width
@@ -42,40 +46,25 @@ def generate_grid(resolution):
                 cell_max_lat = cell_min_lat + lat_width
 
                 cell_center_lat = (cell_min_lat + cell_max_lat) / 2
-                cell_center_lat = (cell_min_lon + cell_max_lon) / 2
-                maidenhead_id = maidenhead.toMaiden(
-                    cell_center_lat, cell_center_lat, resolution
-                )
-                (
-                    _,
-                    _,
-                    min_lat_maiden,
-                    min_lon_maiden,
-                    max_lat_maiden,
-                    max_lon_maiden,
-                    _,
-                ) = maidenhead.maidenGrid(maidenhead_id)
+                cell_center_lon = (cell_min_lon + cell_max_lon) / 2
+                maidenhead_id = maidenhead.toMaiden(cell_center_lat, cell_center_lon, resolution)
+                _, _, min_lat_maiden, min_lon_maiden, max_lat_maiden, max_lon_maiden, _ = maidenhead.maidenGrid(maidenhead_id)
                 # Define the polygon based on the bounding box
-                cell_polygon = Polygon(
-                    [
-                        [min_lon_maiden, min_lat_maiden],  # Bottom-left corner
-                        [max_lon_maiden, min_lat_maiden],  # Bottom-right corner
-                        [max_lon_maiden, max_lat_maiden],  # Top-right corner
-                        [min_lon_maiden, max_lat_maiden],  # Top-left corner
-                        [
-                            min_lon_maiden,
-                            min_lat_maiden,
-                        ],  # Closing the polygon (same as the first point)
-                    ]
-                )
-                maidenhead_feature = graticule_dggs_to_feature(
-                    "maidenhead", maidenhead_id, resolution, cell_polygon
-                )
+                cell_polygon = Polygon([
+                    [min_lon_maiden, min_lat_maiden],  # Bottom-left corner
+                    [max_lon_maiden, min_lat_maiden],  # Bottom-right corner
+                    [max_lon_maiden, max_lat_maiden],  # Top-right corner
+                    [min_lon_maiden, max_lat_maiden],  # Top-left corner
+                    [min_lon_maiden, min_lat_maiden]   # Closing the polygon (same as the first point)
+                ])
+                maidenhead_feature = graticule_dggs_to_feature('maidenhead',maidenhead_id,resolution,cell_polygon)
                 maidenhead_features.append(maidenhead_feature)
                 pbar.update(1)
 
-    return {"type": "FeatureCollection", "features": maidenhead_features}
-
+    return {
+        "type": "FeatureCollection",
+        "features": maidenhead_features
+    }
 
 def generate_grid_within_bbox(resolution, bbox):
     # Define the grid parameters based on the resolution
@@ -114,61 +103,40 @@ def generate_grid_within_bbox(resolution, bbox):
                 cell_max_lat = cell_min_lat + lat_width
 
                 # Ensure the cell intersects with the bounding box
-                if not (
-                    cell_max_lon < min_lon
-                    or cell_min_lon > max_lon
-                    or cell_max_lat < min_lat
-                    or cell_min_lat > max_lat
-                ):
+                if not (cell_max_lon < min_lon or cell_min_lon > max_lon or
+                        cell_max_lat < min_lat or cell_min_lat > max_lat):
                     # Center point for the Maidenhead code
                     cell_center_lat = (cell_min_lat + cell_max_lat) / 2
-                    cell_center_lat = (cell_min_lon + cell_max_lon) / 2
-
-                    maidenhead_id = maidenhead.toMaiden(
-                        cell_center_lat, cell_center_lat, resolution
-                    )
-                    (
-                        _,
-                        _,
-                        min_lat_maiden,
-                        min_lon_maiden,
-                        max_lat_maiden,
-                        max_lon_maiden,
-                        _,
-                    ) = maidenhead.maidenGrid(maidenhead_id)
+                    cell_center_lon = (cell_min_lon + cell_max_lon) / 2
+                    
+                    maidenhead_id = maidenhead.toMaiden(cell_center_lat, cell_center_lon, resolution)
+                    _, _, min_lat_maiden, min_lon_maiden, max_lat_maiden, max_lon_maiden, _ = maidenhead.maidenGrid(maidenhead_id)
                     # Define the polygon based on the bounding box
-                    cell_polygon = Polygon(
-                        [
-                            [min_lon_maiden, min_lat_maiden],  # Bottom-left corner
-                            [max_lon_maiden, min_lat_maiden],  # Bottom-right corner
-                            [max_lon_maiden, max_lat_maiden],  # Top-right corner
-                            [min_lon_maiden, max_lat_maiden],  # Top-left corner
-                            [
-                                min_lon_maiden,
-                                min_lat_maiden,
-                            ],  # Closing the polygon (same as the first point)
-                        ]
-                    )
-
-                    maidenhead_feature = graticule_dggs_to_feature(
-                        "maidenhead", maidenhead_id, resolution, cell_polygon
-                    )
-
+                    cell_polygon = Polygon([
+                        [min_lon_maiden, min_lat_maiden],  # Bottom-left corner
+                        [max_lon_maiden, min_lat_maiden],  # Bottom-right corner
+                        [max_lon_maiden, max_lat_maiden],  # Top-right corner
+                        [min_lon_maiden, max_lat_maiden],  # Top-left corner
+                        [min_lon_maiden, min_lat_maiden]   # Closing the polygon (same as the first point)
+                    ])
+                    
+                    maidenhead_feature = graticule_dggs_to_feature('maidenhead',maidenhead_id,resolution,cell_polygon)            
+                 
                     maidenhead_features.append(maidenhead_feature)
 
                 pbar.update(1)
 
-    return {"type": "FeatureCollection", "features": maidenhead_features}
-
+    return {
+        "type": "FeatureCollection",
+        "features": maidenhead_features
+    }
+   
 
 def convert_maidenheadgrid_output_format(maidenhead_features, output_format=None, output_path=None, resolution=None):
     if not maidenhead_features:
         return []
     def default_path(ext):
         return f"maidenhead_grid_{resolution}.{ext}" if resolution is not None else f"maidenhead_grid.{ext}"
-    import geopandas as gpd
-    import pandas as pd
-    from shapely.geometry import shape
     if output_format is None:
         return [f["properties"]["maidenhead"] for f in maidenhead_features["features"]]
     elif output_format == "geo":
@@ -215,6 +183,36 @@ def convert_maidenheadgrid_output_format(maidenhead_features, output_format=None
         raise ValueError(f"Unsupported output_format: {output_format}")
 
 
+def maidenheadgrid(resolution, bbox=None, output_format=None, output_path=None):
+    """
+    Generate Maidenhead grid for pure Python usage.
+
+    Args:
+        resolution (int): Maidenhead resolution [1..4]
+        bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
+        output_format (str, optional): Output format ('geojson', 'csv', etc.). Defaults to None (list of Maidenhead IDs).
+        output_path (str, optional): Output file path. Defaults to None.
+
+    Returns:
+        dict, list, or str: Output depending on output_format
+    """
+    if resolution not in [1, 2, 3, 4]:
+        raise ValueError("Resolution must be in [1, 2, 3, 4]")
+
+    if bbox is None:
+        bbox = [-180, -90, 180, 90]
+        num_cells, _, _ = maidenhead_metrics(resolution)
+        if num_cells > MAX_CELLS:
+            raise ValueError(
+                f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
+            )
+        maidenhead_features = generate_grid(resolution)
+    else:
+        maidenhead_features = generate_grid_within_bbox(resolution, bbox)
+
+    return convert_maidenheadgrid_output_format(maidenhead_features, output_format, output_path, resolution)
+
+
 def maidenheadgrid_cli():
     parser = argparse.ArgumentParser(description="Generate Maidenhead DGGS")
     parser.add_argument(
@@ -230,45 +228,45 @@ def maidenheadgrid_cli():
         "--bbox",
         type=float,
         nargs=4,
-        help="Bounding box in the format: min_lon min_lat max_lon max_lat (default is the whole world)",
+        help="Bounding box in the output_format: min_lon min_lat max_lon max_lat (default is the whole world)",
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
         default=None,
-        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of Maidenhead IDs)",
+        help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of Maidenhead IDs)",
     )
     parser.add_argument(
         "-o", "--output", type=str, help="Output file path (optional)", default=None
     )
     args = parser.parse_args()
-    if args.format == "None":
-        args.format = None
+    if args.output_format == "None":
+        args.output_format = None
     resolution = args.resolution
     bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
     if bbox == [-180, -90, 180, 90]:
         num_cells, _, _ = maidenhead_metrics(resolution)
         print(f"Resolution {resolution} will generate {num_cells} cells ")
-        if num_cells > max_cells:
-            print(f"which exceeds the limit of {max_cells}.")
+        if num_cells > MAX_CELLS:
+            print(f"which exceeds the limit of {MAX_CELLS}.")
             print("Please select a smaller resolution and try again.")
             return
         maidenhead_features = generate_grid(resolution)
     else:
         maidenhead_features = generate_grid_within_bbox(resolution, bbox)
     try:
-        result = convert_maidenheadgrid_output_format(maidenhead_features, args.format, args.output, resolution)
+        result = convert_maidenheadgrid_output_format(maidenhead_features, args.output_format, args.output, resolution)
         if result is None:
             return
-        if args.format is None:
+        if args.output_format is None:
             print(result)
-        elif args.format in ["geo", "gpd"]:
+        elif args.output_format in ["geo", "gpd"]:
             print(result)
-        elif args.format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
             print(f"Output saved as {result}")
-        elif args.format == "geojson" and isinstance(result, dict):
+        elif args.output_format == "geojson" and isinstance(result, dict):
             print(json.dumps(result, indent=2))
         else:
             print(f"Output saved as {args.output}")

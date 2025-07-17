@@ -1,3 +1,6 @@
+"""
+This module provides functions for generating statistics for Maidenhead DGGS cells.
+"""
 import locale
 import argparse
 import csv
@@ -8,6 +11,9 @@ locale.setlocale(locale.LC_ALL, "")
 
 
 def maidenhead_metrics(res):
+    """
+    Calculate metrics for Maidenhead DGGS cells.
+    """
     earth_surface_area_km2 = 510_065_621.724
     if res == 1:
         lon_width, lat_width = 20, 10
@@ -28,7 +34,10 @@ def maidenhead_metrics(res):
     return num_cells, avg_edge_length, avg_area
 
 
-def maidenhead_stats(output_file=None):
+def maidenheadstats(output_file=None):
+    """
+    Generate statistics for Maidenhead DGGS cells.
+    """
     min_res = 1
     max_res = 4
     # Create a Texttable object for displaying in the terminal
@@ -42,7 +51,7 @@ def maidenhead_stats(output_file=None):
     # Check if an output file is specified (for CSV export)
     if output_file:
         # Open the output CSV file for writing
-        with open(output_file, mode="w", newline="") as file:
+        with open(output_file, mode="w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
             writer.writerow(
                 [
@@ -70,15 +79,18 @@ def maidenhead_stats(output_file=None):
         print(t.draw())
 
 
-def main():
+def maidenheadstats_cli():
+    """
+    Command-line interface for generating Maidenhead DGGS statistics.
+    """
     # Set up command-line argument parsing
     parser = argparse.ArgumentParser(description="Export or display Maidenhead stats.")
     parser.add_argument("-o", "--output", help="Output CSV file name.")
     args = parser.parse_args()
 
     # Call the function with the provided output file (if any)
-    maidenhead_stats(args.output)
+    maidenheadstats(args.output)
 
 
 if __name__ == "__main__":
-    main()
+    maidenheadstats_cli()

@@ -1,54 +1,24 @@
-from vgrid.utils import s2, olc, geohash, georef, mgrs, mercantile, maidenhead
-from vgrid.utils.gars import garsgrid
-from vgrid.utils.qtm import constructGeometry, qtm_id_to_facet
-import h3
+"""
+QTM (Ternary Triangular Mesh) to Geographic Conversion Module.
 
-from vgrid.utils.rhealpixdggs.dggs import RHEALPixDGGS
-from vgrid.utils.rhealpixdggs.utils import my_round
-from vgrid.utils.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
-import platform
+This module provides functionality to convert QTM cell IDs to geographic representations
+including Shapely geometry objects and GeoJSON features. QTM is a hierarchical triangular
+mesh system based on an octahedron that tessellates the globe.
 
-from vgrid.utils.easedggs.constants import levels_specs
-from vgrid.utils.easedggs.dggs.grid_addressing import grid_ids_to_geos
+Functions:
+    qtm2geo: Convert QTM cell IDs to Shapely Polygon objects
+    qtm2geojson: Convert QTM cell IDs to GeoJSON FeatureCollection
+    qtm2geo_cli: Command-line interface for qtm2geo
+    qtm2geojson_cli: Command-line interface for qtm2geojson
 
-from shapely.wkt import loads
-from shapely.geometry import shape, Polygon, mapping
+The module supports both single QTM IDs and lists of QTM IDs, automatically skipping
+invalid or error-prone cells during conversion.
+"""
 
 import json
-import re
-import os
 import argparse
-from vgrid.generator.h3grid import fix_h3_antimeridian_cells
-from vgrid.generator.rhealpixgrid import fix_rhealpix_antimeridian_cells
-
-from vgrid.utils.antimeridian import fix_polygon
-
-from vgrid.generator.settings import (
-    graticule_dggs_to_feature,
-    geodesic_dggs_to_feature,
-    isea3h_accuracy_res_dict,
-)
-
-from pyproj import Geod
-
-geod = Geod(ellps="WGS84")
-E = WGS84_ELLIPSOID
-rhealpix_dggs = RHEALPixDGGS(ellipsoid=E, north_square=1, south_square=3, N_side=3)
-
-def ease2geojson_cli():
-    """
-    Command-line interface for ease2geojson supporting multiple EASE-DGGS codes.
-    """
-    parser = argparse.ArgumentParser(description="Convert EASE-DGGS code(s) to GeoJSON")
-    parser.add_argument(
-        "ease",
-        nargs="+",
-        help="Input EASE-DGGS code(s), e.g., ease2geojson L4.165767.02.02.20.71 ...",
-    )
-    args = parser.parse_args()
-    geojson_data = json.dumps(ease2geojson(args.ease))
-    print(geojson_data)
-
+from vgrid.dggs.qtm import constructGeometry, qtm_id_to_facet
+from vgrid.generator.settings import geodesic_dggs_to_feature
 
 def qtm2geo(qtm_ids):
     """

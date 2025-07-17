@@ -1,26 +1,68 @@
+"""
+Raster to ISEA4T Conversion Module
+
+This module provides functionality to convert raster data to the ISEA4T DGGS. 
+
+Key Features:
+- Automatic resolution determination based on raster cell size
+- Support for multi-band raster data
+- Output formats: GeoJSON and CSV
+- Windows-specific implementation using the EAGGR library
+- Antimeridian handling for cells crossing the 180 meridian
+- Progress tracking with tqdm for large datasets
+
+Functions:
+- get_nearest_isea4t_resolution(): Determines optimal ISEA4T resolution based on raster cell size
+- convert_numpy_types(): Converts NumPy data types to native Python types for JSON serialization
+- raster2isea4t(): Main conversion function that transforms raster data to ISEA4T cells
+- raster2isea4t_cli(): Command-line interface for the conversion tool
+
+Requirements:
+- Windows platform (uses EAGGR library)
+- Raster data in geographic coordinate reference system (CRS)
+- Rasterio for raster file handling
+- Shapely for geometric operations
+
+Usage:
+    # Programmatic usage
+    result = raster2isea4("input_raster.tif", resolution=10, output_format="geojson")
+    
+    # Command-line usage
+    python raster2t.py -raster input_raster.tif -r 10 -f geojson
+
+Output:
+    - GeoJSON FeatureCollection with ISEA4T cell geometries and raster values as properties
+    - CSV file with ISEA4T cell IDs and corresponding raster band values
+"""
+
 import os
 import argparse
 import json
-from tqdm import tqdm
+import csv
+import platform
+from math import cos, radians
 import rasterio
 import numpy as np
 from shapely.geometry import Polygon
-import csv
+from shapely.wkt import loads
+from tqdm import tqdm
+
 from vgrid.stats.isea4tstats import isea4t_metrics
-from vgrid.generator.settings import geodesic_dggs_metrics, geodesic_dggs_to_feature
-from math import cos, radians
-import platform
+from vgrid.generator.settings import (
+    isea4t_res_accuracy_dict,
+    fix_isea4t_wkt,
+    fix_isea4t_antimeridian_cells,
+    geodesic_dggs_metrics,
+    geodesic_dggs_to_feature,
+)
 
 if platform.system() == "Windows":
-    from vgrid.utils.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.utils.eaggr.eaggr import Eaggr
-    from vgrid.utils.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.utils.eaggr.enums.model import Model
-    from vgrid.utils.eaggr.shapes.lat_long_point import LatLongPoint
-    from vgrid.generator.isea4tgrid import fix_isea4t_wkt, fix_isea4t_antimeridian_cells
-    from vgrid.generator.settings import isea4t_res_accuracy_dict
+    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.enums.model import Model
+    from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
     isea4t_dggs = Eaggr(Model.ISEA4T)
-from shapely.wkt import loads
 
 
 def get_nearest_isea4t_resolution(raster_path):
@@ -72,7 +114,7 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2isea4t(raster_path, resolution=None, format="geojson"):
+def raster2isea4t(raster_path, resolution=None, output_format="geojson"):
     if platform.system() == "Windows":
         # Step 1: Determine the nearest isea4t resolution if none is provided
         if resolution is None:
@@ -138,7 +180,7 @@ def raster2isea4t(raster_path, resolution=None, format="geojson"):
                     }
                 )
 
-        if format.lower() == "csv":
+        if output_format.lower() == "csv":
             import io
 
             output = io.StringIO()
@@ -202,19 +244,19 @@ def raster2isea4t_cli():
 
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         required=False,
         default="geojson",
         choices=["geojson", "csv"],
-        help="Output format (geojson or csv)",
+        help="Output output_format (geojson or csv)",
     )
 
     if platform.system() == "Windows":
         args = parser.parse_args()
         raster = args.raster
         resolution = args.resolution
-        format = args.format
+        output_format = args.output_format
 
         if not os.path.exists(raster):
             print(f"Error: The file {raster} does not exist.")
@@ -224,19 +266,19 @@ def raster2isea4t_cli():
                 print("Please select a resolution in [0..23] range and try again ")
                 return
 
-        result = raster2isea4t(raster, resolution, format)
+        result = raster2isea4t(raster, resolution, output_format)
         base_name = os.path.splitext(os.path.basename(raster))[0]
 
-        if format.lower() == "csv":
+        if output_format.lower() == "csv":
             output_path = f"{base_name}2isea4t.csv"
-            with open(output_path, "w", newline="") as f:
+            with open(output_path, "w", encoding="utf-8", newline="") as f:
                 if result:
                     writer = csv.DictWriter(f, fieldnames=result[0].keys())
                     writer.writeheader()
                     writer.writerows(result)
         else:
             output_path = f"{base_name}2isea4t.geojson"
-            with open(output_path, "w") as f:
+            with open(output_path, "w", encoding="utf-8") as f:
                 json.dump(result, f)
 
         print(f"Output saved as {output_path}")

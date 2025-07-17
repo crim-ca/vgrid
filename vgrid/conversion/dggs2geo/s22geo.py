@@ -1,8 +1,28 @@
-from shapely.geometry import Polygon
+
+"""
+S2 to Geographic Coordinate Conversion Module
+
+This module provides functionality to convert S2 cell tokens to geographic coordinates
+and various geometric representations. S2 is a hierarchical geospatial indexing system
+developed by Google that divides the Earth's surface into cells of different resolutions.
+
+The module includes functions to:
+- Convert S2 cell tokens to Shapely Polygon objects
+- Convert S2 cell tokens to GeoJSON FeatureCollection format
+- Provide command-line interfaces for both conversion types
+
+Key Functions:
+    s22geo: Convert S2 tokens to Shapely Polygons
+    s22geojson: Convert S2 tokens to GeoJSON FeatureCollection
+    s22_cli: Command-line interface for polygon conversion
+    s22geojson_cli: Command-line interface for GeoJSON conversion
+"""
+
 import json
 import argparse
+from shapely.geometry import Polygon
 from vgrid.generator.settings import  geodesic_dggs_to_feature, fix_polygon
-from vgrid.utils import s2
+from vgrid.dggs import s2
 
 def s22geo(s2_tokens):
     """

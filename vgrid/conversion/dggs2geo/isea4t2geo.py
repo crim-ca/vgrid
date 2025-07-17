@@ -5,11 +5,11 @@ from shapely.geometry import Polygon
 import platform
 
 if platform.system() == "Windows":
-    from vgrid.utils.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.utils.eaggr.eaggr import Eaggr
-    from vgrid.utils.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.utils.eaggr.enums.model import Model
-    from vgrid.generator.isea4tgrid import fix_isea4t_wkt, fix_isea4t_antimeridian_cells
+    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.enums.model import Model
+    from vgrid.generator.settings import fix_isea4t_wkt, fix_isea4t_antimeridian_cells
     isea4t_dggs = Eaggr(Model.ISEA4T)
 
 from vgrid.generator.settings import (

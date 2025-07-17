@@ -1,3 +1,6 @@
+"""
+This module provides functions for generating statistics for OLC DGGS cells.
+"""
 import math
 import csv
 import argparse
@@ -12,6 +15,9 @@ locale.setlocale(locale.LC_ALL, "")
 
 
 def olc_metrics(res):
+    """
+    Calculate metrics for OLC DGGS cells.
+    """
     earth_surface_area_km2 = 510_065_621.724  # 510.1 million square kilometers
     bbox = [-180, -90, 180, 90]
     num_cells = calculate_total_cells(res, bbox)
@@ -20,13 +26,11 @@ def olc_metrics(res):
     return num_cells, avg_edge_length, avg_area
 
 
-def olc_stats(output_file=None):
+def olcstats(output_file=None):
     """
-    Display and/or save OLC statistics to a CSV file for specific resolutions.
+    Generate statistics for OLC DGGS cells.
     """
-    import locale
-
-    locale.setlocale(locale.LC_ALL, "")  # Set locale for formatting numbers
+    
     t = Texttable()
     t.add_row(
         ["Resolution", "Number of Cells", "Avg Edge Length (m)", "Avg Cell Area (sq m)"]
@@ -37,7 +41,7 @@ def olc_stats(output_file=None):
 
     # Prepare CSV output if specified
     if output_file:
-        with open(output_file, mode="w", newline="") as file:
+        with open(output_file, mode="w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
             writer.writerow(
                 [
@@ -65,7 +69,7 @@ def olc_stats(output_file=None):
         print(t.draw())
 
 
-def main():
+def olcstats_cli():
     """
     Main function to handle command-line arguments and invoke OLC stats generation.
     """
@@ -76,8 +80,8 @@ def main():
     args = parser.parse_args()
 
     # Generate stats
-    olc_stats(args.output)
+    olcstats(args.output)
 
 
 if __name__ == "__main__":
-    main()
+    olcstats_cli()

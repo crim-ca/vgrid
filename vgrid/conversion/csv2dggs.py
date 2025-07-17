@@ -10,37 +10,37 @@ from shapely.geometry import Polygon, mapping
 from vgrid.generator.h3grid import fix_h3_antimeridian_cells
 from vgrid.generator.settings import geodesic_dggs_to_feature
 
-from vgrid.utils import s2, olc, geohash, georef, mgrs, mercantile, maidenhead
-from vgrid.utils.gars import garsgrid
+from vgrid.dggs import s2, olc, geohash, georef, mgrs, mercantile, maidenhead
+from vgrid.dggs.gars import garsgrid
 
 from shapely.wkt import loads
 
 from vgrid.utils.antimeridian import fix_polygon
 
-from vgrid.utils.rhealpixdggs.dggs import RHEALPixDGGS
-from vgrid.utils.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
+from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
+from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 from vgrid.generator.settings import rhealpix_cell_to_polygon
 
 import platform
 
 if platform.system() == "Windows":
-    from vgrid.utils.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.utils.eaggr.eaggr import Eaggr
-    from vgrid.utils.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.utils.eaggr.enums.model import Model
+    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.enums.model import Model
     from vgrid.generator.isea4tgrid import fix_isea4t_wkt, fix_isea4t_antimeridian_cells
     from vgrid.generator.settings import isea3h_cell_to_polygon
     isea4t_dggs = Eaggr(Model.ISEA4T)
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
-from vgrid.utils.easedggs.constants import levels_specs
-from vgrid.utils.easedggs.dggs.grid_addressing import grid_ids_to_geos
+from vgrid.dggs.easedggs.constants import levels_specs
+from vgrid.dggs.easedggs.dggs.grid_addressing import grid_ids_to_geos
 
 from vgrid.generator.settings import (
     isea3h_accuracy_res_dict,
     graticule_dggs_to_feature,
 )
-from vgrid.utils.qtm import constructGeometry, qtm_id_to_facet
+from vgrid.dggs.qtm import constructGeometry, qtm_id_to_facet
 
 
 from pyproj import Geod

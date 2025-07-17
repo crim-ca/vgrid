@@ -41,7 +41,7 @@ jobs:
 
             - name: Test import
               run: |
-                  uv run python -c "import vgrid; print('leafmap import successful')"
+                  uv run python -c "import vgrid; print('vgrid import successful')"
 
             - name: Running pytest
               run: |

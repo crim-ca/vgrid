@@ -1,14 +1,36 @@
+
+"""
+MGRS Grid Generator Module.
+
+This module provides functionality to generate Military Grid Reference System (MGRS)
+Discrete Global Grid System (DGGS) grids. MGRS is a geocoordinate standard used
+by NATO militaries for locating points on Earth.
+
+The module supports:
+- Generation of MGRS grids for specific Grid Zone Designators (GZD)
+- Multiple output formats (GeoJSON, CSV, Shapefile, GeoPackage, Parquet)
+- Resolution levels from 0 to 5
+- UTM coordinate system transformations
+
+Key Functions:
+- generate_grid(): Creates MGRS grid cells for a given GZD and resolution
+- convert_mgrsgrid_output_format(): Converts grid data to various output formats
+- mgrsgrid_cli(): Command-line interface for grid generation
+"""
+
+import argparse
+
+import json
+import re
+import os
 import numpy as np
+import geopandas as gpd
 from shapely.geometry import shape, Polygon
 from shapely.ops import transform
 from pyproj import CRS, Transformer
-import argparse
-import re
 from tqdm import tqdm
 from vgrid.generator.settings import graticule_dggs_to_feature
-from vgrid.utils import mgrs
-import json
-import os
+from vgrid.dggs import mgrs
 
 
 def is_valid_gzd(gzd):
@@ -44,7 +66,7 @@ def generate_grid(gzd, resolution):  # Define the UTM CRS
     transformer = Transformer.from_crs(utm_crs, wgs84_crs, always_xy=True).transform
 
     gzd_json_path = os.path.join(os.path.dirname(__file__), "gzd.geojson")
-    with open(gzd_json_path, "r") as f:
+    with open(gzd_json_path, encoding="utf-8") as f:
         gzd_data = json.load(f)
 
     gzd_features = gzd_data["features"]
@@ -105,15 +127,20 @@ def generate_grid(gzd, resolution):  # Define the UTM CRS
     return {"type": "FeatureCollection", "features": mgrs_features}
 
 
-def convert_mgrsgrid_output_format(mgrs_features, output_format=None, output_path=None, resolution=None, gzd=None):
+def convert_mgrsgrid_output_format(
+    mgrs_features, output_format=None, output_path=None, resolution=None, gzd=None
+):
     if not mgrs_features:
         return []
+
     def default_path(ext):
-        base = f"mgrs_grid_{gzd}_{resolution}" if gzd is not None else f"mgrs_grid_{resolution}"
+        base = (
+            f"mgrs_grid_{gzd}_{resolution}"
+            if gzd is not None
+            else f"mgrs_grid_{resolution}"
+        )
         return f"{base}.{ext}"
-    import geopandas as gpd
-    import pandas as pd
-    from shapely.geometry import shape
+
     if output_format is None:
         return [f["properties"]["mgrs"] for f in mgrs_features["features"]]
     elif output_format == "geo":
@@ -159,6 +186,28 @@ def convert_mgrsgrid_output_format(mgrs_features, output_format=None, output_pat
     else:
         raise ValueError(f"Unsupported output_format: {output_format}")
 
+def mgrsgrid(gzd, resolution, output_format=None, output_path=None):
+    """
+    Generate MGRS grid for pure Python usage.
+
+    Args:
+        gzd (str): Grid Zone Designator, e.g. '48P'.
+        resolution (int): MGRS resolution [0..5].
+        output_format (str, optional): Output format ('geojson', 'csv', 'geo', 'gpd', 'shapefile', 'gpkg', 'parquet', or None for list of MGRS IDs). Defaults to None.
+        output_path (str, optional): Output file path. Defaults to None.
+
+    Returns:
+        Depends on output_format: list, GeoDataFrame, file path, or GeoJSON FeatureCollection.
+    """
+    if not is_valid_gzd(gzd):
+        raise ValueError("Invalid GZD. Please input a valid GZD.")
+    if resolution < 0 or resolution > 5:
+        raise ValueError("Resolution must be in range [0..5].")
+    mgrs_features = generate_grid(gzd, resolution)
+    return convert_mgrsgrid_output_format(
+        mgrs_features, output_format, output_path, resolution, gzd
+    )
+
 
 def mgrsgrid_cli():
     parser = argparse.ArgumentParser(description="Generate MGRS DGGS.")
@@ -179,11 +228,11 @@ def mgrsgrid_cli():
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
         default=None,
-        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of MGRS IDs)",
+        help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of MGRS IDs)",
     )
     parser.add_argument(
         "-o", "--output", type=str, help="Output file path (optional)", default=None
@@ -194,29 +243,38 @@ def mgrsgrid_cli():
         print("Invalid GZD. Please input a valid GZD and try again.")
         return
     resolution = args.resolution
-    if args.format == "None":
-        args.format = None
+    if args.output_format == "None":
+        args.output_format = None
     if resolution < 0 or resolution > 5:
         print("Please select a resolution in [0..5] range and try again ")
         return
     mgrs_features = generate_grid(gzd, resolution)
     try:
-        result = convert_mgrsgrid_output_format(mgrs_features, args.format, args.output, resolution, gzd)
+        result = convert_mgrsgrid_output_format(
+            mgrs_features, args.output_format, args.output, resolution, gzd
+        )
         if result is None:
             return
-        if args.format is None:
+        if args.output_format is None:
             print(result)
-        elif args.format in ["geo", "gpd"]:
+        elif args.output_format in ["geo", "gpd"]:
             print(result)
-        elif args.format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+        elif args.output_format in [
+            "csv",
+            "parquet",
+            "gpkg",
+            "shapefile",
+            "geojson",
+        ] and isinstance(result, str):
             print(f"Output saved as {result}")
-        elif args.format == "geojson" and isinstance(result, dict):
+        elif args.output_format == "geojson" and isinstance(result, dict):
             print(json.dumps(result, indent=2))
         else:
             print(f"Output saved as {args.output}")
     except ValueError as e:
         print(f"Error: {str(e)}")
         return
+
 
 
 if __name__ == "__main__":

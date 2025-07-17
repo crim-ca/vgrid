@@ -1,22 +1,36 @@
+"""
+Vector2Tilecode Module
+
+This module provides functionality to convert vector geometries to Tilecode grid cells.
+Tilecode is a hierarchical geospatial indexing system based on Web Mercator tiles.
+
+Key Features:
+- Convert points, lines, and polygons to Tilecode cells
+- Support for various spatial predicates (intersect, within, centroid_within, largest_overlap)
+- Compact mode to reduce cells representing polygons
+- Topology preserving mode for maintaining spatial relationships
+- Multiple output formats (GeoJSON, GPKG, Parquet, CSV, Shapefile)
+- Command-line interface for batch processing
+"""
+
 import sys
+import re
 import argparse
-import json
+from math import sqrt
 from tqdm import tqdm
 from shapely.geometry import Polygon, MultiPoint, MultiLineString, MultiPolygon
 import pandas as pd
 import geopandas as gpd
-from vgrid.utils import tilecode
-from vgrid.utils import mercantile
+from vgrid.dggs import tilecode
+from vgrid.dggs import mercantile
 from vgrid.generator.settings import graticule_dggs_to_feature
 from vgrid.conversion.dggscompact import tilecodecompact
-import re
 from vgrid.utils.geometry import (
     check_predicate,
     shortest_point_distance,
     shortest_polyline_distance,
     shortest_polygon_distance,
 )
-from math import sqrt
 
 
 def validate_tilecode_resolution(resolution):
@@ -162,7 +176,7 @@ def polyline2tilecode(
         for tilecode_id in tilecode_ids:
             match = re.match(r"z(\d+)x(\d+)y(\d+)", tilecode_id)
             if not match:
-                raise ValueError("Invalid tilecode format. Expected format: 'zXxYyZ'")
+                raise ValueError("Invalid tilecode output_format. Expected output_format: 'zXxYyZ'")
             cell_resolution = int(match.group(1))
             z = int(match.group(1))
             x = int(match.group(2))
@@ -248,7 +262,7 @@ def polygon2tilecode(
         for tilecode_id in tilecode_ids:
             match = re.match(r"z(\d+)x(\d+)y(\d+)", tilecode_id)
             if not match:
-                raise ValueError("Invalid tilecode format. Expected format: 'zXxYyZ'")
+                raise ValueError("Invalid tilecode output_format. Expected output_format: 'zXxYyZ'")
             cell_resolution = int(match.group(1))
             z = int(match.group(1))
             x = int(match.group(2))
@@ -512,12 +526,12 @@ def vector2tilecode(
         data: File path, URL, DataFrame, GeoJSON dict, or Shapely geometry
         resolution (int): Tilecode resolution [0..29]
         compact (bool): Enable Tilecode compact mode for polygons (default: False)
-        output_format (str): Output format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
+        output_format (str): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
         output_path (str): Output file path (optional)
         include_properties (bool): If False, do not include original feature properties. (default: True)
         **kwargs: Additional arguments passed to geopandas read functions
     Returns:
-        dict or str: Output in the specified format
+        dict or str: Output in the specified output_format
     """
     if hasattr(data, "geometry") and hasattr(data, "columns"):
         result = geodataframe2tilecode(
@@ -556,15 +570,15 @@ def vector2tilecode(
 
 def convert_to_output_format(result, output_format, output_path=None):
     """
-    Convert Tilecode result to specified output format.
+    Convert Tilecode result to specified output output_format.
 
     Args:
         result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output format
+        output_format (str): Desired output output_format
         output_path (str): Output file path (optional)
 
     Returns:
-        dict or str: Output in the specified format
+        dict or str: Output in the specified output_format
     """
     # Check if result has features
     if not result or "features" not in result or not result["features"]:
@@ -618,7 +632,7 @@ def convert_to_output_format(result, output_format, output_path=None):
                 json.dump(result, f)
             return output_path
         else:
-            return result  # Already in GeoJSON format
+            return result  # Already in GeoJSON output_format
 
     elif output_format.lower() == "gpkg":
         if output_path:
@@ -653,7 +667,7 @@ def convert_to_output_format(result, output_format, output_path=None):
 
     else:
         raise ValueError(
-            f"Unsupported output format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
+            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
         )
 
 
@@ -671,7 +685,7 @@ def vector2tilecode_cli():
         -p, --predicate: Spatial predicate (intersect, within, centroid_within, largest_overlap)
         -t, --topology: Enable topology preserving mode
         -np, --no-props: Do not include original feature properties
-        -f, --format: Output format (geojson, gpkg, parquet, csv, shapefile)
+        -f, --output_format: Output output_format (geojson, gpkg, parquet, csv, shapefile)
         -o, --output: Output file path
     """
     parser = argparse.ArgumentParser(
@@ -710,10 +724,10 @@ def vector2tilecode_cli():
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         default="geojson",
         choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output format (default: geojson)",
+        help="Output output_format (default: geojson)",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
@@ -725,7 +739,7 @@ def vector2tilecode_cli():
             sys.exit(1)
     data = args.input
     output_path = args.output
-    if not output_path and args.format in [
+    if not output_path and args.output_format in [
         "geojson",
         "gpkg",
         "parquet",
@@ -739,7 +753,7 @@ def vector2tilecode_cli():
             "csv": ".csv",
             "shapefile": ".shp",
         }
-        output_path = f"vector2tilecode{extensions.get(args.format, '')}"
+        output_path = f"vector2tilecode{extensions.get(args.output_format, '')}"
     try:
         vector2tilecode(
             data,
@@ -747,7 +761,7 @@ def vector2tilecode_cli():
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
-            output_format=args.format,
+            output_format=args.output_format,
             output_path=output_path,
             include_properties=args.include_properties,
         )

@@ -1,11 +1,26 @@
+"""
+DGGRID Statistics Module
+
+This module provides functions to calculate and display statistics for DGGRID
+Discrete Global Grid System (DGGS) types. It supports both command-line interface
+and direct function calls.
+
+Key Functions:
+- dggrid_stats: Calculate and display statistics for a given DGGRID DGGS type and resolution
+- main: Command-line interface for dggrid_stats
+"""
+
 import argparse
 import platform
 
 if platform.system() == "Linux":
-    from vgrid.utils.dggrid4py import DGGRIDv7, dggs_types
+    from vgrid.dggs.dggrid4py import DGGRIDv7, dggs_types
 
 
-def dggrid_stats(dggrid_instance, dggs_type, resolution, output):
+def dggridstats(dggrid_instance, dggs_type, resolution, output):
+    """
+    Calculate and display statistics for a given DGGRID DGGS type and resolution
+    """
     dggrid_metrics = dggrid_instance.grid_stats_table(dggs_type, resolution)
     if output:
         dggrid_metrics.to_csv(output, index=False)
@@ -13,7 +28,10 @@ def dggrid_stats(dggrid_instance, dggs_type, resolution, output):
         print(dggrid_metrics)
 
 
-def main():
+def dggridstats_cli():
+    """
+    Command-line interface for generating DGGRID DGGS statistics.
+    """
     if platform.system() == "Linux":
         parser = argparse.ArgumentParser(description="Export or display DGGRID stats.")
         parser.add_argument(
@@ -40,7 +58,7 @@ def main():
         resolution = args.resolution
         output = args.output
         try:
-            dggrid_stats(dggrid_instance, dggs_type, resolution, output)
+            dggridstats(dggrid_instance, dggs_type, resolution, output)
         except Exception:
             print(
                 "Please ensure that the -r <resolution> are set appropriately, and there is an excutable DGGRID located at /usr/local/bin/dggrid. Please install DGGRID following instructions from https://github.com/sahrk/DGGRID/blob/master/INSTALL.md"
@@ -52,4 +70,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    dggridstats_cli()

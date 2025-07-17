@@ -1,13 +1,16 @@
+"""
+Quadkey DGGS Grid Generator Module
+"""
+
 import argparse
 import json
 from shapely.geometry import shape, Polygon
 from shapely.ops import unary_union
 from tqdm import tqdm
-from vgrid.utils import mercantile
+from vgrid.dggs import mercantile
+from vgrid.generator.settings import MAX_CELLS, graticule_dggs_to_feature
 from pyproj import Geod
-
 geod = Geod(ellps="WGS84")
-from vgrid.generator.settings import max_cells, graticule_dggs_to_feature
 
 
 def generate_grid(resolution, bbox):
@@ -132,6 +135,36 @@ def convert_quadkeygrid_output_format(quadkey_features, output_format=None, outp
         raise ValueError(f"Unsupported output_format: {output_format}")
 
 
+def quadkeygrid(resolution, bbox=None, output_format=None, output_path=None):
+    """
+    Generate Quadkey grid for pure Python usage.
+
+    Args:
+        resolution (int): Quadkey resolution [0..26]
+        bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
+        output_format (str, optional): Output format ('geojson', 'csv', etc.). Defaults to None (list of Quadkey IDs).
+        output_path (str, optional): Output file path. Defaults to None.
+
+    Returns:
+        dict, list, or str: Output depending on output_format
+    """
+    if resolution < 0 or resolution > 26:
+        raise ValueError("Resolution must be in range [0..26]")
+
+    if bbox is None:
+        bbox = [-180.0, -85.05112878, 180.0, 85.05112878]
+        num_cells = 4 ** resolution
+        if num_cells > MAX_CELLS:
+            raise ValueError(
+                f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
+            )
+        quadkey_features = generate_grid(resolution, bbox)
+    else:
+        quadkey_features = generate_grid(resolution, bbox)
+
+    return convert_quadkeygrid_output_format(quadkey_features, output_format, output_path, resolution)
+
+
 def quadkeygrid_cli():
     parser = argparse.ArgumentParser(description="Generate Quadkey DGGS.")
     parser.add_argument(
@@ -142,22 +175,22 @@ def quadkeygrid_cli():
         "--bbox",
         type=float,
         nargs=4,
-        help="Bounding box in the format: min_lon min_lat max_lon max_lat (default is the whole world)",
+        help="Bounding box in the output_format: min_lon min_lat max_lon max_lat (default is the whole world)",
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
         default=None,
-        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of Quadkey IDs)",
+        help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of Quadkey IDs)",
     )
     parser.add_argument(
         "-o", "--output", type=str, help="Output file path (optional)", default=None
     )
     args = parser.parse_args()
-    if args.format == "None":
-        args.format = None
+    if args.output_format == "None":
+        args.output_format = None
     resolution = args.resolution
     bbox = args.bbox if args.bbox else [-180.0, -85.05112878, 180.0, 85.05112878]
     if resolution < 0 or resolution > 26:
@@ -165,23 +198,23 @@ def quadkeygrid_cli():
         return
     if bbox == [-180.0, -85.05112878, 180.0, 85.05112878]:
         num_cells = 4**resolution
-        if num_cells > max_cells:
+        if num_cells > MAX_CELLS:
             print(f"Resolution {resolution} will generate {num_cells} cells "
-                  f"which exceeds the limit of {max_cells}.")
+                  f"which exceeds the limit of {MAX_CELLS}.")
             print("Please select a smaller resolution and try again.")
             return
     quadkey_features = generate_grid(resolution, bbox)
     try:
-        result = convert_quadkeygrid_output_format(quadkey_features, args.format, args.output, resolution)
+        result = convert_quadkeygrid_output_format(quadkey_features, args.output_format, args.output, resolution)
         if result is None:
             return
-        if args.format is None:
+        if args.output_format is None:
             print(result)
-        elif args.format in ["geo", "gpd"]:
+        elif args.output_format in ["geo", "gpd"]:
             print(result)
-        elif args.format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
             print(f"Output saved as {result}")
-        elif args.format == "geojson" and isinstance(result, dict):
+        elif args.output_format == "geojson" and isinstance(result, dict):
             print(json.dumps(result, indent=2))
         else:
             print(f"Output saved as {args.output}")

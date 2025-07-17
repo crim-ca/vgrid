@@ -112,7 +112,7 @@ def extract_archive(archive, outdir=None, **kwargs) -> None:
         files = ["sam_hq_vit_tiny.zip", "sam_hq_vit_tiny.z01", "sam_hq_vit_tiny.z02", "sam_hq_vit_tiny.z03"]
         base_url = "https://github.com/opengeos/datasets/releases/download/models/"
         urls = [base_url + f for f in files]
-        leafmap.download_files(urls, out_dir="models", multi_part=True)
+        vgrid.utils.download.download_files(urls, out_dir="models", multi_part=True)
 
     """
     try:
@@ -278,7 +278,7 @@ def download_files(
         files = ["sam_hq_vit_tiny.zip", "sam_hq_vit_tiny.z01", "sam_hq_vit_tiny.z02", "sam_hq_vit_tiny.z03"]
         base_url = "https://github.com/opengeos/datasets/releases/download/models/"
         urls = [base_url + f for f in files]
-        leafmap.download_files(urls, out_dir="models", multi_part=True)
+        vgrid.utils.download.download_files(urls, out_dir="models", multi_part=True)
     """
 
     if out_dir is None:

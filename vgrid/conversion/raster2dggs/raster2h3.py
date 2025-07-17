@@ -58,7 +58,7 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2h3(raster_path, resolution=None, format="geojson"):
+def raster2h3(raster_path, resolution=None, output_format="geojson"):
     # Step 1: Determine the nearest H3 resolution if none is provided
     if resolution is None:
         resolution = get_nearest_h3_resolution(raster_path)
@@ -104,7 +104,7 @@ def raster2h3(raster_path, resolution=None, format="geojson"):
                 }
             )
 
-    if format.lower() == "csv":
+    if output_format.lower() == "csv":
         import io
 
         output = io.StringIO()
@@ -162,18 +162,18 @@ def raster2h3_cli():
 
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         required=False,
         default="geojson",
         choices=["geojson", "csv"],
-        help="Output format (geojson or csv)",
+        help="Output output_format (geojson or csv)",
     )
 
     args = parser.parse_args()
     raster = args.raster
     resolution = args.resolution
-    format = args.format
+    output_format = args.output_format
 
     if not os.path.exists(raster):
         print(f"Error: The file {raster} does not exist.")
@@ -183,15 +183,15 @@ def raster2h3_cli():
             print("Please select a resolution in [0..15] range and try again ")
             return
 
-    result = raster2h3(raster, resolution, format)
+    result = raster2h3(raster, resolution, output_format)
     base_name = os.path.splitext(os.path.basename(raster))[0]
-    output_path = f"{base_name}2h3.{format}"
+    output_path = f"{base_name}2h3.{output_format}"
 
-    if format.lower() == "geojson":
+    if output_format.lower() == "geojson":
         with open(output_path, "w") as f:
             json.dump(result, f)
 
-    elif format.lower() == "csv":
+    elif output_format.lower() == "csv":
         # Get all possible field names from the first row
         fieldnames = list(result[0].keys())
         with open(output_path, "w", newline="") as f:

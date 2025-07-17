@@ -1,3 +1,6 @@
+"""
+This module provides functions for generating statistics for Tilecode DGGS cells.
+"""
 import locale
 import argparse
 import csv
@@ -8,6 +11,9 @@ locale.setlocale(locale.LC_ALL, "")
 
 
 def tilecode_metrics(res):
+    """
+    Calculate metrics for Tilecode DGGS cells.
+    """
     earth_surface_area_km2 = 510_065_621.724  # 510.1 million square kilometers
     num_cells = 4**res
     avg_area = (earth_surface_area_km2 / num_cells) * (10**6)
@@ -15,7 +21,10 @@ def tilecode_metrics(res):
     return num_cells, avg_edge_length, avg_area
 
 
-def tilecode_stats(output_file=None):
+def tilecodestats(output_file=None):
+    """
+    Generate statistics for Tilecode DGGS cells.
+    """
     min_res = 0
     max_res = 29
 
@@ -30,7 +39,7 @@ def tilecode_stats(output_file=None):
     # Check if an output file is specified (for CSV export)
     if output_file:
         # Open the output CSV file for writing
-        with open(output_file, mode="w", newline="") as file:
+        with open(output_file, mode="w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
             writer.writerow(
                 [
@@ -57,15 +66,18 @@ def tilecode_stats(output_file=None):
         print(t.draw())
 
 
-def main():
+def tilecodestats_cli():
+    """
+    Command-line interface for generating Tilecode DGGS statistics.
+    """
     # Set up command-line argument parsing
     parser = argparse.ArgumentParser(description="Export or display Tilecode stats.")
     parser.add_argument("-o", "--output", help="Output CSV file name.")
     args = parser.parse_args()
 
     # Call the function with the provided output file (if any)
-    tilecode_stats(args.output)
+    tilecodestats(args.output)
 
 
 if __name__ == "__main__":
-    main()
+    tilecodestats_cli()

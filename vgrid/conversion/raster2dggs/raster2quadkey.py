@@ -3,7 +3,7 @@ import argparse
 import json
 from tqdm import tqdm
 import rasterio
-from vgrid.utils import tilecode, mercantile
+from vgrid.dggs import tilecode, mercantile
 import numpy as np
 from shapely.geometry import Polygon
 from vgrid.stats.quadkeystats import quadkey_metrics
@@ -58,17 +58,17 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2quadkey(raster_path, resolution=None, format="geojson"):
-    """Convert raster to quadkey format
+def raster2quadkey(raster_path, resolution=None, output_format="geojson"):
+    """Convert raster to quadkey output_format
 
     Args:
         raster_path (str): Path to input raster file
         resolution (int, optional): Quadkey resolution level [0-29]. If None, will be determined automatically
-        format (str, optional): Output format, either 'geojson' or 'csv'. Defaults to 'geojson'
+        output_format (str, optional): Output output_format, either 'geojson' or 'csv'. Defaults to 'geojson'
 
     Returns:
-        dict: For geojson format, returns a GeoJSON FeatureCollection
-        str: For csv format, returns a CSV string
+        dict: For geojson output_format, returns a GeoJSON FeatureCollection
+        str: For csv output_format, returns a CSV string
     """
     # Step 1: Determine the nearest quadkey resolution if none is provided
     if resolution is None:
@@ -112,7 +112,7 @@ def raster2quadkey(raster_path, resolution=None, format="geojson"):
                 }
             )
 
-    if format == "csv":
+    if output_format == "csv":
         import io
 
         output = io.StringIO()
@@ -179,18 +179,18 @@ def raster2quadkey_cli():
 
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         required=False,
         default="geojson",
         choices=["geojson", "csv"],
-        help="Output format: 'geojson' for GeoJSON format with geometry, 'csv' for tabular data with quadkey and band values",
+        help="Output output_format: 'geojson' for GeoJSON output_format with geometry, 'csv' for tabular data with quadkey and band values",
     )
 
     args = parser.parse_args()
     raster = args.raster
     resolution = args.resolution
-    format = args.format.lower()
+    output_format = args.output_format.lower()
 
     if not os.path.exists(raster):
         print(f"Error: The file {raster} does not exist.")
@@ -201,12 +201,12 @@ def raster2quadkey_cli():
             print("Please select a resolution in [0..29] range and try again ")
             return
 
-    result = raster2quadkey(raster, resolution, format)
+    result = raster2quadkey(raster, resolution, output_format)
 
     output_name = os.path.splitext(os.path.basename(raster))[0]
-    output_path = f"{output_name}2quadkey.{format}"
+    output_path = f"{output_name}2quadkey.{output_format}"
 
-    if format.lower() == "csv":
+    if output_format.lower() == "csv":
         with open(output_path, "w", newline="") as f:
             f.write(result)
     else:  # geojson

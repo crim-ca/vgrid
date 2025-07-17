@@ -1,11 +1,14 @@
+"""
+Vector to QTM DGGS Grid Conversion Module
+"""
+
 import sys
 import argparse
-import json
 from tqdm import tqdm
 from shapely.geometry import Polygon, MultiPoint, MultiLineString, MultiPolygon
 import pandas as pd
 import geopandas as gpd
-from vgrid.utils import qtm
+from vgrid.dggs import qtm
 from vgrid.generator.settings import geodesic_dggs_to_feature
 from vgrid.conversion.dggscompact import qtmcompact
 from vgrid.utils.geometry import (
@@ -595,12 +598,12 @@ def vector2qtm(
         data: File path, URL, DataFrame, GeoJSON dict, or Shapely geometry
         resolution (int): QTM resolution [1..24]
         compact (bool): Enable QTM compact mode for polygons (default: False)
-        output_format (str): Output format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
+        output_format (str): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
         output_path (str): Output file path (optional)
         include_properties (bool): If False, do not include original feature properties. (default: True)
         **kwargs: Additional arguments passed to geopandas read functions
     Returns:
-        dict or str: Output in the specified format
+        dict or str: Output in the specified output_format
     """
     if hasattr(data, "geometry") and hasattr(data, "columns"):
         result = geodataframe2qtm(
@@ -639,15 +642,15 @@ def vector2qtm(
 
 def convert_to_output_format(result, output_format, output_path=None):
     """
-    Convert QTM result to specified output format.
+    Convert QTM result to specified output output_format.
 
     Args:
         result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output format
+        output_format (str): Desired output output_format
         output_path (str): Output file path (optional)
 
     Returns:
-        dict or str: Output in the specified format
+        dict or str: Output in the specified output_format
     """
     # Check if result has features
     if not result or "features" not in result or not result["features"]:
@@ -701,7 +704,7 @@ def convert_to_output_format(result, output_format, output_path=None):
                 json.dump(result, f)
             return output_path
         else:
-            return result  # Already in GeoJSON format
+            return result  # Already in GeoJSON output_format
 
     elif output_format.lower() == "gpkg":
         if output_path:
@@ -736,7 +739,7 @@ def convert_to_output_format(result, output_format, output_path=None):
 
     else:
         raise ValueError(
-            f"Unsupported output format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
+            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
         )
 
 
@@ -754,7 +757,7 @@ def vector2qtm_cli():
         -p, --predicate: Spatial predicate (intersect, within, centroid_within, largest_overlap)
         -t, --topology: Enable topology preserving mode
         -np, --no-props: Do not include original feature properties
-        -f, --format: Output format (geojson, gpkg, parquet, csv, shapefile)
+        -f, --output_format: Output output_format (geojson, gpkg, parquet, csv, shapefile)
         -o, --output: Output file path
     """
     parser = argparse.ArgumentParser(
@@ -793,10 +796,10 @@ def vector2qtm_cli():
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         default="geojson",
         choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output format (default: geojson)",
+        help="Output output_format (default: geojson)",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
@@ -809,7 +812,7 @@ def vector2qtm_cli():
 
     data = args.input
     output_path = args.output
-    if not output_path and args.format in [
+    if not output_path and args.output_format in [
         "geojson",
         "gpkg",
         "parquet",
@@ -823,7 +826,7 @@ def vector2qtm_cli():
             "csv": ".csv",
             "shapefile": ".shp",
         }
-        output_path = f"vector2qtm{extensions.get(args.format, '')}"
+        output_path = f"vector2qtm{extensions.get(args.output_format, '')}"
     try:
         vector2qtm(
             data,
@@ -831,7 +834,7 @@ def vector2qtm_cli():
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
-            output_format=args.format,
+            output_format=args.output_format,
             output_path=output_path,
             include_properties=args.include_properties,
         )

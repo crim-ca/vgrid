@@ -1,13 +1,19 @@
+"""
+This module provides functions for generating statistics for EASE-DGGS cells.
+"""
 import locale
 import argparse
 import csv
-from vgrid.utils.easedggs.constants import levels_specs
+from vgrid.dggs.easedggs.constants import levels_specs
 from texttable import Texttable
 
 locale.setlocale(locale.LC_ALL, "")
 
 
-def ease_stats(output_file=None):
+def easestats(output_file=None):
+    """
+    Generate statistics for EASE-DGGS cells.
+    """
     min_res = 0
     max_res = 6
 
@@ -22,7 +28,7 @@ def ease_stats(output_file=None):
     # Check if an output file is specified (for CSV export)
     if output_file:
         # Open the output CSV file for writing
-        with open(output_file, mode="w", newline="") as file:
+        with open(output_file, mode="w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
             writer.writerow(
                 [
@@ -70,15 +76,18 @@ def ease_stats(output_file=None):
         print(t.draw())
 
 
-def main():
+def easestats_cli():
+    """
+    Command-line interface for generating EASE-DGGS statistics.
+    """
     # Set up command-line argument parsing
     parser = argparse.ArgumentParser(description="Export or display EASE-DGGS stats.")
     parser.add_argument("-o", "--output", help="Output CSV file name.")
     args = parser.parse_args()
 
     # Call the function with the provided output file (if any)
-    ease_stats(args.output)
+    easestats(args.output)
 
 
 if __name__ == "__main__":
-    main()
+    easestats_cli()

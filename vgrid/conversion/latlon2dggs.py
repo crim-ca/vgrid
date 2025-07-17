@@ -1,30 +1,30 @@
-from vgrid.utils import s2, olc, geohash, georef, mgrs, maidenhead, tilecode, qtm
+from vgrid.dggs import s2, olc, geohash, georef, mgrs, maidenhead, tilecode, qtm
 import h3
 
-from vgrid.utils.gars.garsgrid import GARSGrid
+from vgrid.dggs.gars.garsgrid import GARSGrid
 
-from vgrid.utils.rhealpixdggs.dggs import RHEALPixDGGS
-from vgrid.utils.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
+from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
+from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 import platform
 
 if platform.system() == "Windows":
-    from vgrid.utils.eaggr.eaggr import Eaggr
-    from vgrid.utils.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.utils.eaggr.shapes.lat_long_point import LatLongPoint
-    from vgrid.utils.eaggr.enums.model import Model
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
+    from vgrid.dggs.eaggr.enums.model import Model
     from vgrid.generator.isea3hgrid import isea3h_res_accuracy_dict
     from vgrid.generator.isea4tgrid import isea4t_res_accuracy_dict
     isea4t_dggs = Eaggr(Model.ISEA4T)
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
 if platform.system() == "Linux":
-    from vgrid.utils.dggrid4py import DGGRIDv7, dggs_types
+    from vgrid.dggs.dggrid4py import DGGRIDv7, dggs_types
     import geopandas as gpd
-    from vgrid.utils.dggrid4py.dggrid_runner import output_address_types
+    from vgrid.dggs.dggrid4py.dggrid_runner import output_address_types
 
 from shapely import Point
 
-from vgrid.utils.easedggs.dggs.grid_addressing import geos_to_grid_ids
+from vgrid.dggs.easedggs.dggs.grid_addressing import geos_to_grid_ids
 
 import argparse
 

@@ -1,6 +1,6 @@
-from vgrid.utils import s2, olc, geohash, georef, mgrs, mercantile, maidenhead
-from vgrid.utils.gars import garsgrid
-from vgrid.utils.qtm import constructGeometry, qtm_id_to_facet
+from vgrid.dggs import s2, olc, geohash, georef, mgrs, mercantile, maidenhead
+from vgrid.dggs.gars import garsgrid
+from vgrid.dggs.qtm import constructGeometry, qtm_id_to_facet
 
 from shapely.wkt import loads
 from shapely.geometry import shape, Polygon, mapping

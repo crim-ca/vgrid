@@ -5,7 +5,7 @@ import json
 from collections import defaultdict, Counter
 from shapely.geometry import Point, Polygon
 from tqdm import tqdm
-from vgrid.utils import s2
+from vgrid.dggs import s2
 import pandas as pd
 import geopandas as gpd
 from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_value
@@ -183,14 +183,14 @@ def convert_to_output_format(result, output_format, output_path=None):
 
     Args:
         result (gpd.GeoDataFrame): GeoDataFrame with S2 cell stats and geometry
-        output_format (str): Output format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
+        output_format (str): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
         output_path (str, optional): Output file path. If None, uses default naming
 
     Returns:
-        gpd.GeoDataFrame or str: Output in the specified format or file path
+        gpd.GeoDataFrame or str: Output in the specified output_format or file path
 
     Raises:
-        ValueError: If output format is not supported
+        ValueError: If output output_format is not supported
     """
     if result.empty:
         print("Warning: No features found in result. This may happen when:")
@@ -252,7 +252,7 @@ def convert_to_output_format(result, output_format, output_path=None):
         return output_path
     else:
         raise ValueError(
-            f"Unsupported output format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
+            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
         )
 
 
@@ -297,12 +297,12 @@ def s2bin(
             - 'variety': Number of unique values
         category (str, optional): Category field for grouping statistics
         numeric_field (str, optional): Numeric field to compute statistics (required if stats != 'count')
-        output_format (str, optional): Output format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
+        output_format (str, optional): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
         output_path (str, optional): Output file path. If None, uses default naming
         **kwargs: Additional arguments passed to geopandas read functions
 
     Returns:
-        dict or str: Output in the specified format. Returns file path if output_path is specified,
+        dict or str: Output in the specified output_format. Returns file path if output_path is specified,
         otherwise returns the data directly.
 
     Raises:
@@ -334,7 +334,7 @@ def s2bin(
     # Process input data and bin
     result_gdf = s2_bin(data, resolution, stats, category, numeric_field, **kwargs)
     
-    # Convert to output format if specified
+    # Convert to output output_format if specified
     return convert_to_output_format(result_gdf, output_format, output_path)
 
 
@@ -355,7 +355,7 @@ def s2bin_cli():
         -category, --category: Optional category field for grouping
         -field, --field: Numeric field to compute statistics (required if stats != 'count')
         -o, --output: Output file path (optional, will auto-generate if not provided)
-        -f, --format: Output format (geojson, gpkg, parquet, csv, shapefile)
+        -f, --output_format: Output output_format (geojson, gpkg, parquet, csv, shapefile)
 
     Example:
         >>> # Bin shapefile to S2 cells at resolution 10 with count statistics
@@ -411,11 +411,11 @@ def s2bin_cli():
         help="Output file path (optional, will auto-generate if not provided)"
     )
     parser.add_argument(
-        "-f", "--format",
+        "-f", "--output_format",
         required=False,
         default=None,
         choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output format (default: None, returns GeoDataFrame)",
+        help="Output output_format (default: None, returns GeoDataFrame)",
     )
 
     args = parser.parse_args()
@@ -428,7 +428,7 @@ def s2bin_cli():
             stats=args.statistics,
             category=args.category,
             numeric_field=args.numeric_field,
-            output_format=args.format,
+            output_format=args.output_format,
             output_path=args.output,
         )
         

@@ -1,16 +1,38 @@
+
+"""
+Raster to Geohash DGGS Conversion Module
+
+This module provides functionality to convert raster data in geographic coordinate systems
+to Geohash Discrete Global Grid System (DGGS) output_format. It supports automatic resolution
+determination based on raster cell size and can output results in both GeoJSON and CSV formats.
+
+Key Features:
+- Automatic geohash resolution selection based on raster cell size
+- Support for multi-band raster data
+- Output in GeoJSON or CSV output_format
+- Command-line interface for batch processing
+- Efficient resampling using geohash cell centroids
+
+Functions:
+    get_nearest_geohash_resolution: Determines optimal geohash resolution based on raster cell size
+    convert_numpy_types: Converts NumPy types to native Python types for JSON serialization
+    raster2geohash: Main conversion function from raster to geohash DGGS
+    raster2geohash_cli: Command-line interface for the conversion process
+"""
+
 import os
 import argparse
 import json
+import csv
+from math import cos, radians
+import numpy as np
 from tqdm import tqdm
 import rasterio
-import numpy as np
 from shapely.geometry import Polygon
 from vgrid.stats.geohashstats import geohash_metrics
 from vgrid.generator.settings import graticule_dggs_to_feature
 from vgrid.conversion.latlon2dggs import latlon2geohash
-from math import cos, radians
-from vgrid.utils import geohash
-import csv
+from vgrid.dggs import geohash
 
 
 def get_nearest_geohash_resolution(raster_path):
@@ -59,7 +81,7 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2geohash(raster_path, resolution=None, format="geojson"):
+def raster2geohash(raster_path, resolution=None, output_format="geojson"):
     # Step 1: Determine the nearest geohash resolution if none is provided
     if resolution is None:
         resolution = get_nearest_geohash_resolution(raster_path)
@@ -105,7 +127,7 @@ def raster2geohash(raster_path, resolution=None, format="geojson"):
                 }
             )
 
-    if format.lower() == "csv":
+    if output_format.lower() == "csv":
         import io
 
         output = io.StringIO()
@@ -168,18 +190,18 @@ def raster2geohash_cli():
 
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         required=False,
         default="geojson",
         choices=["geojson", "csv"],
-        help="Output format (geojson or csv)",
+        help="Output output_format (geojson or csv)",
     )
 
     args = parser.parse_args()
     raster = args.raster
     resolution = args.resolution
-    output_format = args.format
+    output_format = args.output_format
 
     if not os.path.exists(raster):
         print(f"Error: The file {raster} does not exist.")

@@ -1,11 +1,17 @@
-# Reference: https://geohash.softeng.co/uekkn, https://github.com/vinsci/geohash, https://www.movable-type.co.uk/scripts/geohash.html?geohash=dp3
-import vgrid.utils.geohash as geohash
+"""
+GEOHASH DGGS Grid Generator Module
+Reference: https://geohash.softeng.co/uekkn, https://github.com/vinsci/geohash, https://www.movable-type.co.uk/scripts/geohash.html?geohash=dp3
+
+"""
+
 import argparse
 import json
 from shapely.geometry import Polygon, shape
 from shapely.ops import unary_union
 from tqdm import tqdm
-from vgrid.generator.settings import max_cells, graticule_dggs_to_feature
+from vgrid.generator.settings import MAX_CELLS, graticule_dggs_to_feature
+from vgrid.dggs import geohash
+import geopandas as gpd
 
 initial_geohashes = [
     "b",
@@ -163,7 +169,84 @@ def generate_grid_resample(resolution, geojson_features):
     return {"type": "FeatureCollection", "features": geohash_features}
 
 
-def main():
+def convert_geohashgrid_output_format(geohash_features, output_format=None, output_path=None, resolution=None):
+    if not geohash_features:
+        return []
+    def default_path(ext):
+        return f"geohash_grid_{resolution}.{ext}" if resolution is not None else f"geohash_grid.{ext}"
+    if output_format is None:
+        return [f["properties"]["geohash"] for f in geohash_features["features"]]
+    elif output_format == "geo":
+        return [shape(f["geometry"]) for f in geohash_features["features"]]
+    elif output_format == "gpd":
+        gdf = gpd.GeoDataFrame.from_features(geohash_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        return gdf
+    elif output_format == "csv":
+        gdf = gpd.GeoDataFrame.from_features(geohash_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("csv")
+        gdf.to_csv(output_path, index=False)
+        return output_path
+    elif output_format == "geojson":
+        if output_path is None:
+            output_path = default_path("geojson")
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(geohash_features, f)
+        return output_path
+    elif output_format == "shapefile":
+        gdf = gpd.GeoDataFrame.from_features(geohash_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("shp")
+        gdf.to_file(output_path, driver="ESRI Shapefile")
+        return output_path
+    elif output_format == "gpkg":
+        gdf = gpd.GeoDataFrame.from_features(geohash_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("gpkg")
+        gdf.to_file(output_path, driver="GPKG")
+        return output_path
+    elif output_format == "parquet":
+        gdf = gpd.GeoDataFrame.from_features(geohash_features["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if output_path is None:
+            output_path = default_path("parquet")
+        gdf.to_parquet(output_path, index=False)
+        return output_path
+    else:
+        raise ValueError(f"Unsupported output_format: {output_format}")
+
+
+def geohashgrid(resolution, bbox=None, output_format=None, output_path=None):
+    """
+    Generate Geohash grid for pure Python usage.
+
+    Args:
+        resolution (int): Geohash resolution [1..10]
+        bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
+        output_format (str, optional): Output format ('geojson', 'csv', 'geo', 'gpd', 'shapefile', 'gpkg', 'parquet', or None for list of Geohash IDs).
+        output_path (str, optional): Output file path. Defaults to None.
+
+    Returns:
+        dict, list, or str: Output in the requested format or file path.
+    """
+    if not (1 <= resolution <= 10):
+        raise ValueError("Resolution must be between 1 and 10.")
+    if bbox is None:
+        bbox = [-180, -90, 180, 90]
+        total_cells = 32 ** resolution
+        if total_cells > MAX_CELLS:
+            raise ValueError(f"Resolution {resolution} will generate {total_cells} cells which exceeds the limit of {MAX_CELLS}")
+        geohash_features = generate_grid(resolution)
+    else:
+        geohash_features = generate_grid_within_bbox(resolution, bbox)
+    return convert_geohashgrid_output_format(geohash_features, output_format, output_path, resolution)
+
+
+def geohashgrid_cli():
     parser = argparse.ArgumentParser(description="Generate Geohash DGGS.")
     parser.add_argument(
         "-r", "--resolution", type=int, required=True, help="Resolution [1..10]"
@@ -175,37 +258,38 @@ def main():
         nargs=4,
         help="Bounding box in the format: min_lon min_lat max_lon max_lat (default is the whole world)",
     )
+    parser.add_argument(
+        "-f",
+        "--output_format",
+        type=str,
+        choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
+        default=None,
+        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of Geohash IDs)",
+    )
+    parser.add_argument(
+        "-o", "--output", type=str, help="Output file path (optional)", default=None
+    )
     args = parser.parse_args()
-    resolution = args.resolution
-    bbox = args.bbox
-
-    if not (1 <= resolution <= 10):
-        print("Resolution must be between 1 and 10.")
-        return
-
-    # Validate resolution and calculate metrics
-    if not bbox:
-        total_cells = 32**resolution
-        print(f"Resolution {resolution} will generate {total_cells} cells ")
-        if total_cells > max_cells:
-            print(f"which exceeds the limit of {max_cells} cells.")
-            print("Please select a smaller resolution and try again.")
+    if args.output_format == "None":
+        args.output_format = None
+    try:
+        result = geohashgrid(args.resolution, args.bbox, args.output_format, args.output)
+        if result is None:
             return
-
-        geojson_features = generate_grid(resolution)
-
-    else:
-        # Generate grid within the bounding box
-        geojson_features = generate_grid_within_bbox(resolution, bbox)
-
-    if geojson_features:
-        # Define the GeoJSON file path
-        geojson_path = f"geohash_grid_{resolution}.geojson"
-        with open(geojson_path, "w") as f:
-            json.dump(geojson_features, f, indent=2)
-
-        print(f"GeoJSON saved as {geojson_path}")
+        if args.output_format is None:
+            print(result)
+        elif args.output_format in ["geo", "gpd"]:
+            print(result)
+        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+            print(f"Output saved as {result}")
+        elif args.output_format == "geojson" and isinstance(result, dict):
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"Output saved as {args.output}")
+    except ValueError as e:
+        print(f"Error: {str(e)}")
+        return
 
 
 if __name__ == "__main__":
-    main()
+    geohashgrid_cli()

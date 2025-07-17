@@ -1,3 +1,7 @@
+"""
+Vector to EASE DGGS Grid Conversion Module
+"""
+
 import sys
 import argparse
 import json
@@ -6,8 +10,8 @@ from shapely.geometry import Polygon, box, MultiPoint, MultiLineString, MultiPol
 import pandas as pd
 import geopandas as gpd
 from vgrid.generator.settings import geodesic_dggs_to_feature
-from vgrid.utils.easedggs.constants import levels_specs, geo_crs, ease_crs
-from vgrid.utils.easedggs.dggs.grid_addressing import (
+from vgrid.dggs.easedggs.constants import levels_specs, geo_crs, ease_crs
+from vgrid.dggs.easedggs.dggs.grid_addressing import (
     grid_ids_to_geos,
     geos_to_grid_ids,
     geo_polygon_to_grid_ids,
@@ -580,12 +584,12 @@ def vector2ease(
         data: File path, URL, DataFrame, GeoJSON dict, or Shapely geometry
         resolution (int): EASE resolution [0..6]
         compact (bool): Enable EASE compact mode for polygons (default: False)
-        output_format (str): Output format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
+        output_format (str): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
         output_path (str): Output file path (optional)
         include_properties (bool): If False, do not include original feature properties. (default: True)
         **kwargs: Additional arguments passed to geopandas read functions
     Returns:
-        dict or str: Output in the specified format
+        dict or str: Output in the specified output_format
     """
     # Process input data directly
     if hasattr(data, "geometry") and hasattr(data, "columns"):
@@ -628,18 +632,18 @@ def vector2ease(
     return convert_to_output_format(result, output_format, output_path)
 
 
-# --- Output format conversion ---
+# --- Output output_format conversion ---
 def convert_to_output_format(result, output_format, output_path=None):
     """
-    Convert EASE result to specified output format.
+    Convert EASE result to specified output output_format.
 
     Args:
         result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output format
+        output_format (str): Desired output output_format
         output_path (str): Output file path (optional)
 
     Returns:
-        dict or str: Output in the specified format
+        dict or str: Output in the specified output_format
     """
     # Check if result has features
     if not result or "features" not in result or not result["features"]:
@@ -693,7 +697,7 @@ def convert_to_output_format(result, output_format, output_path=None):
                 json.dump(result, f)
             return output_path
         else:
-            return result  # Already in GeoJSON format
+            return result  # Already in GeoJSON output_format
 
     elif output_format.lower() == "gpkg":
         if output_path:
@@ -728,7 +732,7 @@ def convert_to_output_format(result, output_format, output_path=None):
 
     else:
         raise ValueError(
-            f"Unsupported output format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
+            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
         )
 
 
@@ -750,7 +754,7 @@ def vector2ease_cli():
         -p, --predicate: Spatial predicate (intersect, within, centroid_within, largest_overlap)
         -t, --topology: Enable topology preserving mode
         -np, --no-props: Do not include original feature properties
-        -f, --format: Output format (geojson, gpkg, parquet, csv, shapefile)
+        -f, --output_format: Output output_format (geojson, gpkg, parquet, csv, shapefile)
         -o, --output: Output file path
     """
     parser = argparse.ArgumentParser(
@@ -789,10 +793,10 @@ def vector2ease_cli():
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         default="geojson",
         choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output format (default: geojson)",
+        help="Output output_format (default: geojson)",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
@@ -804,7 +808,7 @@ def vector2ease_cli():
             sys.exit(1)
     data = args.input
     output_path = args.output
-    if not output_path and args.format in [
+    if not output_path and args.output_format in [
         "geojson",
         "gpkg",
         "parquet",
@@ -818,7 +822,7 @@ def vector2ease_cli():
             "csv": ".csv",
             "shapefile": ".shp",
         }
-        output_path = f"vector2ease{extensions.get(args.format, '')}"
+        output_path = f"vector2ease{extensions.get(args.output_format, '')}"
     try:
         vector2ease(
             data,
@@ -826,7 +830,7 @@ def vector2ease_cli():
             predicate=args.predicate,
             topology=args.topology,
             compact=args.compact,
-            output_format=args.format,
+            output_format=args.output_format,
             output_path=output_path,
             include_properties=args.include_properties,
         )

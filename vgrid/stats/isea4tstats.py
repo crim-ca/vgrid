@@ -1,36 +1,32 @@
+"""
+This module provides functions for generating statistics for ISEA4T DGGS cells.
+"""
 import locale
 import argparse
 import csv
-import math
-from shapely.wkt import loads
-from vgrid.conversion.latlon2dggs import latlon2isea4t
-from texttable import Texttable
 import platform
 from pyproj import Geod
+from shapely.wkt import loads
+from texttable import Texttable
+from vgrid.conversion.latlon2dggs import latlon2isea4t
 
 geod = Geod(ellps="WGS84")
 
 locale.setlocale(locale.LC_ALL, "")
 
 if platform.system() == "Windows":
-    from vgrid.utils.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.utils.eaggr.eaggr import Eaggr
-    from vgrid.utils.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.utils.eaggr.enums.model import Model
+    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.enums.model import Model
     isea4t_dggs = Eaggr(Model.ISEA4T)
 
-def fix_eaggr_wkt(eaggr_wkt):
-    # Extract the coordinate section
-    coords_section = eaggr_wkt[eaggr_wkt.index("((") + 2 : eaggr_wkt.index("))")]
-    coords = coords_section.split(",")
-    # Append the first point to the end if not already closed
-    if coords[0] != coords[-1]:
-        coords.append(coords[0])
-    fixed_coords = ", ".join(coords)
-    return f"POLYGON (({fixed_coords}))"
-
+from vgrid.generator.settings import fix_eaggr_wkt
 
 def isea4t_metrics(res):
+    """
+    Calculate metrics for ISEA4T DGGS cells.
+    """
     num_cells = 20 * (4**res)
     lat, lon = 10.775275567242561, 106.70679737574993
     eaggr_cell = DggsCell(latlon2isea4t(lat, lon, res))
@@ -40,9 +36,9 @@ def isea4t_metrics(res):
     cell_to_shp_fixed = fix_eaggr_wkt(cell_to_shp)
     cell_polygon = loads(cell_to_shp_fixed)
 
-    isea4t_cell = DggsCell(latlon2isea4t(lat, lon, res))
-    isea4t2point = isea4t_dggs.convert_dggs_cell_to_point(isea4t_cell)
-    accuracy = isea4t2point.get_accuracy()
+    # isea4t_cell = DggsCell(latlon2isea4t(lat, lon, res))
+    # isea4t2point = isea4t_dggs.convert_dggs_cell_to_point(isea4t_cell)
+    # accuracy = isea4t2point.get_accuracy()
 
     avg_area = abs(
         geod.geometry_area_perimeter(cell_polygon)[0]
@@ -51,14 +47,12 @@ def isea4t_metrics(res):
         abs(geod.geometry_area_perimeter(cell_polygon)[1]) / 3
     )  # Perimeter in meters/ 3
     return num_cells, avg_edge_length, avg_area
-    # earth_surface_area_km2 = 510_065_621.724  # 510.1 million square kilometers
-    # num_cells = 20 * (4**res)
-    # avg_area = (earth_surface_area_km2 / num_cells) * (10**6)
-    # avg_edge_length =  math.sqrt((4 * avg_area) / math.sqrt(3))
-    # return num_cells, avg_edge_length, avg_area
 
 
-def isea4t_stats(output_file=None):
+def isea4tstats(output_file=None):
+    """
+    Generate statistics for ISEA4T DGGS cells.
+    """
     min_res = 0
     max_res = 39
     t = Texttable()
@@ -77,7 +71,7 @@ def isea4t_stats(output_file=None):
     # Check if an output file is specified (for CSV export)
     if output_file:
         # Open the output CSV file for writing
-        with open(output_file, mode="w", newline="") as file:
+        with open(output_file, mode="w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
             writer.writerow(
                 [
@@ -92,7 +86,7 @@ def isea4t_stats(output_file=None):
             # Iterate through resolutions and write rows to the CSV file
             for res in range(min_res, max_res):
                 num_cells, avg_edge_length, avg_area = isea4t_metrics(res)
-                writer.writerow([res, num_cells, avg_edge_length, avg_area, accuracy])
+                writer.writerow([res, num_cells, avg_edge_length, avg_area])
         print(f"OpenEAGGGR ISEA4T stats saved to {output_file}.")
     else:
         for res in range(min_res, max_res + 1):
@@ -118,7 +112,10 @@ def isea4t_stats(output_file=None):
         print(t.draw())
 
 
-def main():
+def isea4tstats_cli():
+    """
+    Command-line interface for generating ISEA4T DGGS statistics.
+    """
     # Set up command-line argument parsing
     parser = argparse.ArgumentParser(
         description="Export or display OpenEAGGR ISEA4T DGGS stats."
@@ -126,10 +123,9 @@ def main():
     parser.add_argument("-o", "--output", help="Output CSV file name.")
     args = parser.parse_args()
 
-    if platform.system() == "Windows":        
-        # Call the function with the provided output file (if any)
-        isea4t_stats(args.output)
+    if platform.system() == "Windows":
+        isea4tstats(args.output)
 
 
 if __name__ == "__main__":
-    main()
+    isea4tstats_cli()

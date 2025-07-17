@@ -1,16 +1,35 @@
+"""
+Raster to QTM DGGS conversion module.
+
+This module provides functionality to convert raster data to QTM (Quaternary Triangular Mesh)
+DGGS. It includes automatic resolution detection based on
+raster cell size and supports both GeoJSON and CSV output formats.
+
+The module can:
+- Automatically determine the optimal QTM resolution based on raster cell size
+- Convert raster data to QTM hexagons with band values preserved
+- Output results in GeoJSON or CSV output_format
+- Handle multi-band raster data
+- Provide both programmatic API and command-line interface
+
+Functions:
+    get_nearest_qtm_resolution: Determine optimal QTM resolution for a raster
+    raster2qtm: Convert raster data to QTM DGGS output_format
+    raster2qtm_cli: Command-line interface for raster conversion
+"""
+
 import os
 import argparse
 import json
-from tqdm import tqdm
+import csv
 import rasterio
-from vgrid.utils.qtm import constructGeometry, qtm_id_to_facet
-
 import numpy as np
+from math import cos, radians
+from tqdm import tqdm
 from vgrid.stats.qtmstats import qtm_metrics
 from vgrid.generator.settings import geodesic_dggs_to_feature
-from math import cos, radians
 from vgrid.conversion.latlon2dggs import latlon2qtm
-import csv
+from vgrid.dggs.qtm import constructGeometry, qtm_id_to_facet
 
 
 def get_nearest_qtm_resolution(raster_path):
@@ -59,17 +78,17 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2qtm(raster_path, resolution=None, format="geojson"):
+def raster2qtm(raster_path, resolution=None, output_format="geojson"):
     """
-    Convert raster data to QTM DGGS format.
+    Convert raster data to QTM DGGS output_format.
 
     Args:
         raster_path (str): Path to the raster file
         resolution (int, optional): QTM resolution level. If None, will be determined automatically.
-        format (str): Output format, either 'geojson' or 'csv'
+        output_format (str): Output output_format, either 'geojson' or 'csv'
 
     Returns:
-        dict or str: A dictionary containing the QTM data in GeoJSON format, or a CSV string if format is 'csv'
+        dict or str: A dictionary containing the QTM data in GeoJSON output_format, or a CSV string if output_format is 'csv'
     """
     # Step 1: Determine the nearest qtm resolution if none is provided
     if resolution is None:
@@ -114,7 +133,7 @@ def raster2qtm(raster_path, resolution=None, format="geojson"):
                 }
             )
 
-    if format.lower() == "csv":
+    if output_format.lower() == "csv":
         import io
 
         output = io.StringIO()
@@ -160,18 +179,18 @@ def raster2qtm_cli():
     )
     parser.add_argument(
         "-f",
-        "--format",
+        "--output_format",
         type=str,
         required=False,
         default="geojson",
         choices=["geojson", "csv"],
-        help="Output format (geojson or csv)",
+        help="Output output_format (geojson or csv)",
     )
 
     args = parser.parse_args()
     raster = args.raster
     resolution = args.resolution
-    format = args.format
+    output_format = args.output_format
 
     if not os.path.exists(raster):
         print(f"Error: The file {raster} does not exist.")
@@ -182,14 +201,14 @@ def raster2qtm_cli():
             return
 
     # Process the raster
-    result = raster2qtm(raster, resolution, format)
+    result = raster2qtm(raster, resolution, output_format)
 
     # Generate output filename
     base_name = os.path.splitext(os.path.basename(raster))[0]
-    output_path = f"{base_name}2qtm.{format}"
+    output_path = f"{base_name}2qtm.{output_format}"
 
     # Save the output
-    if format.lower() == "geojson":
+    if output_format.lower() == "geojson":
         with open(output_path, "w") as f:
             json.dump(result, f)
     else:  # csv

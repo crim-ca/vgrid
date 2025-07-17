@@ -1,3 +1,6 @@
+"""
+This module provides functions for generating statistics for MGRS DGGS cells.
+"""
 import locale
 import argparse
 import csv
@@ -7,6 +10,9 @@ locale.setlocale(locale.LC_ALL, "")
 
 
 def mgrs_metrics(res):
+    """
+    Calculate metrics for MGRS DGGS cells.
+    """
     latitude_degrees = 8  # The latitude span of each GZD cell in degrees
     longitude_degrees = 6  # The longitude span of each GZD cell in degrees
     km_per_degree = 111  # Approximate kilometers per degree of latitude/longitude
@@ -42,7 +48,10 @@ def mgrs_metrics(res):
     return num_cells, avg_edge_length, avg_area
 
 
-def mgrs_stats(output_file=None):
+def mgrsstats(output_file=None):   
+    """
+    Generate statistics for MGRS DGGS cells.
+    """
     min_res = 0
     max_res = 5
     # Create a Texttable object for displaying in the terminal
@@ -56,7 +65,7 @@ def mgrs_stats(output_file=None):
     # Check if an output file is specified (for CSV export)
     if output_file:
         # Open the output CSV file for writing
-        with open(output_file, mode="w", newline="") as file:
+        with open(output_file, mode="w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
             writer.writerow(
                 [
@@ -83,7 +92,10 @@ def mgrs_stats(output_file=None):
         print(t.draw())
 
 
-def main():
+def mgrsstats_cli():
+    """
+    Command-line interface for generating MGRS DGGS statistics.
+    """
     # Set up command-line argument parsing
     parser = argparse.ArgumentParser(description="Export or display mgrs stats.")
     parser.add_argument("-o", "--output", help="Output CSV file name.")
@@ -94,8 +106,8 @@ def main():
     print("2 <= Resolution <= 5 = Finer subdivisions (1 x 1 km, 0.1 x 0.11 km, etc.)")
 
     # Call the function with the provided output file (if any)
-    mgrs_stats(args.output)
+    mgrsstats(args.output)
 
 
 if __name__ == "__main__":
-    main()
+    mgrsstats_cli()

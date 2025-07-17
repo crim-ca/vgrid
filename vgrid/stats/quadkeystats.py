@@ -1,3 +1,6 @@
+"""
+This module provides functions for generating statistics for Quadkey DGGS cells.
+"""
 import locale
 import argparse
 import csv
@@ -8,6 +11,9 @@ locale.setlocale(locale.LC_ALL, "")
 
 
 def quadkey_metrics(res):
+    """
+    Calculate metrics for Quadkey DGGS cells.
+    """
     earth_surface_area_km2 = 510_065_621.724  # 510.1 million square kilometers
     num_cells = 4**res
     avg_area = (earth_surface_area_km2 / num_cells) * (10**6)
@@ -15,7 +21,10 @@ def quadkey_metrics(res):
     return num_cells, avg_edge_length, avg_area
 
 
-def quadkey_stats(output_file=None):
+def quadkeystats(output_file=None):
+    """
+    Generate statistics for Quadkey DGGS cells.
+    """
     min_res = 0
     max_res = 29
     # Create a Texttable object for displaying in the terminal
@@ -29,7 +38,7 @@ def quadkey_stats(output_file=None):
     # Check if an output file is specified (for CSV export)
     if output_file:
         # Open the output CSV file for writing
-        with open(output_file, mode="w", newline="") as file:
+        with open(output_file, mode="w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
             writer.writerow(
                 [
@@ -56,15 +65,18 @@ def quadkey_stats(output_file=None):
         print(t.draw())
 
 
-def main():
+def quadkeystats_cli():
+    """
+    Command-line interface for generating Quadkey DGGS statistics.
+    """
     # Set up command-line argument parsing
     parser = argparse.ArgumentParser(description="Export or display Quadkey stats.")
     parser.add_argument("-o", "--output", help="Output CSV file name.")
     args = parser.parse_args()
 
     # Call the function with the provided output file (if any)
-    quadkey_stats(args.output)
+    quadkeystats(args.output)
 
 
 if __name__ == "__main__":
-    main()
+    quadkeystats_cli()
