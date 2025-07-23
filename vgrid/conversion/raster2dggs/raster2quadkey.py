@@ -11,6 +11,13 @@ from vgrid.generator.settings import graticule_dggs_to_feature
 from math import cos, radians
 import csv
 
+# Optional imports for additional output formats
+try:
+    import geopandas as gpd
+    GEOPANDAS_AVAILABLE = True
+except ImportError:
+    GEOPANDAS_AVAILABLE = False
+
 
 def get_nearest_quadkey_resolution(raster_path):
     with rasterio.open(raster_path) as src:
@@ -58,17 +65,16 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2quadkey(raster_path, resolution=None, output_format="geojson"):
+def raster2quadkey(raster_path, resolution=None, output_format=None):
     """Convert raster to quadkey output_format
 
     Args:
         raster_path (str): Path to input raster file
         resolution (int, optional): Quadkey resolution level [0-29]. If None, will be determined automatically
-        output_format (str, optional): Output output_format, either 'geojson' or 'csv'. Defaults to 'geojson'
+        output_format (str, optional): Output output_format, see supported formats
 
     Returns:
-        dict: For geojson output_format, returns a GeoJSON FeatureCollection
-        str: For csv output_format, returns a CSV string
+        Various formats based on output_format parameter
     """
     # Step 1: Determine the nearest quadkey resolution if none is provided
     if resolution is None:
@@ -90,7 +96,7 @@ def raster2quadkey(raster_path, resolution=None, output_format="geojson"):
             quadkey_id = tilecode.latlon2quadkey(lat, lon, resolution)
             quadkey_ids.add(quadkey_id)
 
-    # Sample the raster values at the centroids of the quadkey hexagons
+    # Sample the raster values at the centroids of the quadkey cells
     quadkey_data = []
 
     for quadkey_id in tqdm(quadkey_ids, desc="Resampling", unit=" cells"):
@@ -108,44 +114,168 @@ def raster2quadkey(raster_path, resolution=None, output_format="geojson"):
                     "quadkey": quadkey_id,
                     **{
                         f"band_{i + 1}": values[i] for i in range(band_count)
-                    },  # Create separate columns for each band
+                    },
                 }
             )
 
-    if output_format == "csv":
-        import io
+    # Handle different output formats
+    if output_format is None:
+        return quadkey_data
 
-        output = io.StringIO()
-        if quadkey_data:
-            writer = csv.DictWriter(output, fieldnames=quadkey_data[0].keys())
-            writer.writeheader()
-            writer.writerows(quadkey_data)
-        return output.getvalue()
+    elif isinstance(output_format, str) and output_format.lower() == "csv":
+        base_name = os.path.splitext(os.path.basename(raster_path))[0]
+        output_path = f"{base_name}2quadkey.csv"
+        if quadkey_data and len(quadkey_data) > 0:
+            fieldnames = list(quadkey_data[0].keys())
+            with open(output_path, "w", newline="", encoding="utf-8") as f:
+                writer = csv.DictWriter(f, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerows(quadkey_data)
+        print(f"Output saved as {output_path}")
+        return output_path
 
-    # Create the GeoJSON-like structure
+    elif output_format.lower() == "gpd":
+        if not GEOPANDAS_AVAILABLE:
+            raise ImportError("geopandas is required for 'gpd' output format")
+        geometries = []
+        properties = []
+        for data in tqdm(quadkey_data, desc="Converting to GeoDataFrame", unit=" cells"):
+            quadkey_id = data["quadkey"]
+            tile = mercantile.quadkey_to_tile(quadkey_id)
+            z = tile.z
+            x = tile.x
+            y = tile.y
+            bounds = mercantile.bounds(x, y, z)
+            min_lat, min_lon = bounds.south, bounds.west
+            max_lat, max_lon = bounds.north, bounds.east
+            cell_polygon = Polygon([
+                [min_lon, min_lat],
+                [max_lon, min_lat],
+                [max_lon, max_lat],
+                [min_lon, max_lat],
+                [min_lon, min_lat],
+            ])
+            geometries.append(cell_polygon)
+            props = {"quadkey": quadkey_id}
+            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+            properties.append(convert_numpy_types(props))
+        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+        return gdf
+
+    elif output_format.lower() == "parquet":
+        if not GEOPANDAS_AVAILABLE:
+            raise ImportError("geopandas is required for 'parquet' output format")
+        geometries = []
+        properties = []
+        for data in tqdm(quadkey_data, desc="Converting to GeoParquet format", unit=" cells"):
+            quadkey_id = data["quadkey"]
+            tile = mercantile.quadkey_to_tile(quadkey_id)
+            z = tile.z
+            x = tile.x
+            y = tile.y
+            bounds = mercantile.bounds(x, y, z)
+            min_lat, min_lon = bounds.south, bounds.west
+            max_lat, max_lon = bounds.north, bounds.east
+            cell_polygon = Polygon([
+                [min_lon, min_lat],
+                [max_lon, min_lat],
+                [max_lon, max_lat],
+                [min_lon, max_lat],
+                [min_lon, min_lat],
+            ])
+            geometries.append(cell_polygon)
+            props = {"quadkey": quadkey_id}
+            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+            properties.append(convert_numpy_types(props))
+        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+        base_name = os.path.splitext(os.path.basename(raster_path))[0]
+        output_path = f"{base_name}2quadkey.parquet"
+        gdf.to_parquet(output_path)
+        print(f"Output saved as {output_path}")
+        return output_path
+
+    elif output_format.lower() in ["shapefile", "shp"]:
+        if not GEOPANDAS_AVAILABLE:
+            raise ImportError("geopandas is required for 'shapefile' output format")
+        geometries = []
+        properties = []
+        for data in tqdm(quadkey_data, desc="Converting to Shapefile format", unit=" cells"):
+            quadkey_id = data["quadkey"]
+            tile = mercantile.quadkey_to_tile(quadkey_id)
+            z = tile.z
+            x = tile.x
+            y = tile.y
+            bounds = mercantile.bounds(x, y, z)
+            min_lat, min_lon = bounds.south, bounds.west
+            max_lat, max_lon = bounds.north, bounds.east
+            cell_polygon = Polygon([
+                [min_lon, min_lat],
+                [max_lon, min_lat],
+                [max_lon, max_lat],
+                [min_lon, max_lat],
+                [min_lon, min_lat],
+            ])
+            geometries.append(cell_polygon)
+            props = {"quadkey": quadkey_id}
+            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+            properties.append(convert_numpy_types(props))
+        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+        base_name = os.path.splitext(os.path.basename(raster_path))[0]
+        output_path = f"{base_name}2quadkey.shp"
+        gdf.to_file(output_path, driver="ESRI Shapefile")
+        print(f"Output saved as {output_path}")
+        return output_path
+
+    elif output_format.lower() in ["gpkg", "geopackage"]:
+        if not GEOPANDAS_AVAILABLE:
+            raise ImportError("geopandas is required for 'gpkg' output format")
+        geometries = []
+        properties = []
+        for data in tqdm(quadkey_data, desc="Converting to GeoPackage format", unit=" cells"):
+            quadkey_id = data["quadkey"]
+            tile = mercantile.quadkey_to_tile(quadkey_id)
+            z = tile.z
+            x = tile.x
+            y = tile.y
+            bounds = mercantile.bounds(x, y, z)
+            min_lat, min_lon = bounds.south, bounds.west
+            max_lat, max_lon = bounds.north, bounds.east
+            cell_polygon = Polygon([
+                [min_lon, min_lat],
+                [max_lon, min_lat],
+                [max_lon, max_lat],
+                [min_lon, max_lat],
+                [min_lon, min_lat],
+            ])
+            geometries.append(cell_polygon)
+            props = {"quadkey": quadkey_id}
+            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+            properties.append(convert_numpy_types(props))
+        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+        base_name = os.path.splitext(os.path.basename(raster_path))[0]
+        output_path = f"{base_name}2quadkey.gpkg"
+        gdf.to_file(output_path, driver="GPKG")
+        print(f"Output saved as {output_path}")
+        return output_path
+
+    # Default: Create the GeoJSON-like structure
     quadkey_features = []
     for data in tqdm(quadkey_data, desc="Converting to GeoJSON", unit=" cells"):
         quadkey_id = data["quadkey"]
         tile = mercantile.quadkey_to_tile(quadkey_id)
-        # Format as tilecode_id
         z = tile.z
         x = tile.x
         y = tile.y
-        # Get the bounds of the tile in (west, south, east, north)
         bounds = mercantile.bounds(x, y, z)
-        # Create the bounding box coordinates for the polygon
         min_lat, min_lon = bounds.south, bounds.west
         max_lat, max_lon = bounds.north, bounds.east
-        cell_polygon = Polygon(
-            [
-                [min_lon, min_lat],  # Bottom-left corner
-                [max_lon, min_lat],  # Bottom-right corner
-                [max_lon, max_lat],  # Top-right corner
-                [min_lon, max_lat],  # Top-left corner
-                [min_lon, min_lat],  # Closing the polygon (same as the first point)
-            ]
-        )
-
+        cell_polygon = Polygon([
+            [min_lon, min_lat],
+            [max_lon, min_lat],
+            [max_lon, max_lat],
+            [min_lon, max_lat],
+            [min_lon, min_lat],
+        ])
         cell_resolution = z
         quadkey_feature = graticule_dggs_to_feature(
             "quadkey", quadkey_id, cell_resolution, cell_polygon
@@ -156,10 +286,23 @@ def raster2quadkey(raster_path, resolution=None, output_format="geojson"):
         quadkey_feature["properties"].update(convert_numpy_types(band_properties))
         quadkey_features.append(quadkey_feature)
 
-    return {
+    geojson_data = {
         "type": "FeatureCollection",
         "features": quadkey_features,
     }
+
+    if output_format and output_format.lower() == "geojson":
+        base_name = os.path.splitext(os.path.basename(raster_path))[0]
+        output_path = f"{base_name}2quadkey.geojson"
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(geojson_data, f)
+        print(f"Output saved as {output_path}")
+        return output_path
+    elif output_format and output_format.lower() == "geojson_dict":
+        return geojson_data
+    elif output_format is not None:
+        raise ValueError(f"Unknown output_format: {output_format}")
+    return geojson_data
 
 
 def raster2quadkey_cli():
@@ -182,15 +325,19 @@ def raster2quadkey_cli():
         "--output_format",
         type=str,
         required=False,
-        default="geojson",
-        choices=["geojson", "csv"],
-        help="Output output_format: 'geojson' for GeoJSON output_format with geometry, 'csv' for tabular data with quadkey and band values",
+        default=None,
+        choices=["geojson", "geojson_dict", "csv", "parquet", "shapefile", "shp", "gpkg", "geopackage"],
+        help="Output format: geojson (file), geojson_dict (Python dict), csv, parquet, shapefile/shp, gpkg/geopackage. Default is csv.",
     )
 
     args = parser.parse_args()
     raster = args.raster
     resolution = args.resolution
-    output_format = args.output_format.lower()
+    output_format = args.output_format
+
+    # Set default output format to csv if none specified
+    if output_format is None:
+        output_format = "csv"
 
     if not os.path.exists(raster):
         print(f"Error: The file {raster} does not exist.")
@@ -202,15 +349,25 @@ def raster2quadkey_cli():
             return
 
     result = raster2quadkey(raster, resolution, output_format)
+    base_name = os.path.splitext(os.path.basename(raster))[0]
 
-    output_name = os.path.splitext(os.path.basename(raster))[0]
-    output_path = f"{output_name}2quadkey.{output_format}"
-
+    # Handle different output formats for file saving
     if output_format.lower() == "csv":
-        with open(output_path, "w", newline="") as f:
-            f.write(result)
-    else:  # geojson
-        with open(output_path, "w") as f:
-            json.dump(result, f)
+        output_path = f"{base_name}2quadkey.csv"
+        if result and len(result) > 0:
+            fieldnames = list(result[0].keys())
+            with open(output_path, "w", newline="utf-8") as f:
+                writer = csv.DictWriter(f, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerows(result)
+        print(f"Output saved as {output_path}")
+    elif output_format.lower() in ["geojson", "parquet", "shapefile", "shp", "gpkg", "geopackage"]:
+        pass
+    elif output_format.lower() == "geojson_dict":
+        if isinstance(result, dict) and "features" in result:
+            print(f"GeoJSON dict generated with {len(result['features'])} features.")
+        else:
+            print("GeoJSON dict generated.")
 
-    print(f"Output saved as {output_path}")
+if __name__ == "__main__":
+    raster2quadkey_cli()

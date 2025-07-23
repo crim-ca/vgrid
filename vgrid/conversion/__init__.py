@@ -40,11 +40,15 @@ from .dggs2geo.mgrs2geo import mgrs2geo, mgrs2geojson
 from .dggs2geo.maidenhead2geo import maidenhead2geo, maidenhead2geojson
 from .dggs2geo.gars2geo import gars2geo, gars2geojson
 
-# GeoJSON to CSV conversion
-from .geojson2csv import geojson2csv
-
 # DGGS compaction
-from .dggscompact import h3compact, s2compact, rhealpixcompact, isea4tcompact, isea3hcompact, easecompact, qtmcompact, olccompact, geohashcompact, tilecodecompact, quadkeycompact
+from .dggscompact.h3compact import h3compact
+# from .dggscompact.s2compact import s2compact
+# from .dggscompact.rhealpixcompact import rhealpixcompact
+# from .dggscompact.isea4tcompact import isea4tcompact
+# from .dggscompact.isea3hcompact import isea3hcompact
+# from .dggscompact.easecompact import easecompact
+# from .dggscompact.qtmcompact import qtmcompact
+# from .dggscompacts2compact, rhealpixcompact, isea4tcompact, isea3hcompact, easecompact, qtmcompact, olccompact, geohashcompact, tilecodecompact, quadkeycompact
 
 # Vector to DGGS conversions
 from .vector2dggs.vector2h3 import vector2h3
@@ -87,10 +91,8 @@ __all__ = [
     'latlon2maidenhead', 'latlon2gars',
     # DGGS to GeoJSON
     'h32geojson',
-    # GeoJSON to CSV
-    'geojson2csv',
     # DGGS compaction
-    'h3compact', 's2compact', 'rhealpixcompact', 'isea4tcompact', 'isea3hcompact', 'easecompact', 'qtmcompact', 'olccompact', 'geohashcompact', 'mgrscompact', 'tilecodecompact', 'quadkeycompact', 'maidenheadcompact', 'garscompact',
+    'h3compact'
     # Vector to DGGS
     'vector2h3', 'vector2s2', 'vector2rhealpix', 'vector2isea4t', 'vector2isea3h',
     'vector2ease', 'vector2qtm', 'vector2olc', 'vector2geohash',

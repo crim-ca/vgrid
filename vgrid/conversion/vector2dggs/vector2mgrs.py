@@ -296,7 +296,7 @@ def vector2mgrs(
     predicate=None,
     compact=False,
     topology=False,
-    output_format="geojson",
+    output_format=None,
     output_path=None,
     include_properties=True,
     **kwargs,
@@ -339,28 +339,57 @@ def vector2mgrs(
 def convert_to_output_format(result, output_format, output_path=None):
     """
     Convert MGRS result to specified output output_format.
-
-    Args:
-        result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output output_format
-        output_path (str): Output file path (optional)
-
-    Returns:
-        dict or str: Output in the specified output_format
     """
-    # Check if result has features
-    if not result or "features" not in result or not result["features"]:
-        print("Warning: No features found in result. This may happen when:")
-        print("  - Using 'within' predicate with coarse resolution (cells too large)")
-        print("  - Using 'largest_overlap' predicate with no cells having >50% overlap")
-        print("  - Input geometry is invalid or empty")
-        print("Suggestions:")
-        print("  - Try a finer resolution (higher number)")
-        print("  - Use 'intersect' or 'centroid_within' predicate instead")
-        print("  - Check that input geometry is valid")
-        raise ValueError("No features found in result")
-    
-    # First convert GeoJSON result to GeoDataFrame
+    # If output_format is None, return a list of dicts: mgrs id and properties
+    if output_format is None:
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        out = []
+        for feat in result["features"]:
+            d = {"mgrs": feat["properties"].get("mgrs")}
+            d.update({k: v for k, v in feat["properties"].items() if k != "mgrs"})
+            out.append(d)
+        return out
+
+    # If output_format is 'geojson_dict', return the FeatureCollection dict
+    if output_format == "geojson_dict":
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        return result
+
+    # If output_format is 'geojson', save to file and return the path
+    if output_format == "geojson":
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        import json
+        if output_path:
+            with open(output_path, "w", encoding="utf-8") as f:
+                json.dump(result, f)
+            return output_path
+        else:
+            with open("vector2mgrs.geojson", "w", encoding="utf-8") as f:
+                json.dump(result, f)
+            return "vector2mgrs.geojson"
+
+    # If output_format is 'gpd', return the GeoDataFrame directly
+    if output_format == "gpd":
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        gdf = gpd.GeoDataFrame.from_features(result["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if 'geometry' in gdf.columns:
+            gdf.set_geometry('geometry', inplace=True)
+        else:
+            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
+            if geom_cols:
+                gdf.set_geometry(geom_cols[0], inplace=True)
+            else:
+                raise ValueError("No geometry column found in GeoDataFrame")
+        if gdf.empty:
+            raise ValueError("GeoDataFrame is empty")
+        return gdf
+
+    # Otherwise, handle as before (gpkg, parquet, csv, shapefile)
     try:
         gdf = gpd.GeoDataFrame.from_features(result["features"])
 
@@ -419,11 +448,11 @@ def convert_to_output_format(result, output_format, output_path=None):
             return "vector2mgrs.parquet"
 
     elif output_format.lower() == "csv":
-        if output_path:
-            gdf.to_csv(output_path, index=False)
-            return output_path
-        else:
-            return gdf.to_csv(index=False)
+        if not output_path:
+            output_path = "vector2mgrs.csv"
+        gdf.to_csv(output_path, index=False)
+        print(f"Output saved as {output_path}")
+        return output_path
 
     elif output_format.lower() == "shapefile":
         if output_path:

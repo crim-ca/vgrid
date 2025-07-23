@@ -13,7 +13,7 @@ from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.dggs.rhealpixdggs.utils import my_round
 from vgrid.generator.rhealpixgrid import fix_rhealpix_antimeridian_cells
 from vgrid.generator.settings import geodesic_dggs_to_feature
-from vgrid.conversion.dggscompact import rhealpix_compact
+from vgrid.conversion.dggscompact.dggscompact import rhealpix_compact
 from vgrid.utils.geometry import check_predicate
 from vgrid.stats.rhealpixstats import rhealpix_metrics
 from vgrid.utils.geometry import (
@@ -575,7 +575,7 @@ def vector2rhealpix(
     predicate=None,
     compact=False,
     topology=False,
-    output_format="geojson",
+    output_format=None,
     output_path=None,
     include_properties=True,
     **kwargs,
@@ -643,6 +643,38 @@ def convert_to_output_format(result, output_format, output_path=None):
     Returns:
         dict or str: Output in the specified output_format
     """
+    # If output_format is None, return a list of dicts: rhealpix id and properties
+    if output_format is None:
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        out = []
+        for feat in result["features"]:
+            d = {"rhealpix": feat["properties"].get("rhealpix")}
+            d.update({k: v for k, v in feat["properties"].items() if k != "rhealpix"})
+            out.append(d)
+        return out
+
+    # If output_format is 'geojson_dict', return the FeatureCollection dict
+    if output_format == "geojson_dict":
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        return result
+
+    # If output_format is 'geojson', save to file and return the path
+    if output_format == "geojson":
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        import json
+        if output_path:
+            with open(output_path, "w", encoding="utf-8") as f:
+                json.dump(result, f)
+            return output_path
+        else:
+            with open("vector2rhealpix.geojson", "w", encoding="utf-8") as f:
+                json.dump(result, f)
+            return "vector2rhealpix.geojson"
+
+    # Otherwise, handle as before (gpkg, parquet, csv, shapefile)
     # Check if result has features
     if not result or "features" not in result or not result["features"]:
         print("Warning: No features found in result. This may happen when:")
@@ -714,11 +746,11 @@ def convert_to_output_format(result, output_format, output_path=None):
             return "vector2rhealpix.parquet"
 
     elif output_format.lower() == "csv":
-        if output_path:
-            gdf.to_csv(output_path, index=False)
-            return output_path
-        else:
-            return gdf.to_csv(index=False)
+        if not output_path:
+            output_path = "vector2rhealpix.csv"
+        gdf.to_csv(output_path, index=False)
+        print(f"Output saved as {output_path}")
+        return output_path
 
     elif output_format.lower() == "shapefile":
         if output_path:

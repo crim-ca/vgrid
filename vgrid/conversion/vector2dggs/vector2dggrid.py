@@ -280,70 +280,59 @@ def polygon_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
 def convert_to_output_format(result, output_format, output_path=None):
     """
     Convert DGGRID result to specified output output_format.
-
-    Args:
-        result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output output_format
-        output_path (str): Output file path (optional)
-
-    Returns:
-        dict or str: Output in the specified output_format
     """
-    # Check if result has features
-    if not result or "features" not in result or not result["features"]:
-        print("Warning: No features found in result. This may happen when:")
-        print("  - Using 'within' predicate with coarse resolution (cells too large)")
-        print("  - Using 'largest_overlap' predicate with no cells having >50% overlap")
-        print("  - Input geometry is invalid or empty")
-        print("Suggestions:")
-        print("  - Try a finer resolution (higher number)")
-        print("  - Use 'intersect' or 'centroid_within' predicate instead")
-        print("  - Check that input geometry is valid")
-        raise ValueError("No features found in result")
-    
-    # First convert GeoJSON result to GeoDataFrame
-    try:
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
+    # If output_format is None, return a list of dicts: dggrid id and properties
+    if output_format is None:
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        out = []
+        for feat in result["features"]:
+            # Use the first property as the DGGRID ID (e.g., seqnum or address type)
+            id_key = next((k for k in feat["properties"] if k != "geometry"), None)
+            d = {"dggrid": feat["properties"].get(id_key)}
+            d.update({k: v for k, v in feat["properties"].items() if k != id_key})
+            out.append(d)
+        return out
 
-        # Set CRS to WGS84 (EPSG:4326) since DGGRID uses WGS84 coordinates
+    # If output_format is 'geojson_dict', return the FeatureCollection dict
+    if output_format == "geojson_dict":
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        return result
+
+    # If output_format is 'geojson', save to file and return the path
+    if output_format == "geojson":
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        if output_path:
+            with open(output_path, "w", encoding="utf-8") as f:
+                json.dump(result, f)
+            return output_path
+        else:
+            with open("vector2dggrid.geojson", "w", encoding="utf-8") as f:
+                json.dump(result, f)
+            return "vector2dggrid.geojson"
+
+    # If output_format is 'gpd', return the GeoDataFrame directly
+    if output_format == "gpd":
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        gdf = gpd.GeoDataFrame.from_features(result["features"])
         gdf.set_crs(epsg=4326, inplace=True)
-        
-        # Ensure the geometry column is set as the active geometry column
         if 'geometry' in gdf.columns:
             gdf.set_geometry('geometry', inplace=True)
         else:
-            # If no geometry column found, try to identify it
             geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
             if geom_cols:
                 gdf.set_geometry(geom_cols[0], inplace=True)
             else:
                 raise ValueError("No geometry column found in GeoDataFrame")
-        
-        # Verify the GeoDataFrame has valid geometry
         if gdf.empty:
             raise ValueError("GeoDataFrame is empty")
-        
-        if not gdf.geometry.is_valid.all():
-            print("Warning: Some geometries are invalid")
-    
-    except Exception as e:
-        print(f"Error creating GeoDataFrame: {str(e)}")
-        print(f"Result features count: {len(result['features']) if 'features' in result else 0}")
-        if 'features' in result and result['features']:
-            print(f"First feature: {result['features'][0]}")
-        raise
+        return gdf
 
-    if output_format.lower() == "geojson":
-        if output_path:
-            import json
-
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return output_path
-        else:
-            return result  # Already in GeoJSON output_format
-
-    elif output_format.lower() == "gpkg":
+    # Otherwise, handle as before (gpkg, parquet, csv, shapefile)
+    if output_format.lower() == "gpkg":
         if output_path:
             gdf.to_file(output_path, driver="GPKG")
             return output_path

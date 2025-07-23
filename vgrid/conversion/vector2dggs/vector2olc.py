@@ -538,7 +538,7 @@ def vector2olc(
     predicate=None,
     compact=False,
     topology=False,
-    output_format="geojson",
+    output_format=None,
     output_path=None,
     include_properties=True,
     **kwargs,
@@ -648,6 +648,55 @@ def convert_to_output_format(result, output_format, output_path=None):
             print(f"First feature: {result['features'][0]}")
         raise
 
+    # If output_format is None, return a list of dicts: olc id and properties
+    if output_format is None:
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        out = []
+        for feat in result["features"]:
+            d = {"olc": feat["properties"].get("olc")}
+            d.update({k: v for k, v in feat["properties"].items() if k != "olc"})
+            out.append(d)
+        return out
+
+    # If output_format is 'geojson_dict', return the FeatureCollection dict
+    if output_format == "geojson_dict":
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        return result
+
+    # If output_format is 'geojson', save to file and return the path
+    if output_format == "geojson":
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        if output_path:
+            with open(output_path, "w", encoding="utf-8") as f:
+                json.dump(result, f)
+            return output_path
+        else:
+            with open("vector2olc.geojson", "w", encoding="utf-8") as f:
+                json.dump(result, f)
+            return "vector2olc.geojson"
+
+    # If output_format is 'gpd', return the GeoDataFrame directly
+    if output_format == "gpd":
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        gdf = gpd.GeoDataFrame.from_features(result["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if 'geometry' in gdf.columns:
+            gdf.set_geometry('geometry', inplace=True)
+        else:
+            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
+            if geom_cols:
+                gdf.set_geometry(geom_cols[0], inplace=True)
+            else:
+                raise ValueError("No geometry column found in GeoDataFrame")
+        if gdf.empty:
+            raise ValueError("GeoDataFrame is empty")
+        return gdf
+
+    # Otherwise, handle as before (gpkg, parquet, csv, shapefile)
     if output_format.lower() == "geojson":
         if output_path:
             import json
@@ -675,11 +724,11 @@ def convert_to_output_format(result, output_format, output_path=None):
             return "vector2olc.parquet"
 
     elif output_format.lower() == "csv":
-        if output_path:
-            gdf.to_csv(output_path, index=False)
-            return output_path
-        else:
-            return gdf.to_csv(index=False)
+        if not output_path:
+            output_path = "vector2olc.csv"
+        gdf.to_csv(output_path, index=False)
+        print(f"Output saved as {output_path}")
+        return output_path
 
     elif output_format.lower() == "shapefile":
         if output_path:

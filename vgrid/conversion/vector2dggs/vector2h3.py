@@ -1,7 +1,8 @@
 """Convert vector data to H3 grid cells."""
 
 import sys
-import argparse
+import argparse        
+import json
 from tqdm import tqdm
 from pyproj import Geod
 import pandas as pd
@@ -569,7 +570,7 @@ def vector2h3(
     predicate=None,
     compact=False,
     topology=False,
-    output_format="geojson",
+    output_format=None,
     output_path=None,
     include_properties=True,
     **kwargs,
@@ -591,13 +592,13 @@ def vector2h3(
         predicate (str or int): Spatial predicate to apply (see check_predicate function)
         compact (bool): Enable H3 compact mode for polygons (default: False)
         topology (bool): Enable H3 topology preserving mode (default: False)
-        output_format (str): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
+        output_format (str): Output format (default: None, returns list of dicts with H3 IDs and attributes. Options: 'geojson', 'geojson_dict', 'gpkg', 'parquet', 'csv', 'shapefile', None)
         output_path (str): Output file path (optional)
         include_properties (bool): If False, do not include original feature properties. (default: True)
         **kwargs: Additional arguments passed to geopandas read functions
 
     Returns:
-        dict or str: Output in the specified output_format
+        Various: See output_format argument for return type. Default (None) returns a list of dicts with H3 IDs and attributes.
     """
     # Process input data directly
     if hasattr(data, "geometry") and hasattr(data, "columns"):
@@ -639,59 +640,84 @@ def vector2h3(
     else:
         raise ValueError(f"Unsupported input type: {type(data)}")
 
-    # Convert result to specified output output_format
+    # Convert result to specified output format
     return convert_to_output_format(result, output_format, output_path)
 
 
 def convert_to_output_format(result, output_format, output_path=None):
     """
-    Convert H3 result to specified output output_format.
+    Convert H3 result to specified output format.
 
     Args:
         result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output output_format
+        output_format (str): Desired output format. Supports 'gpd' to return a GeoDataFrame directly.
         output_path (str): Output file path (optional)
 
     Returns:
-        dict or str: Output in the specified output_format
+        Various: See output_format argument for return type.
     """
-    # Check if result has features
-    if not result or "features" not in result or not result["features"]:
-        print("Warning: No features found in result. This may happen when:")
-        print("  - Using 'within' predicate with coarse resolution (cells too large)")
-        print("  - Using 'largest_overlap' predicate with no cells having >50% overlap")
-        print("  - Input geometry is invalid or empty")
-        print("Suggestions:")
-        print("  - Try a finer resolution (higher number)")
-        print("  - Use 'intersect' or 'centroid_within' predicate instead")
-        print("  - Check that input geometry is valid")
-        raise ValueError("No features found in result")
-    
-    # First convert GeoJSON result to GeoDataFrame
-    try:
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
+    # If output_format is None, return a list of dicts: h3 id and properties (not GeoJSON)
+    if output_format is None:
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        # Flatten to list of dicts: h3 id and properties
+        out = []
+        for feat in result["features"]:
+            d = {"h3": feat["properties"].get("h3")}
+            d.update({k: v for k, v in feat["properties"].items() if k != "h3"})
+            out.append(d)
+        return out
 
-        # Set CRS to WGS84 (EPSG:4326) since H3 uses WGS84 coordinates
+    # If output_format is 'geojson_dict', return the FeatureCollection dict
+    if output_format == "geojson_dict":
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        return result
+
+    # If output_format is 'gpd', return the GeoDataFrame directly
+    if output_format == "gpd":
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        gdf = gpd.GeoDataFrame.from_features(result["features"])
         gdf.set_crs(epsg=4326, inplace=True)
-        
-        # Ensure the geometry column is set as the active geometry column
         if 'geometry' in gdf.columns:
             gdf.set_geometry('geometry', inplace=True)
         else:
-            # If no geometry column found, try to identify it
             geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
             if geom_cols:
                 gdf.set_geometry(geom_cols[0], inplace=True)
             else:
                 raise ValueError("No geometry column found in GeoDataFrame")
-        
-        # Verify the GeoDataFrame has valid geometry
         if gdf.empty:
             raise ValueError("GeoDataFrame is empty")
-        
-        if not gdf.geometry.is_valid.all():
-            print("Warning: Some geometries are invalid")
-    
+        return gdf
+
+    # If output_format is 'geojson', save to file and return the path
+    if output_format == "geojson":
+        if not result or "features" not in result or not result["features"]:
+            raise ValueError("No features found in result")
+        if output_path is None:
+            output_path = "vector2h3.geojson"
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(result, f)
+        print(f"Output saved as {output_path}")
+        return output_path
+
+    # Otherwise, handle as before (gpd, csv, parquet, shapefile, gpkg)
+    # First convert GeoJSON result to GeoDataFrame
+    try:
+        gdf = gpd.GeoDataFrame.from_features(result["features"])
+        gdf.set_crs(epsg=4326, inplace=True)
+        if 'geometry' in gdf.columns:
+            gdf.set_geometry('geometry', inplace=True)
+        else:
+            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
+            if geom_cols:
+                gdf.set_geometry(geom_cols[0], inplace=True)
+            else:
+                raise ValueError("No geometry column found in GeoDataFrame")
+        if gdf.empty:
+            raise ValueError("GeoDataFrame is empty")
     except Exception as e:
         print(f"Error creating GeoDataFrame: {str(e)}")
         print(f"Result features count: {len(result['features']) if 'features' in result else 0}")
@@ -699,50 +725,47 @@ def convert_to_output_format(result, output_format, output_path=None):
             print(f"First feature: {result['features'][0]}")
         raise
 
-    if output_format.lower() == "geojson":
-        if output_path:
-            import json
-
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return output_path
-        else:
-            return result  # Already in GeoJSON output_format
-
-    elif output_format.lower() == "gpkg":
+    if output_format.lower() == "gpkg":
         if output_path:
             gdf.to_file(output_path, driver="GPKG")
+            print(f"Output saved as {output_path}")
             return output_path
         else:
             gdf.to_file("vector2h3.gpkg", driver="GPKG")
+            print(f"Output saved as vector2h3.gpkg")
             return "vector2h3.gpkg"
 
     elif output_format.lower() == "parquet":
         if output_path:
             gdf.to_parquet(output_path, index=False)
+            print(f"Output saved as {output_path}")
             return output_path
         else:
             gdf.to_parquet("vector2h3.parquet", index=False)
+            print(f"Output saved as vector2h3.parquet")
             return "vector2h3.parquet"
 
     elif output_format.lower() == "csv":
-        if output_path:
-            gdf.to_csv(output_path, index=False)
-            return output_path
-        else:
-            return gdf.to_csv(index=False)
+        if not output_path:
+            output_path = "vector2h3.csv"
+        # Write CSV output including geometry column
+        gdf.to_csv(output_path, index=False)
+        print(f"Output saved as {output_path}")
+        return output_path
 
     elif output_format.lower() == "shapefile":
         if output_path:
             gdf.to_file(output_path, driver="ESRI Shapefile")
+            print(f"Output saved as {output_path}")
             return output_path
         else:
             gdf.to_file("vector2h3.shp", driver="ESRI Shapefile")
+            print(f"Output saved as vector2h3.shp")
             return "vector2h3.shp"
 
     else:
         raise ValueError(
-            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
+            f"Unsupported output format: {output_format}. Supported formats: geojson, geojson_dict, gpkg, parquet, csv, shapefile, None"
         )
 
 
@@ -785,8 +808,8 @@ def vector2h3_cli():
         "-f",
         "--output_format",
         default="geojson",
-        choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output output_format (default: geojson)",
+        choices=["geojson", "geojson_dict", "gpkg", "parquet", "csv", "shapefile", None],
+        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
 
@@ -825,7 +848,7 @@ def vector2h3_cli():
         output_path = f"vector2h3{extensions.get(args.output_format, '')}"
 
     try:
-        vector2h3(
+        result = vector2h3(
             data,
             args.resolution,
             predicate=args.predicate,
@@ -836,7 +859,13 @@ def vector2h3_cli():
             include_properties=args.include_properties,
         )
 
-        if output_path:
+        if args.output_format == "geojson":
+            print(f"Output saved to {result}")
+        elif args.output_format == "geojson_dict":
+            print(f"GeoJSON dict generated with {len(result['features'])} features.")
+        elif args.output_format is None:
+            print(f"List of {len(result)} H3 cell dicts returned.")
+        elif output_path:
             print(f"Output saved to {output_path}")
 
     except Exception as e:

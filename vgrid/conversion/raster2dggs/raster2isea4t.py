@@ -64,6 +64,13 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
     isea4t_dggs = Eaggr(Model.ISEA4T)
 
+# Optional imports for additional output formats
+try:
+    import geopandas as gpd
+    GEOPANDAS_AVAILABLE = True
+except ImportError:
+    GEOPANDAS_AVAILABLE = False
+
 
 def get_nearest_isea4t_resolution(raster_path):
     if platform.system() == "Windows":
@@ -92,7 +99,7 @@ def get_nearest_isea4t_resolution(raster_path):
 
         # Check resolutions from 0 to 23
         for res in range(24):
-            _, _, avg_area, _ = isea4t_metrics(res)
+            _, _, avg_area = isea4t_metrics(res)
             diff = abs(avg_area - cell_size)
             # If the difference is smaller than the current minimum, update the nearest resolution
             if diff < min_diff:
@@ -114,7 +121,7 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2isea4t(raster_path, resolution=None, output_format="geojson"):
+def raster2isea4t(raster_path, resolution=None, output_format=None):
     if platform.system() == "Windows":
         # Step 1: Determine the nearest isea4t resolution if none is provided
         if resolution is None:
@@ -133,18 +140,14 @@ def raster2isea4t(raster_path, resolution=None, output_format="geojson"):
         for row in range(height):
             for col in range(width):
                 lon, lat = transform * (col, row)
-                max_accuracy = isea4t_res_accuracy_dict[
-                    39
-                ]  # maximum cell_id length with 41 characters
+                max_accuracy = isea4t_res_accuracy_dict[39]
                 lat_long_point = LatLongPoint(lat, lon, max_accuracy)
-                isea4t_cell_max_accuracy = isea4t_dggs.convert_point_to_dggs_cell(
-                    lat_long_point
-                )
+                isea4t_cell_max_accuracy = isea4t_dggs.convert_point_to_dggs_cell(lat_long_point)
                 cell_id_len = resolution + 2
                 isea4t_cell = DggsCell(isea4t_cell_max_accuracy._cell_id[:cell_id_len])
                 isea4t_ids.add(isea4t_cell._cell_id)
 
-        # Sample the raster values at the centroids of the isea4t hexagons
+        # Sample the raster values at the centroids of the isea4t cells
         isea4t_data = []
 
         for isea4t_id in tqdm(isea4t_ids, desc="Resampling", unit=" cells"):
@@ -176,21 +179,147 @@ def raster2isea4t(raster_path, resolution=None, output_format="geojson"):
                         "isea4t": isea4t_id,
                         **{
                             f"band_{i + 1}": values[i] for i in range(band_count)
-                        },  # Create separate columns for each band
+                        },
                     }
                 )
 
-        if output_format.lower() == "csv":
-            import io
+        # Handle different output formats
+        if output_format is None:
+            return isea4t_data
 
-            output = io.StringIO()
-            if isea4t_data:
-                writer = csv.DictWriter(output, fieldnames=isea4t_data[0].keys())
-                writer.writeheader()
-                writer.writerows(isea4t_data)
-            return output.getvalue()
+        elif isinstance(output_format, str) and output_format.lower() == "csv":
+            base_name = os.path.splitext(os.path.basename(raster_path))[0]
+            output_path = f"{base_name}2isea4t.csv"
+            if isea4t_data and len(isea4t_data) > 0:
+                fieldnames = list(isea4t_data[0].keys())
+                with open(output_path, "w", newline="", encoding="utf-8") as f:
+                    writer = csv.DictWriter(f, fieldnames=fieldnames)
+                    writer.writeheader()
+                    writer.writerows(isea4t_data)
+            print(f"Output saved as {output_path}")
+            return output_path
 
-        # Create the GeoJSON-like structure
+        elif output_format.lower() == "gpd":
+            if not GEOPANDAS_AVAILABLE:
+                raise ImportError("geopandas is required for 'gpd' output format")
+            geometries = []
+            properties = []
+            for data in tqdm(isea4t_data, desc="Converting to GeoDataFrame", unit=" cells"):
+                isea4t_id = data["isea4t"]
+                cell_to_shape = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
+                    DggsCell(isea4t_id), ShapeStringFormat.WKT
+                )
+                cell_to_shape_fixed = loads(fix_isea4t_wkt(cell_to_shape))
+                if (
+                    isea4t_id.startswith("00")
+                    or isea4t_id.startswith("09")
+                    or isea4t_id.startswith("14")
+                    or isea4t_id.startswith("04")
+                    or isea4t_id.startswith("19")
+                ):
+                    cell_to_shape_fixed = fix_isea4t_antimeridian_cells(cell_to_shape_fixed)
+                cell_polygon = Polygon(list(cell_to_shape_fixed.exterior.coords))
+                geometries.append(cell_polygon)
+                props = {"isea4t": isea4t_id}
+                props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+                properties.append(convert_numpy_types(props))
+            gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+            return gdf
+
+        elif output_format.lower() == "parquet":
+            if not GEOPANDAS_AVAILABLE:
+                raise ImportError("geopandas is required for 'parquet' output format")
+            geometries = []
+            properties = []
+            for data in tqdm(isea4t_data, desc="Converting to GeoParquet format", unit=" cells"):
+                isea4t_id = data["isea4t"]
+                cell_to_shape = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
+                    DggsCell(isea4t_id), ShapeStringFormat.WKT
+                )
+                cell_to_shape_fixed = loads(fix_isea4t_wkt(cell_to_shape))
+                if (
+                    isea4t_id.startswith("00")
+                    or isea4t_id.startswith("09")
+                    or isea4t_id.startswith("14")
+                    or isea4t_id.startswith("04")
+                    or isea4t_id.startswith("19")
+                ):
+                    cell_to_shape_fixed = fix_isea4t_antimeridian_cells(cell_to_shape_fixed)
+                cell_polygon = Polygon(list(cell_to_shape_fixed.exterior.coords))
+                geometries.append(cell_polygon)
+                props = {"isea4t": isea4t_id}
+                props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+                properties.append(convert_numpy_types(props))
+            gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+            base_name = os.path.splitext(os.path.basename(raster_path))[0]
+            output_path = f"{base_name}2isea4t.parquet"
+            gdf.to_parquet(output_path)
+            print(f"Output saved as {output_path}")
+            return output_path
+
+        elif output_format.lower() in ["shapefile", "shp"]:
+            if not GEOPANDAS_AVAILABLE:
+                raise ImportError("geopandas is required for 'shapefile' output format")
+            geometries = []
+            properties = []
+            for data in tqdm(isea4t_data, desc="Converting to Shapefile format", unit=" cells"):
+                isea4t_id = data["isea4t"]
+                cell_to_shape = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
+                    DggsCell(isea4t_id), ShapeStringFormat.WKT
+                )
+                cell_to_shape_fixed = loads(fix_isea4t_wkt(cell_to_shape))
+                if (
+                    isea4t_id.startswith("00")
+                    or isea4t_id.startswith("09")
+                    or isea4t_id.startswith("14")
+                    or isea4t_id.startswith("04")
+                    or isea4t_id.startswith("19")
+                ):
+                    cell_to_shape_fixed = fix_isea4t_antimeridian_cells(cell_to_shape_fixed)
+                cell_polygon = Polygon(list(cell_to_shape_fixed.exterior.coords))
+                geometries.append(cell_polygon)
+                props = {"isea4t": isea4t_id}
+                props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+                properties.append(convert_numpy_types(props))
+            gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+            base_name = os.path.splitext(os.path.basename(raster_path))[0]
+            output_path = f"{base_name}2isea4t.shp"
+            gdf.to_file(output_path, driver="ESRI Shapefile")
+            print(f"Output saved as {output_path}")
+            return output_path
+
+        elif output_format.lower() in ["gpkg", "geopackage"]:
+            if not GEOPANDAS_AVAILABLE:
+                raise ImportError("geopandas is required for 'gpkg' output format")
+            geometries = []
+            properties = []
+            for data in tqdm(isea4t_data, desc="Converting to GeoPackage format", unit=" cells"):
+                isea4t_id = data["isea4t"]
+                cell_to_shape = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
+                    DggsCell(isea4t_id), ShapeStringFormat.WKT
+                )
+                cell_to_shape_fixed = loads(fix_isea4t_wkt(cell_to_shape))
+                if (
+                    isea4t_id.startswith("00")
+                    or isea4t_id.startswith("09")
+                    or isea4t_id.startswith("14")
+                    or isea4t_id.startswith("04")
+                    or isea4t_id.startswith("19")
+                ):
+                    cell_to_shape_fixed = fix_isea4t_antimeridian_cells(cell_to_shape_fixed)
+                cell_polygon = Polygon(list(cell_to_shape_fixed.exterior.coords))
+                geometries.append(cell_polygon)
+                props = {"isea4t": isea4t_id}
+                props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+                properties.append(convert_numpy_types(props))
+            gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+            base_name = os.path.splitext(os.path.basename(raster_path))[0]
+            output_path = f"{base_name}2isea4t.gpkg"
+            gdf.to_file(output_path, driver="GPKG")
+            print(f"Output saved as {output_path}")
+            return output_path
+
+        # Default: Create the GeoJSON-like structure
         isea4t_features = []
         for data in tqdm(isea4t_data, desc="Converting to GeoJSON", unit=" cells"):
             isea4t_id = data["isea4t"]
@@ -219,12 +348,23 @@ def raster2isea4t(raster_path, resolution=None, output_format="geojson"):
                 band_properties = {
                     f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)
                 }
-                isea4t_feature["properties"].update(
-                    convert_numpy_types(band_properties)
-                )
+                isea4t_feature["properties"].update(convert_numpy_types(band_properties))
                 isea4t_features.append(isea4t_feature)
 
-        return {"type": "FeatureCollection", "features": isea4t_features}
+        geojson_data = {"type": "FeatureCollection", "features": isea4t_features}
+
+        if output_format and output_format.lower() == "geojson":
+            base_name = os.path.splitext(os.path.basename(raster_path))[0]
+            output_path = f"{base_name}2isea4t.geojson"
+            with open(output_path, "w", encoding="utf-8") as f:
+                json.dump(geojson_data, f)
+            print(f"Output saved as {output_path}")
+            return output_path
+        elif output_format and output_format.lower() == "geojson_dict":
+            return geojson_data
+        elif output_format is not None:
+            raise ValueError(f"Unknown output_format: {output_format}")
+        return geojson_data
 
 
 def raster2isea4t_cli():
@@ -247,9 +387,9 @@ def raster2isea4t_cli():
         "--output_format",
         type=str,
         required=False,
-        default="geojson",
-        choices=["geojson", "csv"],
-        help="Output output_format (geojson or csv)",
+        default=None,
+        choices=["geojson", "geojson_dict", "csv", "parquet", "shapefile", "shp", "gpkg", "geopackage"],
+        help="Output format: geojson (file), geojson_dict (Python dict), csv, parquet, shapefile/shp, gpkg/geopackage. Default is csv.",
     )
 
     if platform.system() == "Windows":
@@ -257,6 +397,10 @@ def raster2isea4t_cli():
         raster = args.raster
         resolution = args.resolution
         output_format = args.output_format
+
+        # Set default output format to csv if none specified
+        if output_format is None:
+            output_format = "csv"
 
         if not os.path.exists(raster):
             print(f"Error: The file {raster} does not exist.")
@@ -269,16 +413,23 @@ def raster2isea4t_cli():
         result = raster2isea4t(raster, resolution, output_format)
         base_name = os.path.splitext(os.path.basename(raster))[0]
 
+        # Handle different output formats for file saving
         if output_format.lower() == "csv":
             output_path = f"{base_name}2isea4t.csv"
-            with open(output_path, "w", encoding="utf-8", newline="") as f:
-                if result:
-                    writer = csv.DictWriter(f, fieldnames=result[0].keys())
+            if result and len(result) > 0:
+                fieldnames = list(result[0].keys())
+                with open(output_path, "w", newline="utf-8") as f:
+                    writer = csv.DictWriter(f, fieldnames=fieldnames)
                     writer.writeheader()
                     writer.writerows(result)
-        else:
-            output_path = f"{base_name}2isea4t.geojson"
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
+            print(f"Output saved as {output_path}")
+        elif output_format.lower() in ["geojson", "parquet", "shapefile", "shp", "gpkg", "geopackage"]:
+            pass
+        elif output_format.lower() == "geojson_dict":
+            if isinstance(result, dict) and "features" in result:
+                print(f"GeoJSON dict generated with {len(result['features'])} features.")
+            else:
+                print("GeoJSON dict generated.")
 
-        print(f"Output saved as {output_path}")
+if __name__ == "__main__":
+    raster2isea4t_cli()

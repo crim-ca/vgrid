@@ -12,6 +12,13 @@ from math import cos, radians
 from vgrid.conversion.latlon2dggs import latlon2olc
 import csv
 
+# Optional imports for additional output formats
+try:
+    import geopandas as gpd
+    GEOPANDAS_AVAILABLE = True
+except ImportError:
+    GEOPANDAS_AVAILABLE = False
+
 
 def get_nearest_olc_resolution(raster_path):
     with rasterio.open(raster_path) as src:
@@ -60,7 +67,7 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2olc(raster_path, resolution=None, output_format="geojson"):
+def raster2olc(raster_path, resolution=None, output_format=None):
     # Step 1: Determine the nearest olc resolution if none is provided
     if resolution is None:
         resolution = get_nearest_olc_resolution(raster_path)
@@ -81,7 +88,7 @@ def raster2olc(raster_path, resolution=None, output_format="geojson"):
             olc_id = latlon2olc(lat, lon, resolution)
             olc_ids.add(olc_id)
 
-    # Sample the raster values at the centroids of the olc hexagons
+    # Sample the raster values at the centroids of the olc cells
     olc_data = []
 
     for olc_id in tqdm(olc_ids, desc="Resampling", unit=" cells"):
@@ -100,42 +107,150 @@ def raster2olc(raster_path, resolution=None, output_format="geojson"):
                     "olc": olc_id,
                     **{
                         f"band_{i + 1}": values[i] for i in range(band_count)
-                    },  # Create separate columns for each band
+                    },
                 }
             )
 
-    if output_format.lower() == "csv":
-        import io
+    # Handle different output formats
+    if output_format is None:
+        return olc_data
 
-        output = io.StringIO()
-        if olc_data:
-            writer = csv.DictWriter(output, fieldnames=olc_data[0].keys())
-            writer.writeheader()
-            writer.writerows(olc_data)
-        return output.getvalue()
+    elif isinstance(output_format, str) and output_format.lower() == "csv":
+        base_name = os.path.splitext(os.path.basename(raster_path))[0]
+        output_path = f"{base_name}2olc.csv"
+        if olc_data and len(olc_data) > 0:
+            fieldnames = list(olc_data[0].keys())
+            with open(output_path, "w", newline="", encoding="utf-8") as f:
+                writer = csv.DictWriter(f, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerows(olc_data)
+        print(f"Output saved as {output_path}")
+        return output_path
 
-    # Create the GeoJSON-like structure
+    elif output_format.lower() == "gpd":
+        if not GEOPANDAS_AVAILABLE:
+            raise ImportError("geopandas is required for 'gpd' output format")
+        geometries = []
+        properties = []
+        for data in tqdm(olc_data, desc="Converting to GeoDataFrame", unit=" cells"):
+            olc_id = data["olc"]
+            coord = olc.decode(olc_id)
+            min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
+            max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
+            cell_polygon = Polygon([
+                [min_lon, min_lat],
+                [max_lon, min_lat],
+                [max_lon, max_lat],
+                [min_lon, max_lat],
+                [min_lon, min_lat],
+            ])
+            geometries.append(cell_polygon)
+            props = {"olc": olc_id}
+            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+            properties.append(convert_numpy_types(props))
+        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+        return gdf
+
+    elif output_format.lower() == "parquet":
+        if not GEOPANDAS_AVAILABLE:
+            raise ImportError("geopandas is required for 'parquet' output format")
+        geometries = []
+        properties = []
+        for data in tqdm(olc_data, desc="Converting to GeoParquet format", unit=" cells"):
+            olc_id = data["olc"]
+            coord = olc.decode(olc_id)
+            min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
+            max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
+            cell_polygon = Polygon([
+                [min_lon, min_lat],
+                [max_lon, min_lat],
+                [max_lon, max_lat],
+                [min_lon, max_lat],
+                [min_lon, min_lat],
+            ])
+            geometries.append(cell_polygon)
+            props = {"olc": olc_id}
+            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+            properties.append(convert_numpy_types(props))
+        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+        base_name = os.path.splitext(os.path.basename(raster_path))[0]
+        output_path = f"{base_name}2olc.parquet"
+        gdf.to_parquet(output_path)
+        print(f"Output saved as {output_path}")
+        return output_path
+
+    elif output_format.lower() in ["shapefile", "shp"]:
+        if not GEOPANDAS_AVAILABLE:
+            raise ImportError("geopandas is required for 'shapefile' output format")
+        geometries = []
+        properties = []
+        for data in tqdm(olc_data, desc="Converting to Shapefile format", unit=" cells"):
+            olc_id = data["olc"]
+            coord = olc.decode(olc_id)
+            min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
+            max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
+            cell_polygon = Polygon([
+                [min_lon, min_lat],
+                [max_lon, min_lat],
+                [max_lon, max_lat],
+                [min_lon, max_lat],
+                [min_lon, min_lat],
+            ])
+            geometries.append(cell_polygon)
+            props = {"olc": olc_id}
+            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+            properties.append(convert_numpy_types(props))
+        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+        base_name = os.path.splitext(os.path.basename(raster_path))[0]
+        output_path = f"{base_name}2olc.shp"
+        gdf.to_file(output_path, driver="ESRI Shapefile")
+        print(f"Output saved as {output_path}")
+        return output_path
+
+    elif output_format.lower() in ["gpkg", "geopackage"]:
+        if not GEOPANDAS_AVAILABLE:
+            raise ImportError("geopandas is required for 'gpkg' output format")
+        geometries = []
+        properties = []
+        for data in tqdm(olc_data, desc="Converting to GeoPackage format", unit=" cells"):
+            olc_id = data["olc"]
+            coord = olc.decode(olc_id)
+            min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
+            max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
+            cell_polygon = Polygon([
+                [min_lon, min_lat],
+                [max_lon, min_lat],
+                [max_lon, max_lat],
+                [min_lon, max_lat],
+                [min_lon, min_lat],
+            ])
+            geometries.append(cell_polygon)
+            props = {"olc": olc_id}
+            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+            properties.append(convert_numpy_types(props))
+        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+        base_name = os.path.splitext(os.path.basename(raster_path))[0]
+        output_path = f"{base_name}2olc.gpkg"
+        gdf.to_file(output_path, driver="GPKG")
+        print(f"Output saved as {output_path}")
+        return output_path
+
+    # Default: Create the GeoJSON-like structure
     olc_features = []
     for data in tqdm(olc_data, desc="Converting to GeoJSON", unit=" cells"):
         olc_id = data["olc"]
         coord = olc.decode(olc_id)
         if coord:
-            # Create the bounding box coordinates for the polygon
             min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
             max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
             cell_resolution = coord.codeLength
-
-            # Define the polygon based on the bounding box
-            cell_polygon = Polygon(
-                [
-                    [min_lon, min_lat],  # Bottom-left corner
-                    [max_lon, min_lat],  # Bottom-right corner
-                    [max_lon, max_lat],  # Top-right corner
-                    [min_lon, max_lat],  # Top-left corner
-                    [min_lon, min_lat],  # Closing the polygon (same as the first point)
-                ]
-            )
-
+            cell_polygon = Polygon([
+                [min_lon, min_lat],
+                [max_lon, min_lat],
+                [max_lon, max_lat],
+                [min_lon, max_lat],
+                [min_lon, min_lat],
+            ])
             olc_feature = graticule_dggs_to_feature(
                 "olc", olc_id, cell_resolution, cell_polygon
             )
@@ -145,10 +260,23 @@ def raster2olc(raster_path, resolution=None, output_format="geojson"):
             olc_feature["properties"].update(convert_numpy_types(band_properties))
             olc_features.append(olc_feature)
 
-    return {
+    geojson_data = {
         "type": "FeatureCollection",
         "features": olc_features,
     }
+
+    if output_format and output_format.lower() == "geojson":
+        base_name = os.path.splitext(os.path.basename(raster_path))[0]
+        output_path = f"{base_name}2olc.geojson"
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(geojson_data, f)
+        print(f"Output saved as {output_path}")
+        return output_path
+    elif output_format and output_format.lower() == "geojson_dict":
+        return geojson_data
+    elif output_format is not None:
+        raise ValueError(f"Unknown output_format: {output_format}")
+    return geojson_data
 
 
 def raster2olc_cli():
@@ -172,15 +300,19 @@ def raster2olc_cli():
         "--output_format",
         type=str,
         required=False,
-        default="geojson",
-        choices=["geojson", "csv"],
-        help="Output output_format (geojson or csv)",
+        default=None,
+        choices=["geojson", "geojson_dict", "csv", "parquet", "shapefile", "shp", "gpkg", "geopackage"],
+        help="Output format: geojson (file), geojson_dict (Python dict), csv, parquet, shapefile/shp, gpkg/geopackage. Default is csv.",
     )
 
     args = parser.parse_args()
     raster = args.raster
     resolution = args.resolution
     output_format = args.output_format
+
+    # Set default output format to csv if none specified
+    if output_format is None:
+        output_format = "csv"
 
     if not os.path.exists(raster):
         print(f"Error: The file {raster} does not exist.")
@@ -191,18 +323,26 @@ def raster2olc_cli():
             print("Please select a resolution in [10..12] range and try again ")
             return
 
-    output_data = raster2olc(raster, resolution, output_format)
-    output_name = os.path.splitext(os.path.basename(raster))[0]
-    output_path = f"{output_name}2olc.{output_format}"
+    result = raster2olc(raster, resolution, output_format)
+    base_name = os.path.splitext(os.path.basename(raster))[0]
 
+    # Handle different output formats for file saving
     if output_format.lower() == "csv":
-        with open(output_path, "w", newline="") as f:
-            if output_data:
-                writer = csv.DictWriter(f, fieldnames=output_data[0].keys())
+        output_path = f"{base_name}2olc.csv"
+        if result and len(result) > 0:
+            fieldnames = list(result[0].keys())
+            with open(output_path, "w", newline="utf-8") as f:
+                writer = csv.DictWriter(f, fieldnames=fieldnames)
                 writer.writeheader()
-                writer.writerows(output_data)
-    else:  # geojson
-        with open(output_path, "w") as f:
-            json.dump(output_data, f)
+                writer.writerows(result)
+        print(f"Output saved as {output_path}")
+    elif output_format.lower() in ["geojson", "parquet", "shapefile", "shp", "gpkg", "geopackage"]:
+        pass
+    elif output_format.lower() == "geojson_dict":
+        if isinstance(result, dict) and "features" in result:
+            print(f"GeoJSON dict generated with {len(result['features'])} features.")
+        else:
+            print("GeoJSON dict generated.")
 
-    print(f"Output saved as {output_path}")
+if __name__ == "__main__":
+    raster2olc_cli()

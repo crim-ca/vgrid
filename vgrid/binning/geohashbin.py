@@ -165,7 +165,8 @@ def convert_to_output_format(result, output_format, output_path=None):
             res = 'unknown'
         return f"geohashbin_{res}.{ext}"
     if output_format is None:
-        return result
+        # Return a list of dicts for each row, including all columns (including geometry)
+        return result.to_dict(orient="records")
     if output_format.lower() == "geojson":
         if output_path is None:
             return result.to_json()

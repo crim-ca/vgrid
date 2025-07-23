@@ -155,32 +155,49 @@ def convert_to_output_format(result, output_format, output_path=None):
         else:
             res = 'unknown'
         return f"h3bin_{res}.{ext}"
+    # If output_format is None, return a list of dicts: h3 id and properties
     if output_format is None:
-        return result
+        # Return a list of dicts for each row, including all columns (including geometry)
+        return result.to_dict(orient="records")
+    # If output_format is 'geojson_dict', return the FeatureCollection dict
+    if output_format == "geojson_dict":
+        return json.loads(result.to_json())
     if output_format.lower() == "geojson":
         if output_path is None:
-            return result.to_json()
+            file_path = get_default_path("geojson")
+            with open(file_path, "w", encoding="utf-8") as f:
+                json.dump(json.loads(result.to_json()), f)
+            print(f"Output saved to {file_path}")
+            return file_path
         result.to_file(output_path, driver="GeoJSON")
+        print(f"Output saved to {output_path}")
         return output_path
     elif output_format.lower() == "gpkg":
         if output_path is None:
             output_path = get_default_path("gpkg")
         result.to_file(output_path, driver="GPKG")
+        print(f"Output saved to {output_path}")
         return output_path
     elif output_format.lower() == "parquet":
         if output_path is None:
             output_path = get_default_path("parquet")
         result.to_parquet(output_path, index=False)
+        print(f"Output saved to {output_path}")
         return output_path
     elif output_format.lower() == "csv":
         if output_path is None:
-            return result.to_csv(index=False)
+            output_path = get_default_path("csv")
+            result.to_csv(output_path, index=False)
+            print(f"Output saved to {output_path}")
+            return output_path
         result.to_csv(output_path, index=False)
+        print(f"Output saved to {output_path}")
         return output_path
     elif output_format.lower() == "shapefile":
         if output_path is None:
             output_path = get_default_path("shp")
         result.to_file(output_path, driver="ESRI Shapefile")
+        print(f"Output saved to {output_path}")
         return output_path
     else:
         raise ValueError(
@@ -259,8 +276,8 @@ def h3bin_cli():
         "-f", "--output_format",
         required=False,
         default=None,
-        choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output output_format (default: None, returns GeoDataFrame)",
+        choices=["geojson", "geojson_dict", "gpkg", "parquet", "csv", "shapefile"],
+        help="Output output_format (default: None, returns list of dicts)",
     )
     args = parser.parse_args()
     try:
@@ -273,8 +290,9 @@ def h3bin_cli():
             output_format=args.output_format,
             output_path=args.output,
         )
-        if isinstance(result, str):
-            print(f"Output saved to {result}")      
+        if args.output_format == "geojson_dict":
+            print(json.dumps(result, indent=2))
+        # For other formats, notification is handled in convert_to_output_format
     except Exception as e:
         print(f"Error: {str(e)}")
         return
