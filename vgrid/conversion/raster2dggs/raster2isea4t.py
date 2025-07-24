@@ -48,13 +48,13 @@ from shapely.wkt import loads
 from tqdm import tqdm
 
 from vgrid.stats.isea4tstats import isea4t_metrics
-from vgrid.generator.settings import (
-    isea4t_res_accuracy_dict,
+from vgrid.generator.settings import  ISEA4T_RES_ACCURACY_DICT
+from vgrid.utils.geometry import (
     fix_isea4t_wkt,
     fix_isea4t_antimeridian_cells,
     geodesic_dggs_metrics,
-    geodesic_dggs_to_feature,
 )
+from vgrid.utils.io import convert_to_output_format
 
 if platform.system() == "Windows":
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
@@ -140,7 +140,7 @@ def raster2isea4t(raster_path, resolution=None, output_format=None):
         for row in range(height):
             for col in range(width):
                 lon, lat = transform * (col, row)
-                max_accuracy = isea4t_res_accuracy_dict[39]
+                max_accuracy = ISEA4T_RES_ACCURACY_DICT[39]
                 lat_long_point = LatLongPoint(lat, lon, max_accuracy)
                 isea4t_cell_max_accuracy = isea4t_dggs.convert_point_to_dggs_cell(lat_long_point)
                 cell_id_len = resolution + 2
@@ -183,149 +183,15 @@ def raster2isea4t(raster_path, resolution=None, output_format=None):
                     }
                 )
 
-        # Handle different output formats
-        if output_format is None:
-            return isea4t_data
-
-        elif isinstance(output_format, str) and output_format.lower() == "csv":
-            base_name = os.path.splitext(os.path.basename(raster_path))[0]
-            output_path = f"{base_name}2isea4t.csv"
-            if isea4t_data and len(isea4t_data) > 0:
-                fieldnames = list(isea4t_data[0].keys())
-                with open(output_path, "w", newline="", encoding="utf-8") as f:
-                    writer = csv.DictWriter(f, fieldnames=fieldnames)
-                    writer.writeheader()
-                    writer.writerows(isea4t_data)
-            print(f"Output saved as {output_path}")
-            return output_path
-
-        elif output_format.lower() == "gpd":
-            if not GEOPANDAS_AVAILABLE:
-                raise ImportError("geopandas is required for 'gpd' output format")
-            geometries = []
-            properties = []
-            for data in tqdm(isea4t_data, desc="Converting to GeoDataFrame", unit=" cells"):
-                isea4t_id = data["isea4t"]
-                cell_to_shape = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
-                    DggsCell(isea4t_id), ShapeStringFormat.WKT
-                )
-                cell_to_shape_fixed = loads(fix_isea4t_wkt(cell_to_shape))
-                if (
-                    isea4t_id.startswith("00")
-                    or isea4t_id.startswith("09")
-                    or isea4t_id.startswith("14")
-                    or isea4t_id.startswith("04")
-                    or isea4t_id.startswith("19")
-                ):
-                    cell_to_shape_fixed = fix_isea4t_antimeridian_cells(cell_to_shape_fixed)
-                cell_polygon = Polygon(list(cell_to_shape_fixed.exterior.coords))
-                geometries.append(cell_polygon)
-                props = {"isea4t": isea4t_id}
-                props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-                properties.append(convert_numpy_types(props))
-            gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-            return gdf
-
-        elif output_format.lower() == "parquet":
-            if not GEOPANDAS_AVAILABLE:
-                raise ImportError("geopandas is required for 'parquet' output format")
-            geometries = []
-            properties = []
-            for data in tqdm(isea4t_data, desc="Converting to GeoParquet format", unit=" cells"):
-                isea4t_id = data["isea4t"]
-                cell_to_shape = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
-                    DggsCell(isea4t_id), ShapeStringFormat.WKT
-                )
-                cell_to_shape_fixed = loads(fix_isea4t_wkt(cell_to_shape))
-                if (
-                    isea4t_id.startswith("00")
-                    or isea4t_id.startswith("09")
-                    or isea4t_id.startswith("14")
-                    or isea4t_id.startswith("04")
-                    or isea4t_id.startswith("19")
-                ):
-                    cell_to_shape_fixed = fix_isea4t_antimeridian_cells(cell_to_shape_fixed)
-                cell_polygon = Polygon(list(cell_to_shape_fixed.exterior.coords))
-                geometries.append(cell_polygon)
-                props = {"isea4t": isea4t_id}
-                props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-                properties.append(convert_numpy_types(props))
-            gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-            base_name = os.path.splitext(os.path.basename(raster_path))[0]
-            output_path = f"{base_name}2isea4t.parquet"
-            gdf.to_parquet(output_path)
-            print(f"Output saved as {output_path}")
-            return output_path
-
-        elif output_format.lower() in ["shapefile", "shp"]:
-            if not GEOPANDAS_AVAILABLE:
-                raise ImportError("geopandas is required for 'shapefile' output format")
-            geometries = []
-            properties = []
-            for data in tqdm(isea4t_data, desc="Converting to Shapefile format", unit=" cells"):
-                isea4t_id = data["isea4t"]
-                cell_to_shape = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
-                    DggsCell(isea4t_id), ShapeStringFormat.WKT
-                )
-                cell_to_shape_fixed = loads(fix_isea4t_wkt(cell_to_shape))
-                if (
-                    isea4t_id.startswith("00")
-                    or isea4t_id.startswith("09")
-                    or isea4t_id.startswith("14")
-                    or isea4t_id.startswith("04")
-                    or isea4t_id.startswith("19")
-                ):
-                    cell_to_shape_fixed = fix_isea4t_antimeridian_cells(cell_to_shape_fixed)
-                cell_polygon = Polygon(list(cell_to_shape_fixed.exterior.coords))
-                geometries.append(cell_polygon)
-                props = {"isea4t": isea4t_id}
-                props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-                properties.append(convert_numpy_types(props))
-            gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-            base_name = os.path.splitext(os.path.basename(raster_path))[0]
-            output_path = f"{base_name}2isea4t.shp"
-            gdf.to_file(output_path, driver="ESRI Shapefile")
-            print(f"Output saved as {output_path}")
-            return output_path
-
-        elif output_format.lower() in ["gpkg", "geopackage"]:
-            if not GEOPANDAS_AVAILABLE:
-                raise ImportError("geopandas is required for 'gpkg' output format")
-            geometries = []
-            properties = []
-            for data in tqdm(isea4t_data, desc="Converting to GeoPackage format", unit=" cells"):
-                isea4t_id = data["isea4t"]
-                cell_to_shape = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
-                    DggsCell(isea4t_id), ShapeStringFormat.WKT
-                )
-                cell_to_shape_fixed = loads(fix_isea4t_wkt(cell_to_shape))
-                if (
-                    isea4t_id.startswith("00")
-                    or isea4t_id.startswith("09")
-                    or isea4t_id.startswith("14")
-                    or isea4t_id.startswith("04")
-                    or isea4t_id.startswith("19")
-                ):
-                    cell_to_shape_fixed = fix_isea4t_antimeridian_cells(cell_to_shape_fixed)
-                cell_polygon = Polygon(list(cell_to_shape_fixed.exterior.coords))
-                geometries.append(cell_polygon)
-                props = {"isea4t": isea4t_id}
-                props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-                properties.append(convert_numpy_types(props))
-            gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-            base_name = os.path.splitext(os.path.basename(raster_path))[0]
-            output_path = f"{base_name}2isea4t.gpkg"
-            gdf.to_file(output_path, driver="GPKG")
-            print(f"Output saved as {output_path}")
-            return output_path
-
-        # Default: Create the GeoJSON-like structure
-        isea4t_features = []
-        for data in tqdm(isea4t_data, desc="Converting to GeoJSON", unit=" cells"):
+        # Always convert to GeoDataFrame for output
+        if not GEOPANDAS_AVAILABLE and (output_format is None or output_format.lower() in ["gpd", "parquet", "shapefile", "shp", "gpkg", "geopackage", "geojson"]):
+            raise ImportError("geopandas is required for this output format")
+        geometries = []
+        properties = []
+        for data in tqdm(isea4t_data, desc="Converting to GeoDataFrame", unit=" cells"):
             isea4t_id = data["isea4t"]
-            isea4t_cell = DggsCell(isea4t_id)
             cell_to_shape = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
-                isea4t_cell, ShapeStringFormat.WKT
+                DggsCell(isea4t_id), ShapeStringFormat.WKT
             )
             cell_to_shape_fixed = loads(fix_isea4t_wkt(cell_to_shape))
             if (
@@ -336,35 +202,29 @@ def raster2isea4t(raster_path, resolution=None, output_format=None):
                 or isea4t_id.startswith("19")
             ):
                 cell_to_shape_fixed = fix_isea4t_antimeridian_cells(cell_to_shape_fixed)
+            cell_polygon = Polygon(list(cell_to_shape_fixed.exterior.coords))
+            geometries.append(cell_polygon)
+            props = {"isea4t": isea4t_id}
+            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+            properties.append(convert_numpy_types(props))
+        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
 
-            if cell_to_shape_fixed:
-                cell_resolution = len(isea4t_id) - 2
-                num_edges = 3
-                cell_polygon = Polygon(list(cell_to_shape_fixed.exterior.coords))
-
-                isea4t_feature = geodesic_dggs_to_feature(
-                    "isea4t", isea4t_id, cell_resolution, cell_polygon, num_edges
-                )
-                band_properties = {
-                    f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)
-                }
-                isea4t_feature["properties"].update(convert_numpy_types(band_properties))
-                isea4t_features.append(isea4t_feature)
-
-        geojson_data = {"type": "FeatureCollection", "features": isea4t_features}
-
-        if output_format and output_format.lower() == "geojson":
-            base_name = os.path.splitext(os.path.basename(raster_path))[0]
-            output_path = f"{base_name}2isea4t.geojson"
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(geojson_data, f)
-            print(f"Output saved as {output_path}")
-            return output_path
-        elif output_format and output_format.lower() == "geojson_dict":
-            return geojson_data
-        elif output_format is not None:
-            raise ValueError(f"Unknown output_format: {output_format}")
-        return geojson_data
+        # Use centralized output utility
+        base_name = os.path.splitext(os.path.basename(raster_path))[0]
+        output_path = None
+        if output_format is not None:
+            ext_map = {
+                "csv": f"{base_name}2isea4t.csv",
+                "parquet": f"{base_name}2isea4t.parquet",
+                "shapefile": f"{base_name}2isea4t.shp",
+                "shp": f"{base_name}2isea4t.shp",
+                "gpkg": f"{base_name}2isea4t.gpkg",
+                "geopackage": f"{base_name}2isea4t.gpkg",
+                "geojson": f"{base_name}2isea4t.geojson",
+            }
+            fmt = output_format.lower()
+            output_path = ext_map.get(fmt)
+        return convert_to_output_format(gdf, output_format, output_path)
 
 
 def raster2isea4t_cli():

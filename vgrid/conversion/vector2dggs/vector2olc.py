@@ -7,8 +7,8 @@ import pandas as pd
 import geopandas as gpd
 from vgrid.dggs import olc
 from vgrid.generator.olcgrid import generate_grid, refine_cell
-from vgrid.generator.settings import graticule_dggs_to_feature
-from vgrid.conversion.dggscompact import olccompact
+from vgrid.utils.geometry import graticule_dggs_to_feature
+from vgrid.conversion.dggscompact.dggscompact import olccompact
 from vgrid.utils.geometry import (
     check_predicate,
     shortest_point_distance,
@@ -17,32 +17,8 @@ from vgrid.utils.geometry import (
 )
 from vgrid.stats.olcstats import olc_metrics
 from math import sqrt
-
-def validate_olc_resolution(resolution):
-    """
-    Validate that OLC resolution is in the valid range [2,4,6,8,10,11,12,13,14,15].
-
-    Args:
-        resolution (int): Resolution value to validate
-
-    Returns:
-        int: Validated resolution value
-
-    Raises:
-        ValueError: If resolution is not in range [2,4,6,8,10,11,12,13,14,15]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-
-    if resolution not in [2, 4, 6, 8, 10, 11, 12, 13, 14, 15]:
-        raise ValueError(
-            f"Resolution must be in [2,4,6,8,10,11,12,13,14,15], got {resolution}"
-        )
-
-    return resolution
+from vgrid.utils.io import validate_olc_resolution, convert_to_output_format, process_input_data_vector
+from vgrid.utils.geometry import graticule_dggs_to_geoseries
 
 
 def point2olc(
@@ -54,6 +30,7 @@ def point2olc(
     topology=False,
     include_properties=True,
     all_points=None,  # New parameter for topology preservation
+    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert a point geometry to an OLC grid cell.
@@ -111,10 +88,16 @@ def point2olc(
                 [min_lon, min_lat],
             ]
         )
-        olc_feature = graticule_dggs_to_feature("olc", olc_id, resolution, cell_polygon)
-        if include_properties and feature_properties:
-            olc_feature["properties"].update(feature_properties)
-        olc_features.append(olc_feature)
+        if as_geoseries:
+            olc_feature = graticule_dggs_to_geoseries("olc", olc_id, resolution, cell_polygon)
+            if include_properties and feature_properties:
+                olc_feature.update(feature_properties)
+            olc_features.append(olc_feature)
+        else:
+            olc_feature = graticule_dggs_to_feature("olc", olc_id, resolution, cell_polygon)
+            if include_properties and feature_properties:
+                olc_feature["properties"].update(feature_properties)
+            olc_features.append(olc_feature)
     return olc_features
 
 
@@ -127,6 +110,7 @@ def polyline2olc(
     topology=False,
     include_properties=True,
     all_polylines=None,  # New parameter for topology preservation
+    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert line geometries (LineString, MultiLineString) to OLC grid cells.
@@ -203,12 +187,20 @@ def polyline2olc(
         for resolution_feature in resolution_features:
             olc_id = resolution_feature["properties"]["olc"]
             if olc_id not in seen_olc_codes:
-                if include_properties and feature_properties:
-                    resolution_feature["properties"].update(feature_properties)
-                olc_features.append(resolution_feature)
+                if as_geoseries:
+                    # Build geoseries dict
+                    cell_polygon = Polygon(resolution_feature["geometry"]["coordinates"][0])
+                    olc_feature = graticule_dggs_to_geoseries("olc", olc_id, resolution, cell_polygon)
+                    if include_properties and feature_properties:
+                        olc_feature.update(feature_properties)
+                    olc_features.append(olc_feature)
+                else:
+                    if include_properties and feature_properties:
+                        resolution_feature["properties"].update(feature_properties)
+                    olc_features.append(resolution_feature)
                 seen_olc_codes.add(olc_id)
     olc_geojson = {"type": "FeatureCollection", "features": olc_features}
-    if compact:
+    if compact and not as_geoseries:
         return olccompact(olc_geojson)["features"]
     return olc_features
 
@@ -222,6 +214,7 @@ def polygon2olc(
     topology=False,
     include_properties=True,
     all_polygons=None,  # New parameter for topology preservation
+    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert polygon geometries (Polygon, MultiPolygon) to OLC grid cells.
@@ -301,12 +294,18 @@ def polygon2olc(
                 cell_geom = shape(resolution_feature["geometry"])
                 if not check_predicate(cell_geom, polygon, predicate):
                     continue
-                if include_properties and feature_properties:
-                    resolution_feature["properties"].update(feature_properties)
-                olc_features.append(resolution_feature)
+                if as_geoseries:
+                    olc_feature = graticule_dggs_to_geoseries("olc", olc_id, resolution, cell_geom)
+                    if include_properties and feature_properties:
+                        olc_feature.update(feature_properties)
+                    olc_features.append(olc_feature)
+                else:
+                    if include_properties and feature_properties:
+                        resolution_feature["properties"].update(feature_properties)
+                    olc_features.append(resolution_feature)
                 seen_olc_codes.add(olc_id)
     olc_geojson = {"type": "FeatureCollection", "features": olc_features}
-    if compact:
+    if compact and not as_geoseries:
         return olccompact(olc_geojson)["features"]
     return olc_features
 
@@ -319,6 +318,7 @@ def geometry2olc(
     compact=False,
     topology=False,
     include_properties=True,
+    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert a list of geometries to OLC grid cells.
@@ -397,6 +397,7 @@ def geometry2olc(
                 topology,
                 include_properties,
                 all_points,  # Pass all points for topology preservation
+                as_geoseries=as_geoseries,
             )
             olc_features.extend(point_features)
 
@@ -411,6 +412,7 @@ def geometry2olc(
                     topology,
                     include_properties,
                     all_points,  # Pass all points for topology preservation
+                    as_geoseries=as_geoseries,
                 )
                 olc_features.extend(point_features)
 
@@ -424,6 +426,7 @@ def geometry2olc(
                 topology,
                 include_properties,
                 all_polylines,  # Pass all polylines for topology preservation
+                as_geoseries=as_geoseries,
             )
             olc_features.extend(polyline_features)
 
@@ -437,12 +440,16 @@ def geometry2olc(
                 topology,
                 include_properties,
                 all_polygons=all_polygons,  # Pass all polygons for topology preservation
+                as_geoseries=as_geoseries,
             )
             olc_features.extend(poly_features)
 
         else:
             raise ValueError(f"Unsupported geometry type: {geom.geom_type}")
 
+    if as_geoseries:
+        import geopandas as gpd
+        return gpd.GeoDataFrame(olc_features, geometry="geometry", crs="EPSG:4326")
     return {"type": "FeatureCollection", "features": olc_features}
 
 
@@ -557,191 +564,22 @@ def vector2olc(
     Returns:
         dict or str: Output in the specified output_format
     """
-    if hasattr(data, "geometry") and hasattr(data, "columns"):
-        result = geodataframe2olc(
-            data, resolution, predicate, compact, topology, include_properties
-        )
-    elif isinstance(data, pd.DataFrame):
-        result = dataframe2olc(
-            data, resolution, predicate, compact, topology, include_properties
-        )
-    elif hasattr(data, "geom_type") or (
-        isinstance(data, list) and len(data) > 0 and hasattr(data[0], "geom_type")
-    ):
-        result = geometry2olc(
-            data, resolution, None, predicate, compact, topology, include_properties
-        )
-    elif isinstance(data, dict) and "type" in data:
-        try:
-            gdf = gpd.GeoDataFrame.from_features(data["features"])
-            result = geodataframe2olc(
-                gdf, resolution, predicate, compact, topology, include_properties
-            )
-        except Exception as e:
-            raise ValueError(f"Failed to convert GeoJSON to GeoDataFrame: {str(e)}")
-    elif isinstance(data, str):
-        try:
-            gdf = gpd.read_file(data, **kwargs)
-            result = geodataframe2olc(
-                gdf, resolution, predicate, compact, topology, include_properties
-            )
-        except Exception as e:
-            raise ValueError(f"Failed to read file/URL {data}: {str(e)}")
-    else:
-        raise ValueError(f"Unsupported input type: {type(data)}")
+    # Use process_input_data_vector for input normalization
+    gdf = process_input_data_vector(data)
+    geometries = list(gdf.geometry)
+    properties_list = [row.drop(labels=["geometry"]).to_dict() for idx, row in gdf.iterrows()]
+    as_geoseries = output_format in ["gpd", "geopandas"]
+    result = geometry2olc(
+        geometries,
+        resolution,
+        properties_list,
+        predicate,
+        compact,
+        topology,
+        include_properties,
+        as_geoseries=as_geoseries,
+    )
     return convert_to_output_format(result, output_format, output_path)
-
-
-def convert_to_output_format(result, output_format, output_path=None):
-    """
-    Convert OLC result to specified output output_format.
-
-    Args:
-        result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output output_format
-        output_path (str): Output file path (optional)
-
-    Returns:
-        dict or str: Output in the specified output_format
-    """
-    # Check if result has features
-    if not result or "features" not in result or not result["features"]:
-        print("Warning: No features found in result. This may happen when:")
-        print("  - Using 'within' predicate with coarse resolution (cells too large)")
-        print("  - Using 'largest_overlap' predicate with no cells having >50% overlap")
-        print("  - Input geometry is invalid or empty")
-        print("Suggestions:")
-        print("  - Try a finer resolution (higher number)")
-        print("  - Use 'intersect' or 'centroid_within' predicate instead")
-        print("  - Check that input geometry is valid")
-        raise ValueError("No features found in result")
-    
-    # First convert GeoJSON result to GeoDataFrame
-    try:
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
-
-        # Set CRS to WGS84 (EPSG:4326) since OLC uses WGS84 coordinates
-        gdf.set_crs(epsg=4326, inplace=True)
-        
-        # Ensure the geometry column is set as the active geometry column
-        if 'geometry' in gdf.columns:
-            gdf.set_geometry('geometry', inplace=True)
-        else:
-            # If no geometry column found, try to identify it
-            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
-            if geom_cols:
-                gdf.set_geometry(geom_cols[0], inplace=True)
-            else:
-                raise ValueError("No geometry column found in GeoDataFrame")
-        
-        # Verify the GeoDataFrame has valid geometry
-        if gdf.empty:
-            raise ValueError("GeoDataFrame is empty")
-        
-        if not gdf.geometry.is_valid.all():
-            print("Warning: Some geometries are invalid")
-    
-    except Exception as e:
-        print(f"Error creating GeoDataFrame: {str(e)}")
-        print(f"Result features count: {len(result['features']) if 'features' in result else 0}")
-        if 'features' in result and result['features']:
-            print(f"First feature: {result['features'][0]}")
-        raise
-
-    # If output_format is None, return a list of dicts: olc id and properties
-    if output_format is None:
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        out = []
-        for feat in result["features"]:
-            d = {"olc": feat["properties"].get("olc")}
-            d.update({k: v for k, v in feat["properties"].items() if k != "olc"})
-            out.append(d)
-        return out
-
-    # If output_format is 'geojson_dict', return the FeatureCollection dict
-    if output_format == "geojson_dict":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        return result
-
-    # If output_format is 'geojson', save to file and return the path
-    if output_format == "geojson":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        if output_path:
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return output_path
-        else:
-            with open("vector2olc.geojson", "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return "vector2olc.geojson"
-
-    # If output_format is 'gpd', return the GeoDataFrame directly
-    if output_format == "gpd":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if 'geometry' in gdf.columns:
-            gdf.set_geometry('geometry', inplace=True)
-        else:
-            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
-            if geom_cols:
-                gdf.set_geometry(geom_cols[0], inplace=True)
-            else:
-                raise ValueError("No geometry column found in GeoDataFrame")
-        if gdf.empty:
-            raise ValueError("GeoDataFrame is empty")
-        return gdf
-
-    # Otherwise, handle as before (gpkg, parquet, csv, shapefile)
-    if output_format.lower() == "geojson":
-        if output_path:
-            import json
-
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return output_path
-        else:
-            return result  # Already in GeoJSON output_format
-
-    elif output_format.lower() == "gpkg":
-        if output_path:
-            gdf.to_file(output_path, driver="GPKG")
-            return output_path
-        else:
-            gdf.to_file("vector2olc.gpkg", driver="GPKG")
-            return "vector2olc.gpkg"
-
-    elif output_format.lower() == "parquet":
-        if output_path:
-            gdf.to_parquet(output_path, index=False)
-            return output_path
-        else:
-            gdf.to_parquet("vector2olc.parquet", index=False)
-            return "vector2olc.parquet"
-
-    elif output_format.lower() == "csv":
-        if not output_path:
-            output_path = "vector2olc.csv"
-        gdf.to_csv(output_path, index=False)
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    elif output_format.lower() == "shapefile":
-        if output_path:
-            gdf.to_file(output_path, driver="ESRI Shapefile")
-            return output_path
-        else:
-            gdf.to_file("vector2olc.shp", driver="ESRI Shapefile")
-            return "vector2olc.shp"
-
-    else:
-        raise ValueError(
-            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
-        )
 
 
 def vector2olc_cli():

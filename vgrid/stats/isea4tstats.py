@@ -21,7 +21,7 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.enums.model import Model
     isea4t_dggs = Eaggr(Model.ISEA4T)
 
-from vgrid.generator.settings import fix_eaggr_wkt
+from vgrid.utils.geometry import fix_eaggr_wkt
 
 def isea4t_metrics(res):
     """

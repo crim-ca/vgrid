@@ -18,7 +18,7 @@ invalid or error-prone cells during conversion.
 import json
 import argparse
 from vgrid.dggs.qtm import constructGeometry, qtm_id_to_facet
-from vgrid.generator.settings import geodesic_dggs_to_feature
+from vgrid.utils.geometry import geodesic_dggs_to_feature
 
 def qtm2geo(qtm_ids):
     """

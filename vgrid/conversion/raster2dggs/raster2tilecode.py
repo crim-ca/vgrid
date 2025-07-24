@@ -14,7 +14,8 @@ import rasterio
 from shapely.geometry import Polygon
 from vgrid.dggs import tilecode, mercantile
 from vgrid.stats.tilecodestats import tilecode_metrics
-from vgrid.generator.settings import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_feature
+from vgrid.utils.io import convert_to_output_format
 
 # Optional imports for additional output formats
 try:
@@ -126,157 +127,12 @@ def raster2tilecode(raster_path, resolution=None, output_format=None):
                 }
             )
 
-    # Handle different output formats
-    if output_format is None:
-        return tilecode_data
-
-    elif isinstance(output_format, str) and output_format.lower() == "csv":
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2tilecode.csv"
-        if tilecode_data and len(tilecode_data) > 0:
-            fieldnames = list(tilecode_data[0].keys())
-            with open(output_path, "w", newline="", encoding="utf-8") as f:
-                writer = csv.DictWriter(f, fieldnames=fieldnames)
-                writer.writeheader()
-                writer.writerows(tilecode_data)
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    elif output_format.lower() == "gpd":
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'gpd' output format")
-        geometries = []
-        properties = []
-        for data in tqdm(tilecode_data, desc="Converting to GeoDataFrame", unit=" cells"):
-            tilecode_id = data["tilecode"]
-            match = re.match(r"z(\d+)x(\d+)y(\d+)", tilecode_id)
-            if match:
-                z = int(match.group(1))
-                x = int(match.group(2))
-                y = int(match.group(3))
-                bounds = mercantile.bounds(x, y, z)
-                if bounds:
-                    min_lat, min_lon = bounds.south, bounds.west
-                    max_lat, max_lon = bounds.north, bounds.east
-                    cell_polygon = Polygon([
-                        [min_lon, min_lat],
-                        [max_lon, min_lat],
-                        [max_lon, max_lat],
-                        [min_lon, max_lat],
-                        [min_lon, min_lat],
-                    ])
-                    geometries.append(cell_polygon)
-                    props = {"tilecode": tilecode_id}
-                    props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-                    properties.append(convert_numpy_types(props))
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        return gdf
-
-    elif output_format.lower() == "parquet":
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'parquet' output format")
-        geometries = []
-        properties = []
-        for data in tqdm(tilecode_data, desc="Converting to GeoParquet format", unit=" cells"):
-            tilecode_id = data["tilecode"]
-            match = re.match(r"z(\d+)x(\d+)y(\d+)", tilecode_id)
-            if match:
-                z = int(match.group(1))
-                x = int(match.group(2))
-                y = int(match.group(3))
-                bounds = mercantile.bounds(x, y, z)
-                if bounds:
-                    min_lat, min_lon = bounds.south, bounds.west
-                    max_lat, max_lon = bounds.north, bounds.east
-                    cell_polygon = Polygon([
-                        [min_lon, min_lat],
-                        [max_lon, min_lat],
-                        [max_lon, max_lat],
-                        [min_lon, max_lat],
-                        [min_lon, min_lat],
-                    ])
-                    geometries.append(cell_polygon)
-                    props = {"tilecode": tilecode_id}
-                    props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-                    properties.append(convert_numpy_types(props))
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2tilecode.parquet"
-        gdf.to_parquet(output_path)
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    elif output_format.lower() in ["shapefile", "shp"]:
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'shapefile' output format")
-        geometries = []
-        properties = []
-        for data in tqdm(tilecode_data, desc="Converting to Shapefile format", unit=" cells"):
-            tilecode_id = data["tilecode"]
-            match = re.match(r"z(\d+)x(\d+)y(\d+)", tilecode_id)
-            if match:
-                z = int(match.group(1))
-                x = int(match.group(2))
-                y = int(match.group(3))
-                bounds = mercantile.bounds(x, y, z)
-                if bounds:
-                    min_lat, min_lon = bounds.south, bounds.west
-                    max_lat, max_lon = bounds.north, bounds.east
-                    cell_polygon = Polygon([
-                        [min_lon, min_lat],
-                        [max_lon, min_lat],
-                        [max_lon, max_lat],
-                        [min_lon, max_lat],
-                        [min_lon, min_lat],
-                    ])
-                    geometries.append(cell_polygon)
-                    props = {"tilecode": tilecode_id}
-                    props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-                    properties.append(convert_numpy_types(props))
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2tilecode.shp"
-        gdf.to_file(output_path, driver="ESRI Shapefile")
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    elif output_format.lower() in ["gpkg", "geopackage"]:
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'gpkg' output format")
-        geometries = []
-        properties = []
-        for data in tqdm(tilecode_data, desc="Converting to GeoPackage format", unit=" cells"):
-            tilecode_id = data["tilecode"]
-            match = re.match(r"z(\d+)x(\d+)y(\d+)", tilecode_id)
-            if match:
-                z = int(match.group(1))
-                x = int(match.group(2))
-                y = int(match.group(3))
-                bounds = mercantile.bounds(x, y, z)
-                if bounds:
-                    min_lat, min_lon = bounds.south, bounds.west
-                    max_lat, max_lon = bounds.north, bounds.east
-                    cell_polygon = Polygon([
-                        [min_lon, min_lat],
-                        [max_lon, min_lat],
-                        [max_lon, max_lat],
-                        [min_lon, max_lat],
-                        [min_lon, min_lat],
-                    ])
-                    geometries.append(cell_polygon)
-                    props = {"tilecode": tilecode_id}
-                    props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-                    properties.append(convert_numpy_types(props))
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2tilecode.gpkg"
-        gdf.to_file(output_path, driver="GPKG")
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    # Default: Create the GeoJSON-like structure
-    tilecode_features = []
-    for data in tqdm(tilecode_data, desc="Converting to GeoJSON", unit=" cells"):
+    # Always convert to GeoDataFrame for output
+    if not GEOPANDAS_AVAILABLE and (output_format is None or output_format.lower() in ["gpd", "parquet", "shapefile", "shp", "gpkg", "geopackage", "geojson"]):
+        raise ImportError("geopandas is required for this output format")
+    geometries = []
+    properties = []
+    for data in tqdm(tilecode_data, desc="Converting to GeoDataFrame", unit=" cells"):
         tilecode_id = data["tilecode"]
         match = re.match(r"z(\d+)x(\d+)y(\d+)", tilecode_id)
         if match:
@@ -294,33 +150,28 @@ def raster2tilecode(raster_path, resolution=None, output_format=None):
                     [min_lon, max_lat],
                     [min_lon, min_lat],
                 ])
-                cell_resolution = z
-                tilecode_feature = graticule_dggs_to_feature(
-                    "tilecode", tilecode_id, cell_resolution, cell_polygon
-                )
-                band_properties = {
-                    f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)
-                }
-                tilecode_feature["properties"].update(convert_numpy_types(band_properties))
-                tilecode_features.append(tilecode_feature)
+                geometries.append(cell_polygon)
+                props = {"tilecode": tilecode_id}
+                props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+                properties.append(convert_numpy_types(props))
+    gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
 
-    geojson_data = {
-        "type": "FeatureCollection",
-        "features": tilecode_features,
-    }
-
-    if output_format and output_format.lower() == "geojson":
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2tilecode.geojson"
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(geojson_data, f)
-        print(f"Output saved as {output_path}")
-        return output_path
-    elif output_format and output_format.lower() == "geojson_dict":
-        return geojson_data
-    elif output_format is not None:
-        raise ValueError(f"Unknown output_format: {output_format}")
-    return geojson_data
+    # Use centralized output utility
+    base_name = os.path.splitext(os.path.basename(raster_path))[0]
+    output_path = None
+    if output_format is not None:
+        ext_map = {
+            "csv": f"{base_name}2tilecode.csv",
+            "parquet": f"{base_name}2tilecode.parquet",
+            "shapefile": f"{base_name}2tilecode.shp",
+            "shp": f"{base_name}2tilecode.shp",
+            "gpkg": f"{base_name}2tilecode.gpkg",
+            "geopackage": f"{base_name}2tilecode.gpkg",
+            "geojson": f"{base_name}2tilecode.geojson",
+        }
+        fmt = output_format.lower()
+        output_path = ext_map.get(fmt)
+    return convert_to_output_format(gdf, output_format, output_path)
 
 
 def raster2tilecode_cli():

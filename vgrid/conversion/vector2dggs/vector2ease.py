@@ -9,7 +9,7 @@ from tqdm import tqdm
 from shapely.geometry import Polygon, box, MultiPoint, MultiLineString, MultiPolygon
 import pandas as pd
 import geopandas as gpd
-from vgrid.generator.settings import geodesic_dggs_to_feature
+from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.dggs.easedggs.constants import levels_specs, geo_crs, ease_crs
 from vgrid.dggs.easedggs.dggs.grid_addressing import (
     grid_ids_to_geos,
@@ -23,31 +23,7 @@ from vgrid.utils.geometry import (
     shortest_polyline_distance,
     shortest_polygon_distance,
 )
-
-
-def validate_ease_resolution(resolution):
-    """
-    Validate that EASE resolution is in the valid range [0..6].
-
-    Args:
-        resolution (int): Resolution value to validate
-
-    Returns:
-        int: Validated resolution value
-
-    Raises:
-        ValueError: If resolution is not in range [0..6]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-
-    if resolution < 0 or resolution > 6:
-        raise ValueError(f"Resolution must be in range [0..6], got {resolution}")
-
-    return resolution
+from vgrid.utils.io import validate_ease_resolution, process_input_data_vector, convert_to_output_format
 
 
 def point2ease(
@@ -101,7 +77,7 @@ def point2ease(
         else:
             # Single point or no distance, use provided resolution
             pass
-    ease_features = []
+    ease_rows = []
     latitude = point.y
     longitude = point.x
     ease_cell = geos_to_grid_ids([(longitude, latitude)], level=resolution)
@@ -127,13 +103,13 @@ def point2ease(
     )
     if cell_polygon:
         num_edges = 4
-        ease_feature = geodesic_dggs_to_feature(
+        row = geodesic_dggs_to_geoseries(
             "ease", ease_id, level, cell_polygon, num_edges
         )
         if include_properties and feature_properties:
-            ease_feature["properties"].update(feature_properties)
-        ease_features.append(ease_feature)
-    return ease_features
+            row.update(feature_properties)
+        ease_rows.append(row)
+    return ease_rows
 
 
 def polyline2ease(
@@ -187,7 +163,7 @@ def polyline2ease(
         else:
             # Single polyline or no distance, use provided resolution
             pass
-    ease_features = []
+    ease_rows = []
     if feature.geom_type in ("LineString"):
         polylines = [feature]
     elif feature.geom_type in ("MultiLineString"):
@@ -232,13 +208,13 @@ def polyline2ease(
             )
             if cell_polygon.intersects(polyline):
                 num_edges = 4
-                ease_feature = geodesic_dggs_to_feature(
+                row = geodesic_dggs_to_geoseries(
                     "ease", str(ease_cell), cell_resolution, cell_polygon, num_edges
                 )
                 if include_properties and feature_properties:
-                    ease_feature["properties"].update(feature_properties)
-                ease_features.append(ease_feature)
-    return ease_features
+                    row.update(feature_properties)
+                ease_rows.append(row)
+    return ease_rows
 
 
 def polygon2ease(
@@ -292,7 +268,7 @@ def polygon2ease(
         else:
             # Single polygon or no distance, use provided resolution
             pass
-    ease_features = []
+    ease_rows = []
     if feature.geom_type in ("Polygon"):
         polygons = [feature]
     elif feature.geom_type in ("MultiPolygon"):
@@ -336,13 +312,13 @@ def polygon2ease(
             )
             if check_predicate(cell_polygon, polygon, predicate):
                 num_edges = 4
-                ease_feature = geodesic_dggs_to_feature(
+                row = geodesic_dggs_to_geoseries(
                     "ease", str(ease_cell), cell_resolution, cell_polygon, num_edges
                 )
                 if feature_properties:
-                    ease_feature["properties"].update(feature_properties)
-                ease_features.append(ease_feature)
-    return ease_features
+                    row.update(feature_properties)
+                ease_rows.append(row)
+    return ease_rows
 
 
 # --- Main geometry conversion ---
@@ -411,7 +387,7 @@ def geometry2ease(
         if polygons_list:
             all_polygons = MultiPolygon(polygons_list)
 
-    ease_features = []
+    ease_rows = []
     for idx, geom in enumerate(tqdm(geometries, desc="Processing features")):
         if geom is None:
             continue
@@ -423,7 +399,7 @@ def geometry2ease(
         if not include_properties:
             props = {}
         if geom.geom_type == "Point":
-            ease_features.extend(
+            ease_rows.extend(
                 point2ease(
                     resolution,
                     geom,
@@ -437,7 +413,7 @@ def geometry2ease(
             )
         elif geom.geom_type == "MultiPoint":
             for pt in geom.geoms:
-                ease_features.extend(
+                ease_rows.extend(
                     point2ease(
                         resolution,
                         pt,
@@ -450,7 +426,7 @@ def geometry2ease(
                     )
                 )
         elif geom.geom_type in ("LineString", "MultiLineString"):
-            ease_features.extend(
+            ease_rows.extend(
                 polyline2ease(
                     resolution,
                     geom,
@@ -463,7 +439,7 @@ def geometry2ease(
                 )
             )
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
-            ease_features.extend(
+            ease_rows.extend(
                 polygon2ease(
                     resolution,
                     geom,
@@ -475,7 +451,12 @@ def geometry2ease(
                     all_polygons=all_polygons,  # Pass all polygons for topology preservation
                 )
             )
-    return {"type": "FeatureCollection", "features": ease_features}
+    import geopandas as gpd
+    if ease_rows:
+        gdf = gpd.GeoDataFrame(ease_rows, geometry="geometry", crs="EPSG:4326")
+    else:
+        gdf = gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326")
+    return gdf
 
 
 # --- DataFrame/GeoDataFrame conversion ---
@@ -579,224 +560,19 @@ def vector2ease(
 ):
     """
     Convert vector data to EASE grid cells from various input formats.
-
-    Args:
-        data: File path, URL, DataFrame, GeoJSON dict, or Shapely geometry
-        resolution (int): EASE resolution [0..6]
-        compact (bool): Enable EASE compact mode for polygons (default: False)
-        output_format (str): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
-        output_path (str): Output file path (optional)
-        include_properties (bool): If False, do not include original feature properties. (default: True)
-        **kwargs: Additional arguments passed to geopandas read functions
-    Returns:
-        dict or str: Output in the specified output_format
     """
-    # Process input data directly
-    if hasattr(data, "geometry") and hasattr(data, "columns"):
-        # GeoDataFrame
-        result = geodataframe2ease(
-            data, resolution, predicate, compact, topology, include_properties
-        )
-    elif isinstance(data, pd.DataFrame):
-        # DataFrame with geometry column
-        result = dataframe2ease(
-            data, resolution, predicate, compact, topology, include_properties
-        )
-    elif hasattr(data, "geom_type") or (
-        isinstance(data, list) and len(data) > 0 and hasattr(data[0], "geom_type")
-    ):
-        # Shapely geometry objects
-        result = geometry2ease(
-            data, resolution, None, predicate, compact, topology, include_properties
-        )
-    elif isinstance(data, dict) and "type" in data:
-        # GeoJSON dict
-        try:
-            gdf = gpd.GeoDataFrame.from_features(data["features"])
-            result = geodataframe2ease(
-                gdf, resolution, predicate, compact, topology, include_properties
-            )
-        except Exception as e:
-            raise ValueError(f"Failed to convert GeoJSON to GeoDataFrame: {str(e)}")
-    elif isinstance(data, str):
-        # File path or URL
-        try:
-            gdf = gpd.read_file(data, **kwargs)
-            result = geodataframe2ease(
-                gdf, resolution, predicate, compact, topology, include_properties
-            )
-        except Exception as e:
-            raise ValueError(f"Failed to read file/URL {data}: {str(e)}")
-    else:
-        raise ValueError(f"Unsupported input type: {type(data)}")
+    # Always convert input to GeoDataFrame first
+    gdf = process_input_data_vector(data, **kwargs)
+    result = geodataframe2ease(
+        gdf, resolution, predicate, compact, topology, include_properties
+    )
     return convert_to_output_format(result, output_format, output_path)
-
-
-# --- Output output_format conversion ---
-def convert_to_output_format(result, output_format, output_path=None):
-    """
-    Convert EASE result to specified output output_format.
-    """
-    # If output_format is None, return a list of dicts: ease id and properties
-    if output_format is None:
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        out = []
-        for feat in result["features"]:
-            d = {"ease": feat["properties"].get("ease")}
-            d.update({k: v for k, v in feat["properties"].items() if k != "ease"})
-            out.append(d)
-        return out
-
-    # If output_format is 'geojson_dict', return the FeatureCollection dict
-    if output_format == "geojson_dict":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        return result
-
-    # If output_format is 'geojson', save to file and return the path
-    if output_format == "geojson":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        if output_path:
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return output_path
-        else:
-            with open("vector2ease.geojson", "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return "vector2ease.geojson"
-
-    # If output_format is 'gpd', return the GeoDataFrame directly
-    if output_format == "gpd":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if 'geometry' in gdf.columns:
-            gdf.set_geometry('geometry', inplace=True)
-        else:
-            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
-            if geom_cols:
-                gdf.set_geometry(geom_cols[0], inplace=True)
-            else:
-                raise ValueError("No geometry column found in GeoDataFrame")
-        if gdf.empty:
-            raise ValueError("GeoDataFrame is empty")
-        return gdf
-
-    # Otherwise, handle as before (gpkg, parquet, csv, shapefile)
-    # Check if result has features
-    if not result or "features" not in result or not result["features"]:
-        print("Warning: No features found in result. This may happen when:")
-        print("  - Using 'within' predicate with coarse resolution (cells too large)")
-        print("  - Using 'largest_overlap' predicate with no cells having >50% overlap")
-        print("  - Input geometry is invalid or empty")
-        print("Suggestions:")
-        print("  - Try a finer resolution (higher number)")
-        print("  - Use 'intersect' or 'centroid_within' predicate instead")
-        print("  - Check that input geometry is valid")
-        raise ValueError("No features found in result")
-    
-    # First convert GeoJSON result to GeoDataFrame
-    try:
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
-
-        # Set CRS to WGS84 (EPSG:4326) since EASE uses WGS84 coordinates
-        gdf.set_crs(epsg=4326, inplace=True)
-        
-        # Ensure the geometry column is set as the active geometry column
-        if 'geometry' in gdf.columns:
-            gdf.set_geometry('geometry', inplace=True)
-        else:
-            # If no geometry column found, try to identify it
-            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
-            if geom_cols:
-                gdf.set_geometry(geom_cols[0], inplace=True)
-            else:
-                raise ValueError("No geometry column found in GeoDataFrame")
-        
-        # Verify the GeoDataFrame has valid geometry
-        if gdf.empty:
-            raise ValueError("GeoDataFrame is empty")
-        
-        if not gdf.geometry.is_valid.all():
-            print("Warning: Some geometries are invalid")
-    
-    except Exception as e:
-        print(f"Error creating GeoDataFrame: {str(e)}")
-        print(f"Result features count: {len(result['features']) if 'features' in result else 0}")
-        if 'features' in result and result['features']:
-            print(f"First feature: {result['features'][0]}")
-        raise
-
-    if output_format.lower() == "geojson":
-        if output_path:
-            import json
-
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return output_path
-        else:
-            return result  # Already in GeoJSON output_format
-
-    elif output_format.lower() == "gpkg":
-        if output_path:
-            gdf.to_file(output_path, driver="GPKG")
-            return output_path
-        else:
-            gdf.to_file("vector2ease.gpkg", driver="GPKG")
-            return "vector2ease.gpkg"
-
-    elif output_format.lower() == "parquet":
-        if output_path:
-            gdf.to_parquet(output_path, index=False)
-            return output_path
-        else:
-            gdf.to_parquet("vector2ease.parquet", index=False)
-            return "vector2ease.parquet"
-
-    elif output_format.lower() == "csv":
-        if output_path:
-            gdf.to_csv(output_path, index=False)
-            return output_path
-        else:
-            return gdf.to_csv(index=False)
-
-    elif output_format.lower() == "shapefile":
-        if output_path:
-            gdf.to_file(output_path, driver="ESRI Shapefile")
-            return output_path
-        else:
-            gdf.to_file("vector2ease.shp", driver="ESRI Shapefile")
-            return "vector2ease.shp"
-
-    else:
-        raise ValueError(
-            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
-        )
 
 
 # --- CLI ---
 def vector2ease_cli():
     """
     Command-line interface for vector2ease conversion.
-
-    This function provides a command-line interface for converting vector data to EASE grid cells.
-    It parses command-line arguments and calls the main vector2ease function.
-
-    Usage:
-        python vector2ease.py -i input.shp -r 3 -c -f geojson -o output.geojson
-
-    Arguments:
-        -i, --input: Input file path or URL
-        -r, --resolution: EASE resolution [0..6]
-        -c, --compact: Enable EASE compact mode
-        -p, --predicate: Spatial predicate (intersect, within, centroid_within, largest_overlap)
-        -t, --topology: Enable topology preserving mode
-        -np, --no-props: Do not include original feature properties
-        -f, --output_format: Output output_format (geojson, gpkg, parquet, csv, shapefile)
-        -o, --output: Output file path
     """
     parser = argparse.ArgumentParser(
         description="Convert vector data to EASE grid cells"
@@ -811,16 +587,16 @@ def vector2ease_cli():
         help="EASE resolution [0..6] (0=coarsest, 6=finest)",
     )
     parser.add_argument(
-        "-c",
-        "--compact",
-        action="store_true",
-        help="Enable EASE compact mode for polygons",
-    )
-    parser.add_argument(
         "-p",
         "--predicate",
         choices=["intersect", "within", "centroid_within", "largest_overlap"],
         help="Spatial predicate: intersect, within, centroid_within, largest_overlap for polygons",
+    )
+    parser.add_argument(
+        "-c",
+        "--compact",
+        action="store_true",
+        help="Enable EASE compact mode for polygons",
     )
     parser.add_argument(
         "-t", "--topology", action="store_true", help="Enable topology preserving mode"
@@ -836,8 +612,8 @@ def vector2ease_cli():
         "-f",
         "--output_format",
         default="geojson",
-        choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output output_format (default: geojson)",
+        choices=["geojson", "geojson_dict", "gpkg", "parquet", "csv", "shapefile", None],
+        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
@@ -865,7 +641,7 @@ def vector2ease_cli():
         }
         output_path = f"vector2ease{extensions.get(args.output_format, '')}"
     try:
-        vector2ease(
+        result = vector2ease(
             data,
             args.resolution,
             predicate=args.predicate,
@@ -875,7 +651,13 @@ def vector2ease_cli():
             output_path=output_path,
             include_properties=args.include_properties,
         )
-        if output_path:
+        if args.output_format == "geojson":
+            print(f"Output saved to {result}")
+        elif args.output_format == "geojson_dict":
+            print(f"GeoJSON dict generated with {len(result['features'])} features.")
+        elif args.output_format is None:
+            print(f"List of {len(result)} EASE cell dicts returned.")
+        elif output_path:
             print(f"Output saved to {output_path}")
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)

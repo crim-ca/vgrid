@@ -6,8 +6,19 @@ from tqdm import tqdm
 from shapely.geometry import box
 import pandas as pd
 import geopandas as gpd
-from vgrid.utils.geometry import check_predicate, shortest_point_distance, shortest_polyline_distance, shortest_polygon_distance
+from vgrid.utils.geometry import (
+    check_predicate,
+    shortest_point_distance,
+    shortest_polyline_distance,
+    shortest_polygon_distance,
+)
 import math
+from vgrid.utils.io import (
+    validate_isea3h_resolution,
+    process_input_data_vector,
+    convert_to_output_format,
+)
+
 
 def is_windows():
     return platform.system() == "Windows"
@@ -21,37 +32,14 @@ if is_windows():
     from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
     from vgrid.stats.isea3hstats import isea3h_metrics
     from vgrid.generator.isea3hgrid import (
-        isea3h_res_accuracy_dict,
-        isea3h_accuracy_res_dict,
+        ISEA3H_RES_ACCURACY_DICT,
+        ISEA3H_ACCURACY_RES_DICT,
         get_isea3h_children_cells_within_bbox,
     )
     from vgrid.conversion.dggscompact.dggscompact import isea3h_compact
-    from vgrid.generator.settings import geodesic_dggs_to_feature,isea3h_cell_to_polygon
+    from vgrid.utils.geometry import geodesic_dggs_to_geoseries, isea3h_cell_to_polygon
+
     isea3h_dggs = Eaggr(Model.ISEA3H)
-
-def validate_isea3h_resolution(resolution):
-    """
-    Validate that ISEA3H resolution is in the valid range [0..32].
-
-    Args:
-        resolution (int): Resolution value to validate
-
-    Returns:
-        int: Validated resolution value
-
-    Raises:
-        ValueError: If resolution is not in range [0..32]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-
-    if resolution < 0 or resolution > 32:
-        raise ValueError(f"Resolution must be in range [0..32], got {resolution}")
-
-    return resolution
 
 
 def point2isea3h(
@@ -89,16 +77,16 @@ def point2isea3h(
         shortest_distance = shortest_point_distance(all_points)
         if shortest_distance > 0:
             for res in range(33):
-                _, avg_edge_length, _ = isea3h_metrics(isea3h_dggs,res) 
+                _, avg_edge_length, _ = isea3h_metrics(isea3h_dggs, res)
                 cell_diameter = avg_edge_length * 2
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
-            
+
             else:
                 resolution = 32
-    isea3h_features = []
-    accuracy = isea3h_res_accuracy_dict.get(resolution)
+    isea3h_rows = []
+    accuracy = ISEA3H_RES_ACCURACY_DICT.get(resolution)
     lat_long_point = LatLongPoint(point.y, point.x, accuracy)
     isea3h_cell = isea3h_dggs.convert_point_to_dggs_cell(lat_long_point)
     cell_polygon = isea3h_cell_to_polygon(isea3h_cell)
@@ -106,13 +94,13 @@ def point2isea3h(
         isea3h_id = isea3h_cell.get_cell_id()
         cell_resolution = resolution
         num_edges = 3 if cell_resolution == 0 else 6
-        isea3h_feature = geodesic_dggs_to_feature(
+        row = geodesic_dggs_to_geoseries(
             "isea3h", isea3h_id, cell_resolution, cell_polygon, num_edges
         )
         if include_properties and feature_properties:
-            isea3h_feature["properties"].update(feature_properties)
-        isea3h_features.append(isea3h_feature)
-    return isea3h_features
+            row.update(feature_properties)
+        isea3h_rows.append(row)
+    return isea3h_rows
 
 
 def polyline2isea3h(
@@ -150,15 +138,15 @@ def polyline2isea3h(
         shortest_distance = shortest_polyline_distance(all_polylines)
         if shortest_distance > 0:
             for res in range(33):
-                _, avg_edge_length, _ = isea3h_metrics(isea3h_dggs,res)
+                _, avg_edge_length, _ = isea3h_metrics(isea3h_dggs, res)
                 cell_diameter = avg_edge_length * 4
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
             else:
                 resolution = 32
-    
-    isea3h_features = []
+
+    isea3h_rows = []
     if feature.geom_type in ("LineString"):
         polylines = [feature]
     elif feature.geom_type in ("MultiLineString"):
@@ -166,7 +154,7 @@ def polyline2isea3h(
     else:
         return []
     for polyline in polylines:
-        accuracy = isea3h_res_accuracy_dict.get(resolution)
+        accuracy = ISEA3H_RES_ACCURACY_DICT.get(resolution)
         bounding_box = box(*polyline.bounds)
         bounding_box_wkt = bounding_box.wkt
         shapes = isea3h_dggs.convert_shape_string_to_dggs_shapes(
@@ -187,15 +175,15 @@ def polyline2isea3h(
                 isea3h_id = isea3h_cell.get_cell_id()
                 isea3h2point = isea3h_dggs.convert_dggs_cell_to_point(isea3h_cell)
                 cell_accuracy = isea3h2point._accuracy
-                cell_resolution = isea3h_accuracy_res_dict.get(cell_accuracy)
+                cell_resolution = ISEA3H_ACCURACY_RES_DICT.get(cell_accuracy)
                 num_edges = 3 if cell_resolution == 0 else 6
-                isea3h_feature = geodesic_dggs_to_feature(
+                row = geodesic_dggs_to_geoseries(
                     "isea3h", isea3h_id, cell_resolution, cell_polygon, num_edges
                 )
                 if include_properties and feature_properties:
-                    isea3h_feature["properties"].update(feature_properties)
-                isea3h_features.append(isea3h_feature)
-    return isea3h_features
+                    row.update(feature_properties)
+                isea3h_rows.append(row)
+    return isea3h_rows
 
 
 def polygon2isea3h(
@@ -233,15 +221,15 @@ def polygon2isea3h(
         shortest_distance = shortest_polygon_distance(all_polygons)
         if shortest_distance > 0:
             for res in range(33):
-                _, avg_edge_length, _ = isea3h_metrics(isea3h_dggs,res)
+                _, avg_edge_length, _ = isea3h_metrics(isea3h_dggs, res)
                 cell_diameter = avg_edge_length * 4
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
             else:
                 resolution = 32
-    
-    isea3h_features = []
+
+    isea3h_rows = []
     if feature.geom_type in ("Polygon"):
         polygons = [feature]
     elif feature.geom_type in ("MultiPolygon"):
@@ -249,7 +237,7 @@ def polygon2isea3h(
     else:
         return []
     for polygon in polygons:
-        accuracy = isea3h_res_accuracy_dict.get(resolution)
+        accuracy = ISEA3H_RES_ACCURACY_DICT.get(resolution)
         bounding_box = box(*polygon.bounds)
         bounding_box_wkt = bounding_box.wkt
         shapes = isea3h_dggs.convert_shape_string_to_dggs_shapes(
@@ -270,15 +258,15 @@ def polygon2isea3h(
                 isea3h_id = isea3h_cell.get_cell_id()
                 isea3h2point = isea3h_dggs.convert_dggs_cell_to_point(isea3h_cell)
                 cell_accuracy = isea3h2point._accuracy
-                cell_resolution = isea3h_accuracy_res_dict.get(cell_accuracy)
+                cell_resolution = ISEA3H_ACCURACY_RES_DICT.get(cell_accuracy)
                 num_edges = 3 if cell_resolution == 0 else 6
-                isea3h_feature = geodesic_dggs_to_feature(
+                row = geodesic_dggs_to_geoseries(
                     "isea3h", isea3h_id, cell_resolution, cell_polygon, num_edges
                 )
                 if include_properties and feature_properties:
-                    isea3h_feature["properties"].update(feature_properties)
-                isea3h_features.append(isea3h_feature)
-    return isea3h_features
+                    row.update(feature_properties)
+                isea3h_rows.append(row)
+    return isea3h_rows
 
 
 def geometry2isea3h(
@@ -319,13 +307,14 @@ def geometry2isea3h(
     elif not isinstance(properties_list, list):
         properties_list = [properties_list for _ in geometries]
 
-    isea3h_features = []
+    isea3h_rows = []
     # Collect all points, polylines, and polygons for topology preservation if needed
     all_points = None
     all_polylines = None
     all_polygons = None
     if topology:
         from shapely.geometry import MultiPoint, MultiLineString, MultiPolygon
+
         points_list = []
         polylines_list = []
         polygons_list = []
@@ -361,7 +350,7 @@ def geometry2isea3h(
         if not include_properties:
             props = {}
         if geom.geom_type == "Point":
-            isea3h_features.extend(
+            isea3h_rows.extend(
                 point2isea3h(
                     isea3h_dggs,
                     resolution,
@@ -376,7 +365,7 @@ def geometry2isea3h(
             )
         elif geom.geom_type == "MultiPoint":
             for pt in geom.geoms:
-                isea3h_features.extend(
+                isea3h_rows.extend(
                     point2isea3h(
                         isea3h_dggs,
                         resolution,
@@ -390,7 +379,7 @@ def geometry2isea3h(
                     )
                 )
         elif geom.geom_type in ("LineString", "MultiLineString"):
-            isea3h_features.extend(
+            isea3h_rows.extend(
                 polyline2isea3h(
                     isea3h_dggs,
                     resolution,
@@ -404,7 +393,7 @@ def geometry2isea3h(
                 )
             )
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
-            isea3h_features.extend(
+            isea3h_rows.extend(
                 polygon2isea3h(
                     isea3h_dggs,
                     resolution,
@@ -417,7 +406,12 @@ def geometry2isea3h(
                     all_polygons,
                 )
             )
-    return {"type": "FeatureCollection", "features": isea3h_features}
+    import geopandas as gpd
+    if isea3h_rows:
+        gdf = gpd.GeoDataFrame(isea3h_rows, geometry="geometry", crs="EPSG:4326")
+    else:
+        gdf = gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326")
+    return gdf
 
 
 def dataframe2isea3h(
@@ -533,202 +527,18 @@ def vector2isea3h(
     """
     if not is_windows():
         raise NotImplementedError("ISEA3H DGGS conversion is only supported on Windows")
-
-    if hasattr(data, "geometry") and hasattr(data, "columns"):
-        result = geodataframe2isea3h(
-            data, resolution, predicate, compact, topology, include_properties
-        )
-    elif isinstance(data, pd.DataFrame):
-        result = dataframe2isea3h(
-            data, resolution, predicate, compact, topology, include_properties
-        )
-    elif hasattr(data, "geom_type") or (
-        isinstance(data, list) and len(data) > 0 and hasattr(data[0], "geom_type")
-    ):
-        result = geometry2isea3h(
-            data, resolution, None, predicate, compact, topology, include_properties
-        )
-    elif isinstance(data, dict) and "type" in data:
-        try:
-            gdf = gpd.GeoDataFrame.from_features(data["features"])
-            result = geodataframe2isea3h(
-                gdf, resolution, predicate, compact, topology, include_properties
-            )
-        except Exception as e:
-            raise ValueError(f"Failed to convert GeoJSON to GeoDataFrame: {str(e)}")
-    elif isinstance(data, str):
-        try:
-            gdf = gpd.read_file(data, **kwargs)
-            result = geodataframe2isea3h(
-                gdf, resolution, predicate, compact, topology, include_properties
-            )
-        except Exception as e:
-            raise ValueError(f"Failed to read file/URL {data}: {str(e)}")
-    else:
-        raise ValueError(f"Unsupported input type: {type(data)}")
+    # Always convert input to GeoDataFrame first
+    gdf = process_input_data_vector(data, **kwargs)
+    result = geodataframe2isea3h(
+        gdf, resolution, predicate, compact, topology, include_properties
+    )
     return convert_to_output_format(result, output_format, output_path)
 
-
-def convert_to_output_format(result, output_format, output_path=None):
-    """
-    Convert ISEA3H result to specified output output_format.
-    """
-    # If output_format is None, return a list of dicts: isea3h id and properties
-    if output_format is None:
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        out = []
-        for feat in result["features"]:
-            d = {"isea3h": feat["properties"].get("isea3h")}
-            d.update({k: v for k, v in feat["properties"].items() if k != "isea3h"})
-            out.append(d)
-        return out
-
-    # If output_format is 'geojson_dict', return the FeatureCollection dict
-    if output_format == "geojson_dict":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        return result
-
-    # If output_format is 'geojson', save to file and return the path
-    if output_format == "geojson":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        if output_path:
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return output_path
-        else:
-            with open("vector2isea3h.geojson", "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return "vector2isea3h.geojson"
-
-    # If output_format is 'gpd', return the GeoDataFrame directly
-    if output_format == "gpd":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if 'geometry' in gdf.columns:
-            gdf.set_geometry('geometry', inplace=True)
-        else:
-            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
-            if geom_cols:
-                gdf.set_geometry(geom_cols[0], inplace=True)
-            else:
-                raise ValueError("No geometry column found in GeoDataFrame")
-        if gdf.empty:
-            raise ValueError("GeoDataFrame is empty")
-        return gdf
-
-    # Otherwise, handle as before (gpkg, parquet, csv, shapefile)
-    # Check if result has features
-    if not result or "features" not in result or not result["features"]:
-        print("Warning: No features found in result. This may happen when:")
-        print("  - Using 'within' predicate with coarse resolution (cells too large)")
-        print("  - Using 'largest_overlap' predicate with no cells having >50% overlap")
-        print("  - Input geometry is invalid or empty")
-        print("Suggestions:")
-        print("  - Try a finer resolution (higher number)")
-        print("  - Use 'intersect' or 'centroid_within' predicate instead")
-        print("  - Check that input geometry is valid")
-        raise ValueError("No features found in result")
-    
-    # First convert GeoJSON result to GeoDataFrame
-    try:
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
-
-        # Set CRS to WGS84 (EPSG:4326) since ISEA3H uses WGS84 coordinates
-        gdf.set_crs(epsg=4326, inplace=True)
-        
-        # Ensure the geometry column is set as the active geometry column
-        if 'geometry' in gdf.columns:
-            gdf.set_geometry('geometry', inplace=True)
-        else:
-            # If no geometry column found, try to identify it
-            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
-            if geom_cols:
-                gdf.set_geometry(geom_cols[0], inplace=True)
-            else:
-                raise ValueError("No geometry column found in GeoDataFrame")
-        
-        # Verify the GeoDataFrame has valid geometry
-        if gdf.empty:
-            raise ValueError("GeoDataFrame is empty")
-        
-        if not gdf.geometry.is_valid.all():
-            print("Warning: Some geometries are invalid")
-    
-    except Exception as e:
-        print(f"Error creating GeoDataFrame: {str(e)}")
-        print(f"Result features count: {len(result['features']) if 'features' in result else 0}")
-        if 'features' in result and result['features']:
-            print(f"First feature: {result['features'][0]}")
-        raise
-
-    if output_format.lower() == "geojson":
-        if output_path:
-            import json
-
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return output_path
-        else:
-            return result  # Already in GeoJSON output_format
-
-    elif output_format.lower() == "gpkg":
-        if output_path:
-            gdf.to_file(output_path, driver="GPKG")
-            return output_path
-        else:
-            gdf.to_file("vector2isea3h.gpkg", driver="GPKG")
-            return "vector2isea3h.gpkg"
-
-    elif output_format.lower() == "parquet":
-        if output_path:
-            gdf.to_parquet(output_path, index=False)
-            return output_path
-        else:
-            gdf.to_parquet("vector2isea3h.parquet", index=False)
-            return "vector2isea3h.parquet"
-
-    elif output_format.lower() == "csv":
-        if not output_path:
-            output_path = "vector2isea3h.csv"
-        gdf.to_csv(output_path, index=False)
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    elif output_format.lower() == "shapefile":
-        if output_path:
-            gdf.to_file(output_path, driver="ESRI Shapefile")
-            return output_path
-        else:
-            gdf.to_file("vector2isea3h.shp", driver="ESRI Shapefile")
-            return "vector2isea3h.shp"
-
-    else:
-        raise ValueError(
-            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
-        )
 
 
 def vector2isea3h_cli():
     """
     Command-line interface for vector2isea3h conversion (Windows only).
-
-    Usage:
-        python vector2isea3h.py -i input.shp -r 10 -c -f geojson -o output.geojson
-
-    Arguments:
-        -i, --input: Input file path or URL
-        -r, --resolution: ISEA3H resolution [0..32]
-        -c, --compact: Enable ISEA3H compact mode
-        -p, --predicate: Spatial predicate (intersect, within, centroid_within, largest_overlap)
-        -t, --topology: Enable topology preserving mode
-        -np, --no-props: Do not include original feature properties
-        -f, --output_format: Output output_format (geojson, gpkg, parquet, csv, shapefile)
-        -o, --output: Output file path
     """
     parser = argparse.ArgumentParser(
         description="Convert vector data to ISEA3H grid cells (Windows only)"
@@ -749,13 +559,13 @@ def vector2isea3h_cli():
         help="Spatial predicate: intersect, within, centroid_within, largest_overlap for polygons",
     )
     parser.add_argument(
-        "-t", "--topology", action="store_true", help="Enable topology preserving mode"
-    )
-    parser.add_argument(
         "-c",
         "--compact",
         action="store_true",
         help="Enable ISEA3H compact mode for polygons",
+    )
+    parser.add_argument(
+        "-t", "--topology", action="store_true", help="Enable topology preserving mode"
     )
     parser.add_argument(
         "-np",
@@ -768,22 +578,28 @@ def vector2isea3h_cli():
         "-f",
         "--output_format",
         default="geojson",
-        choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output output_format (default: geojson)",
+        choices=[
+            "geojson",
+            "geojson_dict",
+            "gpkg",
+            "parquet",
+            "csv",
+            "shapefile",
+            None,
+        ],
+        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
     if not is_windows():
         print("ISEA3H DGGS conversion is only supported on Windows", file=sys.stderr)
         sys.exit(1)
-    # Validate resolution if provided
     if args.resolution is not None:
         try:
             args.resolution = validate_isea3h_resolution(args.resolution)
         except (ValueError, TypeError) as e:
             print(f"Error: {e}", file=sys.stderr)
             sys.exit(1)
-
     data = args.input
     output_path = args.output
     if not output_path and args.output_format in [
@@ -802,7 +618,7 @@ def vector2isea3h_cli():
         }
         output_path = f"vector2isea3h{extensions.get(args.output_format, '')}"
     try:
-        vector2isea3h(
+        result = vector2isea3h(
             data,
             args.resolution,
             predicate=args.predicate,
@@ -812,7 +628,13 @@ def vector2isea3h_cli():
             output_format=args.output_format,
             output_path=output_path,
         )
-        if output_path:
+        if args.output_format == "geojson":
+            print(f"Output saved to {result}")
+        elif args.output_format == "geojson_dict":
+            print(f"GeoJSON dict generated with {len(result['features'])} features.")
+        elif args.output_format is None:
+            print(f"List of {len(result)} ISEA3H cell dicts returned.")
+        elif output_path:
             print(f"Output saved to {output_path}")
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)

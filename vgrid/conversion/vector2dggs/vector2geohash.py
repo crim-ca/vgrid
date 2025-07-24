@@ -9,12 +9,13 @@ from shapely.geometry import Polygon, shape, MultiPoint, MultiLineString, MultiP
 import pandas as pd
 import geopandas as gpd
 from vgrid.dggs import geohash
-from vgrid.generator.settings import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.generator.geohashgrid import (
-    initial_geohashes,
     geohash_to_polygon,
     expand_geohash_bbox,
 )
+from vgrid.generator.settings import INITIAL_GEOHASHES
+
 from vgrid.conversion.dggscompact.dggscompact import geohashcompact
 from vgrid.utils.geometry import (
     check_predicate,
@@ -23,31 +24,11 @@ from vgrid.utils.geometry import (
     shortest_polygon_distance,
 )
 from math import sqrt
-
-
-def validate_geohash_resolution(resolution):
-    """
-    Validate that Geohash resolution is in the valid range [1..10] (1=coarsest, 10=finest).
-
-    Args:
-        resolution (int): Resolution value to validate
-
-    Returns:
-        int: Validated resolution value
-
-    Raises:
-        ValueError: If resolution is not in range [1..10]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-
-    if resolution < 1 or resolution > 10:
-        raise ValueError(f"Resolution must be in range [1..10], got {resolution}")
-
-    return resolution
+from vgrid.utils.io import (
+    validate_geohash_resolution,
+    process_input_data_vector,
+    convert_to_output_format,
+)
 
 
 def point2geohash(
@@ -84,15 +65,26 @@ def point2geohash(
         # Geohash cell size (approx): each character increases resolution, cell size shrinks by ~1/8 to 1/32
         # We'll use a rough estimate: cell size halves every character, so use a lookup or formula
         # For simplicity, use a fixed table for WGS84 (meters) for geohash length 1-10
-        geohash_cell_sizes = [5000000, 1250000, 156000, 39100, 4890, 1220, 153, 38.2, 4.77, 1.19]  # meters
+        geohash_cell_sizes = [
+            5000000,
+            1250000,
+            156000,
+            39100,
+            4890,
+            1220,
+            153,
+            38.2,
+            4.77,
+            1.19,
+        ]  # meters
         for res in range(1, 11):
-            cell_diameter = geohash_cell_sizes[res-1] * sqrt(2) * 2
+            cell_diameter = geohash_cell_sizes[res - 1] * sqrt(2) * 2
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
         else:
             resolution = 10
-    geohash_features = []
+    geohash_rows = []
     longitude = point.x
     latitude = point.y
     geohash_id = geohash.encode(latitude, longitude, resolution)
@@ -109,13 +101,13 @@ def point2geohash(
                 [min_lon, min_lat],
             ]
         )
-        geohash_feature = graticule_dggs_to_feature(
+        row = graticule_dggs_to_geoseries(
             "geohash", geohash_id, resolution, cell_polygon
         )
         if include_properties and feature_properties:
-            geohash_feature["properties"].update(feature_properties)
-        geohash_features.append(geohash_feature)
-    return geohash_features
+            row.update(feature_properties)
+        geohash_rows.append(row)
+    return geohash_rows
 
 
 def polyline2geohash(
@@ -149,15 +141,28 @@ def polyline2geohash(
         if all_polylines is None:
             raise ValueError("all_polylines parameter is required when topology=True")
         shortest_distance = shortest_polyline_distance(all_polylines)
-        geohash_cell_sizes = [5000000, 1250000, 156000, 39100, 4890, 1220, 153, 38.2, 4.77, 1.19]  # meters
+        geohash_cell_sizes = [
+            5000000,
+            1250000,
+            156000,
+            39100,
+            4890,
+            1220,
+            153,
+            38.2,
+            4.77,
+            1.19,
+        ]  # meters
         for res in range(1, 11):
-            cell_diameter = geohash_cell_sizes[res-1] * sqrt(2) * 4  # in case there are 2 cells representing the same line segment
+            cell_diameter = (
+                geohash_cell_sizes[res - 1] * sqrt(2) * 4
+            )  # in case there are 2 cells representing the same line segment
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
         else:
             resolution = 10
-    geohash_features = []
+    geohash_rows = []
     if feature.geom_type in ("LineString"):
         polylines = [feature]
     elif feature.geom_type in ("MultiLineString"):
@@ -167,7 +172,7 @@ def polyline2geohash(
     for polyline in polylines:
         intersected_geohashes = {
             gh
-            for gh in initial_geohashes
+            for gh in INITIAL_GEOHASHES
             if geohash_to_polygon(gh).intersects(polyline)
         }
         geohashes_bbox = set()
@@ -175,16 +180,13 @@ def polyline2geohash(
             expand_geohash_bbox(gh, resolution, geohashes_bbox, polyline)
         for gh in geohashes_bbox:
             cell_polygon = geohash_to_polygon(gh)
-            geohash_feature = graticule_dggs_to_feature(
+            row = graticule_dggs_to_geoseries(
                 "geohash", gh, resolution, cell_polygon
             )
             if include_properties and feature_properties:
-                geohash_feature["properties"].update(feature_properties)
-            geohash_features.append(geohash_feature)
-    geohash_geojson = {"type": "FeatureCollection", "features": geohash_features}
-    if compact:
-        return geohashcompact(geohash_geojson)["features"]
-    return geohash_features
+                row.update(feature_properties)
+            geohash_rows.append(row)
+    return geohash_rows
 
 
 def polygon2geohash(
@@ -218,15 +220,26 @@ def polygon2geohash(
         if all_polygons is None:
             raise ValueError("all_polygons parameter is required when topology=True")
         shortest_distance = shortest_polygon_distance(all_polygons)
-        geohash_cell_sizes = [5000000, 1250000, 156000, 39100, 4890, 1220, 153, 38.2, 4.77, 1.19]  # meters
+        geohash_cell_sizes = [
+            5000000,
+            1250000,
+            156000,
+            39100,
+            4890,
+            1220,
+            153,
+            38.2,
+            4.77,
+            1.19,
+        ]  # meters
         for res in range(1, 11):
-            cell_diameter = geohash_cell_sizes[res-1] * sqrt(2) * 4
+            cell_diameter = geohash_cell_sizes[res - 1] * sqrt(2) * 4
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
         else:
             resolution = 10
-    geohash_features = []
+    geohash_rows = []
     if feature.geom_type in ("Polygon"):
         polygons = [feature]
     elif feature.geom_type in ("MultiPolygon"):
@@ -235,26 +248,23 @@ def polygon2geohash(
         return []
     for polygon in polygons:
         intersected_geohashes = {
-            gh for gh in initial_geohashes if geohash_to_polygon(gh).intersects(polygon)
+            gh for gh in INITIAL_GEOHASHES if geohash_to_polygon(gh).intersects(polygon)
         }
         geohashes_bbox = set()
         for gh in intersected_geohashes:
             expand_geohash_bbox(gh, resolution, geohashes_bbox, polygon)
         for gh in geohashes_bbox:
             cell_polygon = geohash_to_polygon(gh)
-            geohash_feature = graticule_dggs_to_feature(
+            row = graticule_dggs_to_geoseries(
                 "geohash", gh, resolution, cell_polygon
             )
-            cell_geom = shape(geohash_feature["geometry"])
+            cell_geom = row["geometry"]
             if not check_predicate(cell_geom, polygon, predicate):
                 continue
             if include_properties and feature_properties:
-                geohash_feature["properties"].update(feature_properties)
-            geohash_features.append(geohash_feature)
-    geohash_geojson = {"type": "FeatureCollection", "features": geohash_features}
-    if compact:
-        return geohashcompact(geohash_geojson)["features"]
-    return geohash_features
+                row.update(feature_properties)
+            geohash_rows.append(row)
+    return geohash_rows
 
 
 # --- Main geometry conversion ---
@@ -323,7 +333,7 @@ def geometry2geohash(
         if polygons_list:
             all_polygons = MultiPolygon(polygons_list)
 
-    geohash_features = []
+    geohash_rows = []
     for i, geom in enumerate(tqdm(geometries, desc="Processing features")):
         if geom is None:
             continue
@@ -331,7 +341,7 @@ def geometry2geohash(
         if not include_properties:
             props = {}
         if geom.geom_type == "Point":
-            geohash_features.extend(
+            geohash_rows.extend(
                 point2geohash(
                     resolution,
                     geom,
@@ -345,7 +355,7 @@ def geometry2geohash(
             )
         elif geom.geom_type == "MultiPoint":
             for pt in geom.geoms:
-                geohash_features.extend(
+                geohash_rows.extend(
                     point2geohash(
                         resolution,
                         pt,
@@ -358,7 +368,7 @@ def geometry2geohash(
                     )
                 )
         elif geom.geom_type in ("LineString", "MultiLineString"):
-            geohash_features.extend(
+            geohash_rows.extend(
                 polyline2geohash(
                     resolution,
                     geom,
@@ -371,7 +381,7 @@ def geometry2geohash(
                 )
             )
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
-            geohash_features.extend(
+            geohash_rows.extend(
                 polygon2geohash(
                     resolution,
                     geom,
@@ -383,7 +393,12 @@ def geometry2geohash(
                     all_polygons=all_polygons,  # Pass all polygons for topology preservation
                 )
             )
-    return {"type": "FeatureCollection", "features": geohash_features}
+    import geopandas as gpd
+    if geohash_rows:
+        gdf = gpd.GeoDataFrame(geohash_rows, geometry="geometry", crs="EPSG:4326")
+    else:
+        gdf = gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326")
+    return gdf
 
 
 # --- DataFrame/GeoDataFrame conversion ---
@@ -487,231 +502,20 @@ def vector2geohash(
 ):
     """
     Convert vector data to Geohash grid cells from various input formats.
-
-    Args:
-        data: File path, URL, DataFrame, GeoJSON dict, or Shapely geometry
-        resolution (int): Geohash resolution [1..10]
-        compact (bool): Enable Geohash compact mode for polygons (default: False)
-        output_format (str): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
-        output_path (str): Output file path (optional)
-        include_properties (bool): If False, do not include original feature properties. (default: True)
-        **kwargs: Additional arguments passed to geopandas read functions
-    Returns:
-        dict or str: Output in the specified output_format
     """
-
-    # Process input data directly
-    if hasattr(data, "geometry") and hasattr(data, "columns"):
-        # GeoDataFrame
-        result = geodataframe2geohash(
-            data, resolution, predicate, compact, topology, include_properties
-        )
-    elif isinstance(data, pd.DataFrame):
-        # DataFrame with geometry column
-        result = dataframe2geohash(
-            data, resolution, predicate, compact, topology, include_properties
-        )
-    elif hasattr(data, "geom_type") or (
-        isinstance(data, list) and len(data) > 0 and hasattr(data[0], "geom_type")
-    ):
-        # Shapely geometry objects
-        result = geometry2geohash(
-            data, resolution, None, predicate, compact, topology, include_properties
-        )
-    elif isinstance(data, dict) and "type" in data:
-        # GeoJSON dict
-        try:
-            gdf = gpd.GeoDataFrame.from_features(data["features"])
-            result = geodataframe2geohash(
-                gdf, resolution, predicate, compact, topology, include_properties
-            )
-        except Exception as e:
-            raise ValueError(f"Failed to convert GeoJSON to GeoDataFrame: {str(e)}")
-    elif isinstance(data, str):
-        # File path or URL
-        try:
-            gdf = gpd.read_file(data, **kwargs)
-            result = geodataframe2geohash(
-                gdf, resolution, predicate, compact, topology, include_properties
-            )
-        except Exception as e:
-            raise ValueError(f"Failed to read file/URL {data}: {str(e)}")
-    else:
-        raise ValueError(f"Unsupported input type: {type(data)}")
+    # Always convert input to GeoDataFrame first
+    gdf = process_input_data_vector(data, **kwargs)
+    result = geodataframe2geohash(
+        gdf, resolution, predicate, compact, topology, include_properties
+    )
     return convert_to_output_format(result, output_format, output_path)
 
-
-# --- Output output_format conversion ---
-def convert_to_output_format(result, output_format, output_path=None):
-    """
-    Convert Geohash result to specified output output_format.
-
-    Args:
-        result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output output_format
-        output_path (str): Output file path (optional)
-
-    Returns:
-        dict or str: Output in the specified output_format
-    """
-    # If output_format is None, return a list of dicts: geohash id and properties
-    if output_format is None:
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        out = []
-        for feat in result["features"]:
-            d = {"geohash": feat["properties"].get("geohash")}
-            d.update({k: v for k, v in feat["properties"].items() if k != "geohash"})
-            out.append(d)
-        return out
-
-    # If output_format is 'geojson_dict', return the FeatureCollection dict
-    if output_format == "geojson_dict":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        return result
-
-    # If output_format is 'geojson', save to file and return the path
-    if output_format == "geojson":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        import json
-        if output_path:
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return output_path
-        else:
-            with open("vector2geohash.geojson", "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return "vector2geohash.geojson"
-
-    # If output_format is 'gpd', return the GeoDataFrame directly
-    if output_format == "gpd":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if 'geometry' in gdf.columns:
-            gdf.set_geometry('geometry', inplace=True)
-        else:
-            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
-            if geom_cols:
-                gdf.set_geometry(geom_cols[0], inplace=True)
-            else:
-                raise ValueError("No geometry column found in GeoDataFrame")
-        if gdf.empty:
-            raise ValueError("GeoDataFrame is empty")
-        return gdf
-
-    # Otherwise, handle as before (gpkg, parquet, csv, shapefile)
-    # Check if result has features
-    if not result or "features" not in result or not result["features"]:
-        print("Warning: No features found in result. This may happen when:")
-        print("  - Using 'within' predicate with coarse resolution (cells too large)")
-        print("  - Using 'largest_overlap' predicate with no cells having >50% overlap")
-        print("  - Input geometry is invalid or empty")
-        print("Suggestions:")
-        print("  - Try a finer resolution (higher number)")
-        print("  - Use 'intersect' or 'centroid_within' predicate instead")
-        print("  - Check that input geometry is valid")
-        raise ValueError("No features found in result")
-    
-    # First convert GeoJSON result to GeoDataFrame
-    try:
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
-
-        # Set CRS to WGS84 (EPSG:4326) since Geohash uses WGS84 coordinates
-        gdf.set_crs(epsg=4326, inplace=True)
-        
-        # Ensure the geometry column is set as the active geometry column
-        if 'geometry' in gdf.columns:
-            gdf.set_geometry('geometry', inplace=True)
-        else:
-            # If no geometry column found, try to identify it
-            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
-            if geom_cols:
-                gdf.set_geometry(geom_cols[0], inplace=True)
-            else:
-                raise ValueError("No geometry column found in GeoDataFrame")
-        
-        # Verify the GeoDataFrame has valid geometry
-        if gdf.empty:
-            raise ValueError("GeoDataFrame is empty")
-        
-        if not gdf.geometry.is_valid.all():
-            print("Warning: Some geometries are invalid")
-    
-    except Exception as e:
-        print(f"Error creating GeoDataFrame: {str(e)}")
-        print(f"Result features count: {len(result['features']) if 'features' in result else 0}")
-        if 'features' in result and result['features']:
-            print(f"First feature: {result['features'][0]}")
-        raise
-
-    if output_format.lower() == "geojson":
-        if output_path:
-            import json
-
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return output_path
-        else:
-            return result  # Already in GeoJSON output_format
-
-    elif output_format.lower() == "gpkg":
-        if output_path:
-            gdf.to_file(output_path, driver="GPKG")
-            return output_path
-        else:
-            gdf.to_file("vector2geohash.gpkg", driver="GPKG")
-            return "vector2geohash.gpkg"
-
-    elif output_format.lower() == "parquet":
-        if output_path:
-            gdf.to_parquet(output_path, index=False)
-            return output_path
-        else:
-            gdf.to_parquet("vector2geohash.parquet", index=False)
-            return "vector2geohash.parquet"
-
-    elif output_format.lower() == "csv":
-        if output_path:
-            gdf.to_csv(output_path, index=False)
-            return output_path
-        else:
-            return gdf.to_csv(index=False)
-
-    elif output_format.lower() == "shapefile":
-        if output_path:
-            gdf.to_file(output_path, driver="ESRI Shapefile")
-            return output_path
-        else:
-            gdf.to_file("vector2geohash.shp", driver="ESRI Shapefile")
-            return "vector2geohash.shp"
-
-    else:
-        raise ValueError(
-            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
-        )
 
 
 # --- CLI ---
 def vector2geohash_cli():
     """
     Command-line interface for vector2geohash conversion.
-
-    Usage:
-        python vector2geohash.py -i input.shp -r 5 -c -f geojson -o output.geojson
-
-    Arguments:
-        -i, --input: Input file path or URL
-        -r, --resolution: Geohash resolution [1..10]
-        -c, --compact: Enable Geohash compact mode
-        -p, --predicate: Spatial predicate (intersect, within, centroid_within, largest_overlap)
-        -t, --topology: Enable topology preserving mode
-        -np, --no-props: Do not include original feature properties
-        -f, --output_format: Output output_format (geojson, gpkg, parquet, csv, shapefile)
-        -o, --output: Output file path
     """
     parser = argparse.ArgumentParser(
         description="Convert vector data to Geohash grid cells"
@@ -726,16 +530,16 @@ def vector2geohash_cli():
         help="Geohash resolution [1..10] (1=coarsest, 10=finest)",
     )
     parser.add_argument(
-        "-c",
-        "--compact",
-        action="store_true",
-        help="Enable Geohash compact mode for polygons",
-    )
-    parser.add_argument(
         "-p",
         "--predicate",
         choices=["intersect", "within", "centroid_within", "largest_overlap"],
         help="Spatial predicate: intersect, within, centroid_within, largest_overlap for polygons",
+    )
+    parser.add_argument(
+        "-c",
+        "--compact",
+        action="store_true",
+        help="Enable Geohash compact mode for polygons",
     )
     parser.add_argument(
         "-t", "--topology", action="store_true", help="Enable topology preserving mode"
@@ -751,8 +555,16 @@ def vector2geohash_cli():
         "-f",
         "--output_format",
         default="geojson",
-        choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output output_format (default: geojson)",
+        choices=[
+            "geojson",
+            "geojson_dict",
+            "gpkg",
+            "parquet",
+            "csv",
+            "shapefile",
+            None,
+        ],
+        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
@@ -781,7 +593,7 @@ def vector2geohash_cli():
         }
         output_path = f"vector2geohash{extensions.get(args.output_format, '')}"
     try:
-        vector2geohash(
+        result = vector2geohash(
             data,
             args.resolution,
             predicate=args.predicate,
@@ -791,7 +603,13 @@ def vector2geohash_cli():
             output_path=output_path,
             include_properties=args.include_properties,
         )
-        if output_path:
+        if args.output_format == "geojson":
+            print(f"Output saved to {result}")
+        elif args.output_format == "geojson_dict":
+            print(f"GeoJSON dict generated with {len(result['features'])} features.")
+        elif args.output_format is None:
+            print(f"List of {len(result)} Geohash cell dicts returned.")
+        elif output_path:
             print(f"Output saved to {output_path}")
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)

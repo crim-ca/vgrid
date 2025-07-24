@@ -6,7 +6,7 @@ from shapely.geometry import Polygon
 from vgrid.dggs.easedggs.constants import levels_specs
 from vgrid.dggs.easedggs.dggs.grid_addressing import grid_ids_to_geos
 
-from vgrid.generator.settings import geodesic_dggs_to_feature
+from vgrid.utils.geometry import geodesic_dggs_to_feature
 
 def ease2geo(ease_ids):
     """

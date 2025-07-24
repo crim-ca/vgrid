@@ -7,10 +7,11 @@ from vgrid.dggs import olc
 import numpy as np
 from shapely.geometry import Polygon
 from vgrid.stats.olcstats import olc_metrics
-from vgrid.generator.settings import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_feature
 from math import cos, radians
 from vgrid.conversion.latlon2dggs import latlon2olc
 import csv
+from vgrid.utils.io import convert_to_output_format
 
 # Optional imports for additional output formats
 try:
@@ -111,172 +112,45 @@ def raster2olc(raster_path, resolution=None, output_format=None):
                 }
             )
 
-    # Handle different output formats
-    if output_format is None:
-        return olc_data
-
-    elif isinstance(output_format, str) and output_format.lower() == "csv":
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2olc.csv"
-        if olc_data and len(olc_data) > 0:
-            fieldnames = list(olc_data[0].keys())
-            with open(output_path, "w", newline="", encoding="utf-8") as f:
-                writer = csv.DictWriter(f, fieldnames=fieldnames)
-                writer.writeheader()
-                writer.writerows(olc_data)
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    elif output_format.lower() == "gpd":
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'gpd' output format")
-        geometries = []
-        properties = []
-        for data in tqdm(olc_data, desc="Converting to GeoDataFrame", unit=" cells"):
-            olc_id = data["olc"]
-            coord = olc.decode(olc_id)
-            min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
-            max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
-            cell_polygon = Polygon([
-                [min_lon, min_lat],
-                [max_lon, min_lat],
-                [max_lon, max_lat],
-                [min_lon, max_lat],
-                [min_lon, min_lat],
-            ])
-            geometries.append(cell_polygon)
-            props = {"olc": olc_id}
-            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-            properties.append(convert_numpy_types(props))
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        return gdf
-
-    elif output_format.lower() == "parquet":
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'parquet' output format")
-        geometries = []
-        properties = []
-        for data in tqdm(olc_data, desc="Converting to GeoParquet format", unit=" cells"):
-            olc_id = data["olc"]
-            coord = olc.decode(olc_id)
-            min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
-            max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
-            cell_polygon = Polygon([
-                [min_lon, min_lat],
-                [max_lon, min_lat],
-                [max_lon, max_lat],
-                [min_lon, max_lat],
-                [min_lon, min_lat],
-            ])
-            geometries.append(cell_polygon)
-            props = {"olc": olc_id}
-            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-            properties.append(convert_numpy_types(props))
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2olc.parquet"
-        gdf.to_parquet(output_path)
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    elif output_format.lower() in ["shapefile", "shp"]:
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'shapefile' output format")
-        geometries = []
-        properties = []
-        for data in tqdm(olc_data, desc="Converting to Shapefile format", unit=" cells"):
-            olc_id = data["olc"]
-            coord = olc.decode(olc_id)
-            min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
-            max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
-            cell_polygon = Polygon([
-                [min_lon, min_lat],
-                [max_lon, min_lat],
-                [max_lon, max_lat],
-                [min_lon, max_lat],
-                [min_lon, min_lat],
-            ])
-            geometries.append(cell_polygon)
-            props = {"olc": olc_id}
-            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-            properties.append(convert_numpy_types(props))
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2olc.shp"
-        gdf.to_file(output_path, driver="ESRI Shapefile")
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    elif output_format.lower() in ["gpkg", "geopackage"]:
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'gpkg' output format")
-        geometries = []
-        properties = []
-        for data in tqdm(olc_data, desc="Converting to GeoPackage format", unit=" cells"):
-            olc_id = data["olc"]
-            coord = olc.decode(olc_id)
-            min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
-            max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
-            cell_polygon = Polygon([
-                [min_lon, min_lat],
-                [max_lon, min_lat],
-                [max_lon, max_lat],
-                [min_lon, max_lat],
-                [min_lon, min_lat],
-            ])
-            geometries.append(cell_polygon)
-            props = {"olc": olc_id}
-            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-            properties.append(convert_numpy_types(props))
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2olc.gpkg"
-        gdf.to_file(output_path, driver="GPKG")
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    # Default: Create the GeoJSON-like structure
-    olc_features = []
-    for data in tqdm(olc_data, desc="Converting to GeoJSON", unit=" cells"):
+    # Always convert to GeoDataFrame for output
+    if not GEOPANDAS_AVAILABLE and (output_format is None or output_format.lower() in ["gpd", "parquet", "shapefile", "shp", "gpkg", "geopackage", "geojson"]):
+        raise ImportError("geopandas is required for this output format")
+    geometries = []
+    properties = []
+    for data in tqdm(olc_data, desc="Converting to GeoDataFrame", unit=" cells"):
         olc_id = data["olc"]
         coord = olc.decode(olc_id)
-        if coord:
-            min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
-            max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
-            cell_resolution = coord.codeLength
-            cell_polygon = Polygon([
-                [min_lon, min_lat],
-                [max_lon, min_lat],
-                [max_lon, max_lat],
-                [min_lon, max_lat],
-                [min_lon, min_lat],
-            ])
-            olc_feature = graticule_dggs_to_feature(
-                "olc", olc_id, cell_resolution, cell_polygon
-            )
-            band_properties = {
-                f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)
-            }
-            olc_feature["properties"].update(convert_numpy_types(band_properties))
-            olc_features.append(olc_feature)
+        min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
+        max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
+        cell_polygon = Polygon([
+            [min_lon, min_lat],
+            [max_lon, min_lat],
+            [max_lon, max_lat],
+            [min_lon, max_lat],
+            [min_lon, min_lat],
+        ])
+        geometries.append(cell_polygon)
+        props = {"olc": olc_id}
+        props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+        properties.append(convert_numpy_types(props))
+    gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
 
-    geojson_data = {
-        "type": "FeatureCollection",
-        "features": olc_features,
-    }
-
-    if output_format and output_format.lower() == "geojson":
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2olc.geojson"
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(geojson_data, f)
-        print(f"Output saved as {output_path}")
-        return output_path
-    elif output_format and output_format.lower() == "geojson_dict":
-        return geojson_data
-    elif output_format is not None:
-        raise ValueError(f"Unknown output_format: {output_format}")
-    return geojson_data
+    # Use centralized output utility
+    base_name = os.path.splitext(os.path.basename(raster_path))[0]
+    output_path = None
+    if output_format is not None:
+        ext_map = {
+            "csv": f"{base_name}2olc.csv",
+            "parquet": f"{base_name}2olc.parquet",
+            "shapefile": f"{base_name}2olc.shp",
+            "shp": f"{base_name}2olc.shp",
+            "gpkg": f"{base_name}2olc.gpkg",
+            "geopackage": f"{base_name}2olc.gpkg",
+            "geojson": f"{base_name}2olc.geojson",
+        }
+        fmt = output_format.lower()
+        output_path = ext_map.get(fmt)
+    return convert_to_output_format(gdf, output_format, output_path)
 
 
 def raster2olc_cli():

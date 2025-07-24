@@ -6,7 +6,7 @@ import json
 import re
 import os
 import argparse
-from vgrid.generator.settings import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_feature
 
 def georef2geo(georef_ids):
     """

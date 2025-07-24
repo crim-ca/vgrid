@@ -13,9 +13,11 @@ from vgrid.dggs import maidenhead
 import geopandas as gpd
 import pandas as pd
 from tqdm import tqdm
-from vgrid.generator.settings import MAX_CELLS, graticule_dggs_to_feature
+from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.geometry import graticule_dggs_to_feature
 from shapely.geometry import shape, Polygon
 from vgrid.stats.maidenheadstats import maidenhead_metrics
+from vgrid.utils.io import convert_to_output_format
 
 
 def generate_grid(resolution):
@@ -132,58 +134,7 @@ def generate_grid_within_bbox(resolution, bbox):
     }
    
 
-def convert_maidenheadgrid_output_format(maidenhead_features, output_format=None, output_path=None, resolution=None):
-    if not maidenhead_features:
-        return []
-    def default_path(ext):
-        return f"maidenhead_grid_{resolution}.{ext}" if resolution is not None else f"maidenhead_grid.{ext}"
-    if output_format is None:
-        return [f["properties"]["maidenhead"] for f in maidenhead_features["features"]]
-    elif output_format == "geo":
-        return [shape(f["geometry"]) for f in maidenhead_features["features"]]
-    elif output_format == "gpd":
-        gdf = gpd.GeoDataFrame.from_features(maidenhead_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        return gdf
-    elif output_format == "csv":
-        gdf = gpd.GeoDataFrame.from_features(maidenhead_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("csv")
-        gdf.to_csv(output_path, index=False)
-        return output_path
-    elif output_format == "geojson":
-        if output_path is None:
-            output_path = default_path("geojson")
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(maidenhead_features, f)
-        return output_path
-    elif output_format == "shapefile":
-        gdf = gpd.GeoDataFrame.from_features(maidenhead_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("shp")
-        gdf.to_file(output_path, driver="ESRI Shapefile")
-        return output_path
-    elif output_format == "gpkg":
-        gdf = gpd.GeoDataFrame.from_features(maidenhead_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("gpkg")
-        gdf.to_file(output_path, driver="GPKG")
-        return output_path
-    elif output_format == "parquet":
-        gdf = gpd.GeoDataFrame.from_features(maidenhead_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("parquet")
-        gdf.to_parquet(output_path, index=False)
-        return output_path
-    else:
-        raise ValueError(f"Unsupported output_format: {output_format}")
-
-
-def maidenheadgrid(resolution, bbox=None, output_format=None, output_path=None):
+def maidenheadgrid(resolution, bbox=None, output_format=None):
     """
     Generate Maidenhead grid for pure Python usage.
 
@@ -191,7 +142,6 @@ def maidenheadgrid(resolution, bbox=None, output_format=None, output_path=None):
         resolution (int): Maidenhead resolution [1..4]
         bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
         output_format (str, optional): Output format ('geojson', 'csv', etc.). Defaults to None (list of Maidenhead IDs).
-        output_path (str, optional): Output file path. Defaults to None.
 
     Returns:
         dict, list, or str: Output depending on output_format
@@ -199,6 +149,7 @@ def maidenheadgrid(resolution, bbox=None, output_format=None, output_path=None):
     if resolution not in [1, 2, 3, 4]:
         raise ValueError("Resolution must be in [1, 2, 3, 4]")
 
+    import geopandas as gpd
     if bbox is None:
         bbox = [-180, -90, 180, 90]
         num_cells, _, _ = maidenhead_metrics(resolution)
@@ -209,8 +160,36 @@ def maidenheadgrid(resolution, bbox=None, output_format=None, output_path=None):
         maidenhead_features = generate_grid(resolution)
     else:
         maidenhead_features = generate_grid_within_bbox(resolution, bbox)
-
-    return convert_maidenheadgrid_output_format(maidenhead_features, output_format, output_path, resolution)
+    features = maidenhead_features["features"]
+    base_name = f"maidenhead_grid_{resolution}"
+    gdf = gpd.GeoDataFrame.from_features(features, crs="EPSG:4326")
+    if output_format is None:
+        return gdf.to_dict(orient="records")
+    elif output_format in ["gpd", "geo"]:
+        return gdf
+    elif output_format == "geojson_dict":
+        return gdf.__geo_interface__
+    elif output_format == "geojson":
+        output_name = base_name + ".geojson"
+        geojson = gdf.__geo_interface__
+        with open(output_name, "w", encoding="utf-8") as f:
+            json.dump(geojson, f, indent=2)
+        print(f"Output file saved as: {output_name}")
+        return output_name
+    elif output_format == "csv":
+        output_name = base_name + ".csv"
+        return convert_to_output_format(gdf, output_format, output_name=output_name)
+    elif output_format == "shapefile":
+        output_name = base_name + ".shp"
+        return convert_to_output_format(gdf, output_format, output_name=output_name)
+    elif output_format == "gpkg":
+        output_name = base_name + ".gpkg"
+        return convert_to_output_format(gdf, output_format, output_name=output_name)
+    elif output_format in ["geoparquet", "parquet"]:
+        output_name = base_name + ".parquet"
+        return convert_to_output_format(gdf, output_format, output_name=output_name)
+    else:
+        return convert_to_output_format(gdf, output_format)
 
 
 def maidenheadgrid_cli():
@@ -257,7 +236,7 @@ def maidenheadgrid_cli():
     else:
         maidenhead_features = generate_grid_within_bbox(resolution, bbox)
     try:
-        result = convert_maidenheadgrid_output_format(maidenhead_features, args.output_format, args.output, resolution)
+        result = maidenheadgrid(resolution, bbox, args.output_format)
         if result is None:
             return
         if args.output_format is None:

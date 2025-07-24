@@ -5,7 +5,7 @@ import geopandas as gpd
 import pandas as pd
 from shapely.geometry import Polygon
 from vgrid.generator.h3grid import fix_h3_antimeridian_cells
-from vgrid.generator.settings import geodesic_dggs_to_feature
+from vgrid.utils.geometry import geodesic_dggs_to_feature
 
 def h32geo(h3_ids):
     """

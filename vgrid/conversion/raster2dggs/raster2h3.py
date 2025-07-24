@@ -19,8 +19,8 @@ Key Functions:
     raster2h3_cli: Command-line interface for the conversion process
 
 Supported Output Formats:
-    - None: Returns H3 IDs + band values
-    - "gpd": Returns GeoPandas GeoDataFrame (saved as .gpkg)
+    - None: Returns GeoPandas GeoDataFrame (default)
+    - "gpd": Returns GeoPandas GeoDataFrame
     - "csv": Saves as CSV file
     - "geojson": Saves as GeoJSON file
     - "parquet": Saves as Parquet file
@@ -47,7 +47,8 @@ import h3
 import numpy as np
 from shapely.geometry import Polygon
 from vgrid.generator.h3grid import fix_h3_antimeridian_cells
-from vgrid.generator.settings import geodesic_dggs_to_feature
+from vgrid.utils.geometry import geodesic_dggs_to_geoseries
+from vgrid.utils.io import convert_to_output_format
 
 # Optional imports for additional output formats
 try:
@@ -110,18 +111,16 @@ def raster2h3(raster_path, resolution=None, output_format=None):
         raster_path (str): Path to the raster file
         resolution (int, optional): H3 resolution [0..15]. If None, automatically determined
         output_format (str, optional): Output format. Options:
-            - None: Returns H3 IDs + band values (default)
+            - None: Returns GeoPandas GeoDataFrame (default)
             - "gpd": Returns GeoPandas GeoDataFrame
-            - "csv": Returns CSV string
-            - "geojson": Saves as GeoJSON file and returns file path
+            - "csv": Returns CSV file path
+            - "geojson": Returns GeoJSON file path
             - "geojson_dict": Returns GeoJSON FeatureCollection as Python dict
-            - "parquet": Returns PyArrow Table
-            - "shapefile"/"shp": Returns GeoPandas GeoDataFrame (can be saved as shapefile)
-            - "gpkg"/"geopackage": Returns GeoPandas GeoDataFrame (can be saved as geopackage)
-    
+            - "parquet": Returns Parquet file path
+            - "shapefile"/"shp": Returns Shapefile file path
+            - "gpkg"/"geopackage": Returns GeoPackage file path
     Returns:
         Various formats based on output_format parameter
-        
     Raises:
         ValueError: If resolution is not in valid range [0..15]
         ImportError: If required dependencies are not available for specific formats
@@ -143,227 +142,54 @@ def raster2h3(raster_path, resolution=None, output_format=None):
         band_count = src.count  # Number of bands in the raster
 
     h3_ids = set()
-
     for row in range(height):
         for col in range(width):
             lon, lat = transform * (col, row)
             h3_id = h3.latlng_to_cell(lat, lon, resolution)
             h3_ids.add(h3_id)
 
-    # Sample the raster values at the centroids of the H3 hexagons
-    h3_data = []
-
-    for h3_id in tqdm(h3_ids, desc="Resampling", unit=" cells"):
-        # Get the centroid of the H3 cell
+    # Build GeoDataFrame as the base
+    properties = []
+    for h3_id in tqdm(h3_ids, desc="Building GeoDataFrame", unit=" cells"):
         centroid_lat, centroid_lon = h3.cell_to_latlng(h3_id)
-        # Sample the raster values at the centroid (lat, lon)
         col, row = ~transform * (centroid_lon, centroid_lat)
-
         if 0 <= col < width and 0 <= row < height:
-            # Get the values for all bands at this centroid
             values = raster_data[:, int(row), int(col)]
-            h3_data.append(
-                {
-                    "h3": h3_id,
-                    **{
-                        f"band_{i + 1}": values[i] for i in range(band_count)
-                    },  # Create separate columns for each band
-                }
-            )
-
-    # Handle different output formats
-    if output_format is None:
-        # Return full data structure with H3 IDs and band values
-        return h3_data
-    
-    elif isinstance(output_format, str) and output_format.lower() == "csv":
-        # Save H3 IDs and band values as CSV file and return the file path
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2h3.csv"
-        if h3_data and len(h3_data) > 0:
-            fieldnames = list(h3_data[0].keys())
-            with open(output_path, "w", newline="", encoding="utf-8") as f:
-                writer = csv.DictWriter(f, fieldnames=fieldnames)
-                writer.writeheader()
-                writer.writerows(h3_data)
-        print(f"Output saved as {output_path}")
-        return output_path
-    
-
-    
-    elif output_format.lower() == "gpd":
-        # Return GeoPandas GeoDataFrame
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'gpd' output format")
-        
-        geometries = []
-        properties = []
-        
-        for data in tqdm(h3_data, desc="Converting to GeoDataFrame", unit=" cells"):
-            cell_boundary = h3.cell_to_boundary(data["h3"])
+            cell_boundary = h3.cell_to_boundary(h3_id)
             if cell_boundary:
                 filtered_boundary = fix_h3_antimeridian_cells(cell_boundary)
-                # Reverse lat/lon to lon/lat for GeoJSON compatibility
                 reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
                 cell_polygon = Polygon(reversed_boundary)
-                geometries.append(cell_polygon)
-                
-                # Prepare properties
-                props = {"h3": data["h3"]}
-                props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-                properties.append(convert_numpy_types(props))
-        
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        return gdf
-    
-    elif output_format.lower() == "parquet":
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'parquet' output format")
-        
-        # Create GeoDataFrame first, then save it as geoparquet
-        geometries = []
-        properties = []
-        
-        for data in tqdm(h3_data, desc="Converting to GeoParquet format", unit=" cells"):
-            cell_boundary = h3.cell_to_boundary(data["h3"])
-            if cell_boundary:
-                filtered_boundary = fix_h3_antimeridian_cells(cell_boundary)
-                # Reverse lat/lon to lon/lat for GeoJSON compatibility
-                reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
-                cell_polygon = Polygon(reversed_boundary)
-                geometries.append(cell_polygon)
-                
-                # Prepare properties
-                props = {"h3": data["h3"]}
-                props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-                properties.append(convert_numpy_types(props))
-        
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        
-        # Save to file and return the file path
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2h3.parquet"
-        
-        gdf.to_parquet(output_path)
-        
-        print(f"Output saved as {output_path}")
-        return output_path
-    
-    elif output_format.lower() in ["shapefile", "shp"]:
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'shapefile' output format")
-        
-        # Create GeoDataFrame first, then save it as shapefile
-        geometries = []
-        properties = []
-        
-        for data in tqdm(h3_data, desc="Converting to Shapefile format", unit=" cells"):
-            cell_boundary = h3.cell_to_boundary(data["h3"])
-            if cell_boundary:
-                filtered_boundary = fix_h3_antimeridian_cells(cell_boundary)
-                # Reverse lat/lon to lon/lat for GeoJSON compatibility
-                reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
-                cell_polygon = Polygon(reversed_boundary)
-                geometries.append(cell_polygon)
-                
-                # Prepare properties
-                props = {"h3": data["h3"]}
-                props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-                properties.append(convert_numpy_types(props))
-        
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        
-        # Save to file and return the file path
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2h3.shp"
-        
-        gdf.to_file(output_path, driver="ESRI Shapefile")
-        
-        print(f"Output saved as {output_path}")
-        return output_path
-    
-    elif output_format.lower() in ["gpkg", "geopackage"]:
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'gpkg' output format")
-        
-        # Create GeoDataFrame first, then save it as geopackage
-        geometries = []
-        properties = []
-        
-        for data in tqdm(h3_data, desc="Converting to GeoPackage format", unit=" cells"):
-            cell_boundary = h3.cell_to_boundary(data["h3"])
-            if cell_boundary:
-                filtered_boundary = fix_h3_antimeridian_cells(cell_boundary)
-                # Reverse lat/lon to lon/lat for GeoJSON compatibility
-                reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
-                cell_polygon = Polygon(reversed_boundary)
-                geometries.append(cell_polygon)
-                
-                # Prepare properties
-                props = {"h3": data["h3"]}
-                props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-                properties.append(convert_numpy_types(props))
-        
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        
-        # Save to file and return the file path
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2h3.gpkg"
-        
-        gdf.to_file(output_path, driver="GPKG")
-        
-        print(f"Output saved as {output_path}")
-        return output_path
+                num_edges = 6
+                if h3.is_pentagon(h3_id):
+                    num_edges = 5
+                base_props = geodesic_dggs_to_geoseries(
+                    "h3", h3_id, resolution, cell_polygon, num_edges
+                )
+                band_properties = {f"band_{i + 1}": values[i] for i in range(band_count)}
+                base_props.update(convert_numpy_types(band_properties))
+                properties.append(base_props)
+    if not GEOPANDAS_AVAILABLE:
+        if output_format is None or output_format.lower() == "gpd":
+            raise ImportError("geopandas is required for GeoDataFrame output")
+    gdf = gpd.GeoDataFrame(properties, geometry="geometry", crs="EPSG:4326")
 
-    # Default: Create the GeoJSON-like structure
-    h3_features = []
-    for data in tqdm(h3_data, desc="Converting to GeoJSON", unit=" cells"):
-        cell_boundary = h3.cell_to_boundary(data["h3"])
-        if cell_boundary:
-            filtered_boundary = fix_h3_antimeridian_cells(cell_boundary)
-            # Reverse lat/lon to lon/lat for GeoJSON compatibility
-            reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
-            cell_polygon = Polygon(reversed_boundary)
-            num_edges = 6
-            if h3.is_pentagon(data["h3"]):
-                num_edges = 5
-
-            h3_feature = geodesic_dggs_to_feature(
-                "h3", data["h3"], resolution, cell_polygon, num_edges
-            )
-
-            band_properties = {
-                f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)
-            }
-            h3_feature["properties"].update(convert_numpy_types(band_properties))
-            h3_features.append(h3_feature)
-
-    geojson_data = {
-        "type": "FeatureCollection",
-        "features": h3_features,
-    }
-    
-    # For geojson format, save to file and return the file path
-    if output_format and output_format.lower() == "geojson":
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2h3.geojson"
-        
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(geojson_data, f)
-        
-        print(f"Output saved as {output_path}")
-        return output_path
-    
-    # For geojson_dict format, return the geojson_data as a Python dict
-    elif output_format and output_format.lower() == "geojson_dict":
-        return geojson_data
-
-    # If output_format is not recognized, raise an error
-    elif output_format is not None:
-        raise ValueError(f"Unknown output_format: {output_format}")
-    
-    # Default: Return the geojson_data as a Python dict (legacy behavior, but now only if output_format is None)
-    return geojson_data
+    # Use centralized output utility
+    base_name = os.path.splitext(os.path.basename(raster_path))[0]
+    output_path = None
+    if output_format is not None:
+        ext_map = {
+            "csv": f"{base_name}2h3.csv",
+            "parquet": f"{base_name}2h3.parquet",
+            "shapefile": f"{base_name}2h3.shp",
+            "shp": f"{base_name}2h3.shp",
+            "gpkg": f"{base_name}2h3.gpkg",
+            "geopackage": f"{base_name}2h3.gpkg",
+            "geojson": f"{base_name}2h3.geojson",
+        }
+        fmt = output_format.lower()
+        output_path = ext_map.get(fmt)
+    return convert_to_output_format(gdf, output_format, output_path)
 
 
 def raster2h3_cli():

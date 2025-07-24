@@ -23,7 +23,7 @@ import pandas as pd
 import geopandas as gpd
 from vgrid.dggs import tilecode
 from vgrid.dggs import mercantile
-from vgrid.generator.settings import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_feature, graticule_dggs_to_geoseries
 from vgrid.conversion.dggscompact.dggscompact import tilecodecompact
 from vgrid.utils.geometry import (
     check_predicate,
@@ -31,31 +31,11 @@ from vgrid.utils.geometry import (
     shortest_polyline_distance,
     shortest_polygon_distance,
 )
-
-
-def validate_tilecode_resolution(resolution):
-    """
-    Validate that Tilecode resolution is in the valid range [0..29] (0=coarsest, 29=finest).
-
-    Args:
-        resolution (int): Resolution value to validate
-
-    Returns:
-        int: Validated resolution value
-
-    Raises:
-        ValueError: If resolution is not in range [0..29]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-
-    if resolution < 0 or resolution > 29:
-        raise ValueError(f"Resolution must be in range [0..29], got {resolution}")
-
-    return resolution
+from vgrid.utils.io import (
+    validate_tilecode_resolution,
+    process_input_data_vector,
+    convert_to_output_format,
+)
 
 
 def point2tilecode(
@@ -67,6 +47,7 @@ def point2tilecode(
     topology=False,
     include_properties=True,
     all_points=None,
+    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert a point geometry to a Tilecode grid cell.
@@ -112,12 +93,18 @@ def point2tilecode(
                 [min_lon, min_lat],
             ]
         )
-        tilecode_feature = graticule_dggs_to_feature(
-            "tilecode", tilecode_id, resolution, cell_polygon
-        )
-        if include_properties and feature_properties:
-            tilecode_feature["properties"].update(feature_properties)
-        tilecode_features.append(tilecode_feature)
+        if as_geoseries:
+            tilecode_feature = graticule_dggs_to_geoseries("tilecode", tilecode_id, resolution, cell_polygon)
+            if include_properties and feature_properties:
+                tilecode_feature.update(feature_properties)
+            tilecode_features.append(tilecode_feature)
+        else:
+            tilecode_feature = graticule_dggs_to_feature(
+                "tilecode", tilecode_id, resolution, cell_polygon
+            )
+            if include_properties and feature_properties:
+                tilecode_feature["properties"].update(feature_properties)
+            tilecode_features.append(tilecode_feature)
     return tilecode_features
 
 
@@ -130,6 +117,7 @@ def polyline2tilecode(
     topology=False,
     include_properties=True,
     all_polylines=None,
+    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert line geometries (LineString, MultiLineString) to Tilecode grid cells.
@@ -176,7 +164,9 @@ def polyline2tilecode(
         for tilecode_id in tilecode_ids:
             match = re.match(r"z(\d+)x(\d+)y(\d+)", tilecode_id)
             if not match:
-                raise ValueError("Invalid tilecode output_format. Expected output_format: 'zXxYyZ'")
+                raise ValueError(
+                    "Invalid tilecode output_format. Expected output_format: 'zXxYyZ'"
+                )
             cell_resolution = int(match.group(1))
             z = int(match.group(1))
             x = int(match.group(2))
@@ -195,13 +185,19 @@ def polyline2tilecode(
                     ]
                 )
                 if cell_polygon.intersects(polyline):
-                    tilecode_feature = graticule_dggs_to_feature(
-                        "tilecode", tilecode_id, cell_resolution, cell_polygon
-                    )
-                    if feature_properties:
-                        tilecode_feature["properties"].update(feature_properties)
-                    tilecode_features.append(tilecode_feature)
-    if compact:
+                    if as_geoseries:
+                        tilecode_feature = graticule_dggs_to_geoseries("tilecode", tilecode_id, cell_resolution, cell_polygon)
+                        if feature_properties:
+                            tilecode_feature.update(feature_properties)
+                        tilecode_features.append(tilecode_feature)
+                    else:
+                        tilecode_feature = graticule_dggs_to_feature(
+                            "tilecode", tilecode_id, cell_resolution, cell_polygon
+                        )
+                        if feature_properties:
+                            tilecode_feature["properties"].update(feature_properties)
+                        tilecode_features.append(tilecode_feature)
+    if compact and not as_geoseries:
         tilecode_geojson = {"type": "FeatureCollection", "features": tilecode_features}
         return tilecodecompact(tilecode_geojson)["features"]
     return tilecode_features
@@ -216,6 +212,7 @@ def polygon2tilecode(
     topology=False,
     include_properties=True,
     all_polygons=None,
+    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert polygon geometries (Polygon, MultiPolygon) to Tilecode grid cells.
@@ -262,7 +259,9 @@ def polygon2tilecode(
         for tilecode_id in tilecode_ids:
             match = re.match(r"z(\d+)x(\d+)y(\d+)", tilecode_id)
             if not match:
-                raise ValueError("Invalid tilecode output_format. Expected output_format: 'zXxYyZ'")
+                raise ValueError(
+                    "Invalid tilecode output_format. Expected output_format: 'zXxYyZ'"
+                )
             cell_resolution = int(match.group(1))
             z = int(match.group(1))
             x = int(match.group(2))
@@ -281,13 +280,19 @@ def polygon2tilecode(
                     ]
                 )
                 if check_predicate(cell_polygon, polygon, predicate):
-                    tilecode_feature = graticule_dggs_to_feature(
-                        "tilecode", tilecode_id, cell_resolution, cell_polygon
-                    )
-                    if include_properties and feature_properties:
-                        tilecode_feature["properties"].update(feature_properties)
-                    tilecode_features.append(tilecode_feature)
-    if compact:
+                    if as_geoseries:
+                        tilecode_feature = graticule_dggs_to_geoseries("tilecode", tilecode_id, cell_resolution, cell_polygon)
+                        if include_properties and feature_properties:
+                            tilecode_feature.update(feature_properties)
+                        tilecode_features.append(tilecode_feature)
+                    else:
+                        tilecode_feature = graticule_dggs_to_feature(
+                            "tilecode", tilecode_id, cell_resolution, cell_polygon
+                        )
+                        if include_properties and feature_properties:
+                            tilecode_feature["properties"].update(feature_properties)
+                        tilecode_features.append(tilecode_feature)
+    if compact and not as_geoseries:
         tilecode_geojson = {"type": "FeatureCollection", "features": tilecode_features}
         return tilecodecompact(tilecode_geojson)["features"]
     return tilecode_features
@@ -301,6 +306,7 @@ def geometry2tilecode(
     compact=False,
     topology=False,
     include_properties=True,
+    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert a list of geometries to Tilecode grid cells.
@@ -377,6 +383,7 @@ def geometry2tilecode(
                     topology,
                     include_properties,
                     all_points,  # Pass all points for topology preservation
+                    as_geoseries=as_geoseries,
                 )
             )
         elif geom.geom_type == "MultiPoint":
@@ -391,6 +398,7 @@ def geometry2tilecode(
                         topology,
                         include_properties,
                         all_points,  # Pass all points for topology preservation
+                        as_geoseries=as_geoseries,
                     )
                 )
         elif geom.geom_type in ("LineString", "MultiLineString"):
@@ -404,6 +412,7 @@ def geometry2tilecode(
                     topology,
                     include_properties,
                     all_polylines,  # Pass all polylines for topology preservation
+                    as_geoseries=as_geoseries,
                 )
             )
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
@@ -417,8 +426,12 @@ def geometry2tilecode(
                     topology,
                     include_properties,
                     all_polygons=all_polygons,  # Pass all polygons for topology preservation
+                    as_geoseries=as_geoseries,
                 )
             )
+    if as_geoseries:
+        import geopandas as gpd
+        return gpd.GeoDataFrame(tilecode_features, geometry="geometry", crs="EPSG:4326")
     return {"type": "FeatureCollection", "features": tilecode_features}
 
 
@@ -519,198 +532,27 @@ def vector2tilecode(
     include_properties=True,
     **kwargs,
 ):
-    """
-    Convert vector data to Tilecode grid cells from various input formats.
-
-    Args:
-        data: File path, URL, DataFrame, GeoJSON dict, or Shapely geometry
-        resolution (int): Tilecode resolution [0..29]
-        compact (bool): Enable Tilecode compact mode for polygons (default: False)
-        output_format (str): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
-        output_path (str): Output file path (optional)
-        include_properties (bool): If False, do not include original feature properties. (default: True)
-        **kwargs: Additional arguments passed to geopandas read functions
-    Returns:
-        dict or str: Output in the specified output_format
-    """
-    if hasattr(data, "geometry") and hasattr(data, "columns"):
-        result = geodataframe2tilecode(
-            data, resolution, predicate, compact, topology, include_properties
-        )
-    elif isinstance(data, pd.DataFrame):
-        result = dataframe2tilecode(
-            data, resolution, predicate, compact, topology, include_properties
-        )
-    elif hasattr(data, "geom_type") or (
-        isinstance(data, list) and len(data) > 0 and hasattr(data[0], "geom_type")
-    ):
-        result = geometry2tilecode(
-            data, resolution, None, predicate, compact, topology, include_properties
-        )
-    elif isinstance(data, dict) and "type" in data:
-        try:
-            gdf = gpd.GeoDataFrame.from_features(data["features"])
-            result = geodataframe2tilecode(
-                gdf, resolution, predicate, compact, topology, include_properties
-            )
-        except Exception as e:
-            raise ValueError(f"Failed to convert GeoJSON to GeoDataFrame: {str(e)}")
-    elif isinstance(data, str):
-        try:
-            gdf = gpd.read_file(data, **kwargs)
-            result = geodataframe2tilecode(
-                gdf, resolution, predicate, compact, topology, include_properties
-            )
-        except Exception as e:
-            raise ValueError(f"Failed to read file/URL {data}: {str(e)}")
-    else:
-        raise ValueError(f"Unsupported input type: {type(data)}")
+    # Always convert input to GeoDataFrame first
+    gdf = process_input_data_vector(data, **kwargs)
+    geometries = list(gdf.geometry)
+    properties_list = [row.drop(labels=["geometry"]).to_dict() for idx, row in gdf.iterrows()]
+    as_geoseries = output_format in ["gpd", "geopandas"]
+    result = geometry2tilecode(
+        geometries,
+        resolution,
+        properties_list,
+        predicate,
+        compact,
+        topology,
+        include_properties,
+        as_geoseries=as_geoseries,
+    )
     return convert_to_output_format(result, output_format, output_path)
-
-
-def convert_to_output_format(result, output_format, output_path=None):
-    """
-    Convert Tilecode result to specified output output_format.
-    """
-    # If output_format is None, return a list of dicts: tilecode id and properties
-    if output_format is None:
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        out = []
-        for feat in result["features"]:
-            d = {"tilecode": feat["properties"].get("tilecode")}
-            d.update({k: v for k, v in feat["properties"].items() if k != "tilecode"})
-            out.append(d)
-        return out
-
-    # If output_format is 'geojson_dict', return the FeatureCollection dict
-    if output_format == "geojson_dict":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        return result
-
-    # If output_format is 'geojson', save to file and return the path
-    if output_format == "geojson":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        import json
-        if output_path:
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return output_path
-        else:
-            with open("vector2tilecode.geojson", "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return "vector2tilecode.geojson"
-
-    # Otherwise, handle as before (gpkg, parquet, csv, shapefile)
-    # Check if result has features
-    if not result or "features" not in result or not result["features"]:
-        print("Warning: No features found in result. This may happen when:")
-        print("  - Using 'within' predicate with coarse resolution (cells too large)")
-        print("  - Using 'largest_overlap' predicate with no cells having >50% overlap")
-        print("  - Input geometry is invalid or empty")
-        print("Suggestions:")
-        print("  - Try a finer resolution (higher number)")
-        print("  - Use 'intersect' or 'centroid_within' predicate instead")
-        print("  - Check that input geometry is valid")
-        raise ValueError("No features found in result")
-    
-    # First convert GeoJSON result to GeoDataFrame
-    try:
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
-
-        # Set CRS to WGS84 (EPSG:4326) since Tilecode uses WGS84 coordinates
-        gdf.set_crs(epsg=4326, inplace=True)
-        
-        # Ensure the geometry column is set as the active geometry column
-        if 'geometry' in gdf.columns:
-            gdf.set_geometry('geometry', inplace=True)
-        else:
-            # If no geometry column found, try to identify it
-            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
-            if geom_cols:
-                gdf.set_geometry(geom_cols[0], inplace=True)
-            else:
-                raise ValueError("No geometry column found in GeoDataFrame")
-        
-        # Verify the GeoDataFrame has valid geometry
-        if gdf.empty:
-            raise ValueError("GeoDataFrame is empty")
-        
-        if not gdf.geometry.is_valid.all():
-            print("Warning: Some geometries are invalid")
-    
-    except Exception as e:
-        print(f"Error creating GeoDataFrame: {str(e)}")
-        print(f"Result features count: {len(result['features']) if 'features' in result else 0}")
-        if 'features' in result and result['features']:
-            print(f"First feature: {result['features'][0]}")
-        raise
-
-    if output_format.lower() == "geojson":
-        if output_path:
-            import json
-
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return output_path
-        else:
-            return result  # Already in GeoJSON output_format
-
-    elif output_format.lower() == "gpkg":
-        if output_path:
-            gdf.to_file(output_path, driver="GPKG")
-            return output_path
-        else:
-            gdf.to_file("vector2tilecode.gpkg", driver="GPKG")
-            return "vector2tilecode.gpkg"
-
-    elif output_format.lower() == "parquet":
-        if output_path:
-            gdf.to_parquet(output_path, index=False)
-            return output_path
-        else:
-            gdf.to_parquet("vector2tilecode.parquet", index=False)
-            return "vector2tilecode.parquet"
-
-    elif output_format.lower() == "csv":
-        if not output_path:
-            output_path = "vector2tilecode.csv"
-        gdf.to_csv(output_path, index=False)
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    elif output_format.lower() == "shapefile":
-        if output_path:
-            gdf.to_file(output_path, driver="ESRI Shapefile")
-            return output_path
-        else:
-            gdf.to_file("vector2tilecode.shp", driver="ESRI Shapefile")
-            return "vector2tilecode.shp"
-
-    else:
-        raise ValueError(
-            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
-        )
 
 
 def vector2tilecode_cli():
     """
     Command-line interface for vector2tilecode conversion.
-
-    Usage:
-        python vector2tilecode.py -i input.shp -r 10 -c -f geojson -o output.geojson
-
-    Arguments:
-        -i, --input: Input file path or URL
-        -r, --resolution: Tilecode resolution [0..29]
-        -c, --compact: Enable Tilecode compact mode
-        -p, --predicate: Spatial predicate (intersect, within, centroid_within, largest_overlap)
-        -t, --topology: Enable topology preserving mode
-        -np, --no-props: Do not include original feature properties
-        -f, --output_format: Output output_format (geojson, gpkg, parquet, csv, shapefile)
-        -o, --output: Output file path
     """
     parser = argparse.ArgumentParser(
         description="Convert vector data to Tilecode grid cells"
@@ -731,13 +573,13 @@ def vector2tilecode_cli():
         help="Spatial predicate: intersect, within, centroid_within, largest_overlap for polygons",
     )
     parser.add_argument(
-        "-t", "--topology", action="store_true", help="Enable topology preserving mode"
-    )
-    parser.add_argument(
         "-c",
         "--compact",
         action="store_true",
         help="Enable Tilecode compact mode for polygons",
+    )
+    parser.add_argument(
+        "-t", "--topology", action="store_true", help="Enable topology preserving mode"
     )
     parser.add_argument(
         "-np",
@@ -750,8 +592,18 @@ def vector2tilecode_cli():
         "-f",
         "--output_format",
         default="geojson",
-        choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output output_format (default: geojson)",
+        choices=[
+            "geojson",
+            "geojson_dict",
+            "gpkg",
+            "parquet",
+            "csv",
+            "shapefile",
+            "gpd",
+            "geopandas",
+            None,
+        ],
+        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts, 'gpd' or 'geopandas' for GeoDataFrame.",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
@@ -769,6 +621,8 @@ def vector2tilecode_cli():
         "parquet",
         "csv",
         "shapefile",
+        "gpd",
+        "geopandas",
     ]:
         extensions = {
             "geojson": ".geojson",
@@ -779,7 +633,7 @@ def vector2tilecode_cli():
         }
         output_path = f"vector2tilecode{extensions.get(args.output_format, '')}"
     try:
-        vector2tilecode(
+        result = vector2tilecode(
             data,
             args.resolution,
             predicate=args.predicate,
@@ -789,7 +643,13 @@ def vector2tilecode_cli():
             output_path=output_path,
             include_properties=args.include_properties,
         )
-        if output_path:
+        if args.output_format == "geojson":
+            print(f"Output saved to {result}")
+        elif args.output_format == "geojson_dict":
+            print(f"GeoJSON dict generated with {len(result['features'])} features.")
+        elif args.output_format is None:
+            print(f"List of {len(result)} Tilecode cell dicts returned.")
+        elif output_path:
             print(f"Output saved to {output_path}")
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)

@@ -9,12 +9,12 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.eaggr import Eaggr
     from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.generator.settings import fix_isea4t_wkt, fix_isea4t_antimeridian_cells
+    from vgrid.utils.geometry import fix_isea4t_wkt, fix_isea4t_antimeridian_cells
     isea4t_dggs = Eaggr(Model.ISEA4T)
 
-from vgrid.generator.settings import (
+from vgrid.utils.geometry import (
     geodesic_dggs_to_feature,
-    fix_isea4t_antimeridian_cells,
+    isea4t_cell_to_polygon,
 )
 
 

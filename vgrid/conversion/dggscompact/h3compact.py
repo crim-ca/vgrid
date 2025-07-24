@@ -1,101 +1,42 @@
-import geopandas as gpd
-from shapely.geometry import Polygon
+"""
+h3compact.py - H3 Cell Compaction and Expansion Utilities
+
+This module provides functions and command-line interfaces for compacting and expanding (uncompacting) H3 cells.
+It supports flexible input and output formats, including file paths (GeoJSON, Shapefile, CSV, Parquet),
+GeoDataFrames, lists of cell IDs, and GeoJSON dictionaries. Outputs can be written to various formats or
+returned as Python objects. The main functions are:
+
+- h3compact: Compact a set of H3 cells to their minimal covering set.
+- h3expand: Expand (uncompact) H3 cells to a specified resolution.
+- h3compact_cli: Command-line interface for compaction.
+- h3expand_cli: Command-line interface for expansion.
+
+Dependencies: geopandas, pandas, shapely, h3, vgrid DGGS.
+"""
+import os
 import argparse
+from shapely.geometry import Polygon
+import geopandas as gpd
 import h3
 from vgrid.generator.h3grid import fix_h3_antimeridian_cells
-
-def _read_input_to_gdf(input_data, input_format=None, id_field=None):
-    """
-    Utility to read input data into a GeoDataFrame.
-    input_data: file path, URL, dict, or GeoDataFrame
-    input_format: None, 'geojson', 'shapefile', 'gpkg', 'parquet', etc.
-    """
-    if isinstance(input_data, gpd.GeoDataFrame):
-        gdf = input_data
-    elif input_format is None:
-        # Assume dict (GeoJSON-like)
-        if isinstance(input_data, dict):
-            gdf = gpd.GeoDataFrame.from_features(input_data["features"])
-        else:
-            # Try to read as file
-            gdf = gpd.read_file(input_data)
-    else:
-        if input_format in ["geojson", "geojson_dict"]:
-            if isinstance(input_data, dict):
-                gdf = gpd.GeoDataFrame.from_features(input_data["features"])
-            else:
-                gdf = gpd.read_file(input_data)
-        elif input_format in ["shapefile", "gpkg", "parquet", "csv"]:
-            gdf = gpd.read_file(input_data)
-        else:
-            raise ValueError(f"Unsupported input_format: {input_format}")
-    if id_field and id_field not in gdf.columns:
-        raise ValueError(f"ID field '{id_field}' not found in input data.")
-    return gdf
-
-
-def _output_gdf(gdf, output_format=None, output_path=None):
-    """
-    Utility to output a GeoDataFrame in various formats.
-    output_format: None, 'csv', 'geojson', 'shapefile', 'gpd', 'geojson_dict', 'gpkg', 'parquet'
-    output_path: if provided, write to file
-    """
-    if output_format is None:
-        # Return list of dicts (attributes + geometry as WKT)
-        return gdf.to_dict(orient="records")
-    elif output_format in ["gpd", "geopandas"]:
-        return gdf
-    elif output_format == "csv":
-        if output_path:
-            gdf.to_csv(output_path, index=False)
-            return output_path
-        else:
-            return gdf.to_csv(index=False)
-    elif output_format in ["geojson", "geojson_dict"]:
-        geojson = gdf.__geo_interface__
-        if output_path:
-            import json
-            with open(output_path, "w") as f:
-                json.dump(geojson, f, indent=2)
-            return output_path
-        else:
-            return geojson
-    elif output_format == "shapefile":
-        if not output_path:
-            output_path = "output.shp"
-        gdf.to_file(output_path, driver="ESRI Shapefile")
-        return output_path
-    elif output_format == "gpkg":
-        if not output_path:
-            output_path = "output.gpkg"
-        gdf.to_file(output_path, driver="GPKG")
-        return output_path
-    elif output_format == "parquet":
-        if not output_path:
-            output_path = "output.parquet"
-        gdf.to_parquet(output_path)
-        return output_path
-    else:
-        raise ValueError(f"Unsupported output_format: {output_format}")
+from vgrid.utils.geometry import geodesic_dggs_to_geoseries
+from vgrid.utils.io import process_input_data_compact, convert_to_output_format, validate_h3_resolution
 
 
 def h3compact(
     input_data,
     h3_id=None,
-    input_format=None,
     output_format=None,
-    output_path=None,
 ):
     """
     Compact H3 cells. Flexible input/output format.
-    input_data: file path, URL, or dict
-    input_format: None, 'geojson', 'shapefile', etc.
-    output_format: None, 'csv', 'geojson', 'shapefile', 'gpd', 'geojson_dict', 'gpkg', 'parquet'
-    output_path: if provided, write output to this path
+    input_data: file path, URL, dict, GeoDataFrame, or list of cell IDs
+    output_format: None, 'csv', 'geojson', 'shapefile', 'gpd', 'geojson_dict', 'gpkg', 'geoparquet'
+    Output is always written to the current directory if file-based.
     """
-    if not h3_id:
+    if h3_id is None:
         h3_id = "h3"
-    gdf = _read_input_to_gdf(input_data, input_format, h3_id)
+    gdf = process_input_data_compact(input_data, h3_id)
     h3_ids = gdf[h3_id].drop_duplicates().tolist()
     if not h3_ids:
         print(f"No H3 IDs found in <{h3_id}> field.")
@@ -107,10 +48,10 @@ def h3compact(
     if not h3_ids_compact:
         return None
     # Build output GeoDataFrame
-    features = []
+    rows = []
     for h3_id_compact in h3_ids_compact:
         cell_boundary = h3.cell_to_boundary(h3_id_compact)
-        if cell_boundary:
+        try:
             filtered_boundary = fix_h3_antimeridian_cells(cell_boundary)
             reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
             cell_polygon = Polygon(reversed_boundary)
@@ -118,52 +59,80 @@ def h3compact(
             num_edges = 6
             if h3.is_pentagon(h3_id_compact):
                 num_edges = 5
-            feature = {
-                "h3": h3_id_compact,
-                "resolution": cell_resolution,
-                "num_edges": num_edges,
-                "geometry": cell_polygon,
-            }
-            features.append(feature)
-    out_gdf = gpd.GeoDataFrame(features, geometry="geometry")
-    return _output_gdf(out_gdf, output_format, output_path)
+            row = geodesic_dggs_to_geoseries(
+                "h3", h3_id_compact, cell_resolution, cell_polygon, num_edges
+            )
+            rows.append(row)
+        except Exception:
+            continue
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+
+    # If output_format is file-based, set output_path as just the filename in current directory
+    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
+    output_path = None
+    if output_format in file_formats:
+        ext_map = {
+            "csv": ".csv",
+            "geojson": ".geojson",
+            "shapefile": ".shp",
+            "gpkg": ".gpkg",
+            "parquet": ".parquet",
+            "geoparquet": ".parquet",
+        }
+        ext = ext_map.get(output_format, "")
+        if isinstance(input_data, str):
+            base = os.path.splitext(os.path.basename(input_data))[0]
+            output_path = f"{base}_h3_compacted{ext}"
+        else:
+            output_path = f"h3_compacted{ext}"
+
+    return convert_to_output_format(out_gdf, output_format, output_path)
 
 
 def h3compact_cli():
     """
     Command-line interface for h3compact with flexible input/output.
     """
-    parser = argparse.ArgumentParser(description="Compact H3")
+    parser = argparse.ArgumentParser(description="H3 Compact")
     parser.add_argument(
-        "-geojson",
-        "--geojson",
+        "-i",
+        "--input",
         type=str,
         required=True,
-        help="Input H3 in GeoJSON file path or URL",
+        help="Input H3 (GeoJSON, Shapefile, CSV, Parquet, or pickled GeoDataFrame .gpd/.geopandas)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="H3 ID field")
-    parser.add_argument("--input-format", type=str, default=None, help="Input format (geojson, shapefile, gpkg, parquet, csv)")
-    parser.add_argument("--output-format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, parquet)")
-    parser.add_argument("--output-path", type=str, default=None, help="Output file path (if writing to file)")
+    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
 
     args = parser.parse_args()
-    geojson = args.geojson
+    input_data = args.input
     cellid = args.cellid
-    input_format = args.input_format
     output_format = args.output_format
-    output_path = args.output_path
 
     result = h3compact(
-        geojson,
+        input_data,
         h3_id=cellid,
-        input_format=input_format,
         output_format=output_format,
-        output_path=output_path,
     )
     if output_format is None:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "parquet"]:
-        print(f"Output written to {output_path or 'stdout'}")
+    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
+        if isinstance(input_data, str):
+            base = os.path.splitext(os.path.basename(input_data))[0]
+            ext_map = {
+                "csv": ".csv",
+                "geojson": ".geojson",
+                "geojson_dict": ".geojson",
+                "shapefile": ".shp",
+                "gpkg": ".gpkg",
+                "parquet": ".parquet",
+                "geoparquet": ".parquet",
+            }
+            ext = ext_map.get(output_format, "")
+            output = f"{base}_h3_compacted{ext}"
+        else:
+            output = f"h3_compacted{ext_map.get(output_format, '')}"
+        print(f"Output written to {output}")
     elif output_format in ["gpd", "geopandas"]:
         print(result)
     else:
@@ -174,21 +143,19 @@ def h3expand(
     input_data,
     resolution,
     h3_id=None,
-    input_format=None,
     output_format=None,
-    output_path=None,
 ):
     """
     Expand (uncompact) H3 cells to a target resolution. Flexible input/output format.
-    input_data: file path, URL, or dict
+    input_data: file path, URL, dict, GeoDataFrame, or list of cell IDs
     resolution: target H3 resolution (int)
-    input_format: None, 'geojson', 'shapefile', etc.
-    output_format: None, 'csv', 'geojson', 'shapefile', 'gpd', 'geojson_dict', 'gpkg', 'parquet'
-    output_path: if provided, write output to this path
+    output_format: None, 'csv', 'geojson', 'shapefile', 'gpd', 'geojson_dict', 'gpkg', 'parquet', 'geoparquet'
+    Output is always written to the current directory if file-based.
     """
-    if not h3_id:
+    if h3_id is None:
         h3_id = "h3"
-    gdf = _read_input_to_gdf(input_data, input_format, h3_id)
+    resolution = validate_h3_resolution(resolution)
+    gdf = process_input_data_compact(input_data, h3_id)
     h3_ids = gdf[h3_id].drop_duplicates().tolist()
     if not h3_ids:
         print(f"No H3 IDs found in <{h3_id}> field.")
@@ -204,10 +171,10 @@ def h3expand(
     if not h3_ids_expand:
         return None
     # Build output GeoDataFrame
-    features = []
+    rows = []
     for h3_id_expand in h3_ids_expand:
         cell_boundary = h3.cell_to_boundary(h3_id_expand)
-        if cell_boundary:
+        try:
             filtered_boundary = fix_h3_antimeridian_cells(cell_boundary)
             reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
             cell_polygon = Polygon(reversed_boundary)
@@ -215,12 +182,90 @@ def h3expand(
             num_edges = 6
             if h3.is_pentagon(h3_id_expand):
                 num_edges = 5
-            feature = {
-                "h3": h3_id_expand,
-                "resolution": cell_resolution,
-                "num_edges": num_edges,
-                "geometry": cell_polygon,
+            row = geodesic_dggs_to_geoseries(
+                "h3", h3_id_expand, cell_resolution, cell_polygon, num_edges
+            )
+            rows.append(row)
+        except Exception:
+            continue
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+
+    # If output_format is file-based, set output_path as just the filename in current directory
+    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
+    output_path = None
+    if output_format in file_formats:
+        ext_map = {
+            "csv": ".csv",
+            "geojson": ".geojson",
+            "shapefile": ".shp",
+            "gpkg": ".gpkg",
+            "parquet": ".parquet",
+            "geoparquet": ".parquet",
+        }
+        ext = ext_map.get(output_format, "")
+        if isinstance(input_data, str):
+            base = os.path.splitext(os.path.basename(input_data))[0]
+            output_path = f"{base}_h3_expanded{ext}"
+        else:
+            output_path = f"h3_expanded{ext}"
+
+    return convert_to_output_format(out_gdf, output_format, output_path)
+
+
+def h3expand_cli():
+    """
+    Command-line interface for h3expand with flexible input/output.
+    """
+    parser = argparse.ArgumentParser(description="H3 Expand (Uncompact)")
+    parser.add_argument(
+        "-i",
+        "--input",
+        type=str,
+        required=True,
+        help="Input H3 (GeoJSON, Shapefile, CSV, Parquet, or pickled GeoDataFrame .gpd/.geopandas)",
+    )
+    parser.add_argument(
+        "-r",
+        "--resolution",
+        type=int,
+        required=True,
+        help="Target H3 resolution to expand to (must be greater than input cells)",
+    )
+    parser.add_argument("-cellid", "--cellid", type=str, help="H3 ID field")
+    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+
+    args = parser.parse_args()
+    input_data = args.input
+    resolution = args.resolution
+    cellid = args.cellid
+    output_format = args.output_format
+
+    result = h3expand(
+        input_data,
+        resolution,
+        h3_id=cellid,
+        output_format=output_format,
+    )
+    if output_format is None:
+        print(result)
+    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
+        if isinstance(input_data, str):
+            base = os.path.splitext(os.path.basename(input_data))[0]
+            ext_map = {
+                "csv": ".csv",
+                "geojson": ".geojson",
+                "geojson_dict": ".geojson",
+                "shapefile": ".shp",
+                "gpkg": ".gpkg",
+                "parquet": ".parquet",
+                "geoparquet": ".parquet",
             }
-            features.append(feature)
-    out_gdf = gpd.GeoDataFrame(features, geometry="geometry")
-    return _output_gdf(out_gdf, output_format, output_path) 
+            ext = ext_map.get(output_format, "")
+            output = f"{base}_h3_expanded{ext}"
+        else:
+            output = f"h3_expanded{ext_map.get(output_format, '')}"
+        print(f"Output written to {output}")
+    elif output_format in ["gpd", "geopandas"]:
+        print(result)
+    else:
+        print("H3 expand completed.") 

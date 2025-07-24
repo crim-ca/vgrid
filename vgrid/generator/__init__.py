@@ -25,6 +25,11 @@ from .tilecodegrid import tilecodegrid, generate_grid as tilecode_generate_grid
 from .quadkeygrid import quadkeygrid, generate_grid as quadkey_generate_grid
 from .maidenheadgrid import maidenheadgrid, generate_grid as maidenhead_generate_grid, generate_grid_within_bbox as maidenhead_generate_grid_within_bbox
 from .garsgrid import garsgrid, generate_grid as gars_generate_grid, generate_grid_within_bbox as gars_generate_grid_within_bbox
+from .settings import (
+    MAX_CELLS, CHUNK_SIZE, ISEA4T_BASE_CELLS, ISEA3H_BASE_CELLS,
+    ISEA4T_RES_ACCURACY_DICT, ISEA3H_RES_ACCURACY_DICT, ISEA3H_ACCURACY_RES_DICT,
+    MGRS_GZD_LON_DICT, MGRS_GZD_LAT_DICT
+)
 
 __all__ = [
     # Main grid functions
@@ -47,4 +52,9 @@ __all__ = [
     'quadkey_generate_grid', 
     'maidenhead_generate_grid', 'maidenhead_generate_grid_within_bbox',
     'gars_generate_grid', 'gars_generate_grid_within_bbox',   
+]
+__all__ += [
+    'MAX_CELLS', 'CHUNK_SIZE', 'ISEA4T_BASE_CELLS', 'ISEA3H_BASE_CELLS',
+    'ISEA4T_RES_ACCURACY_DICT', 'ISEA3H_RES_ACCURACY_DICT', 'ISEA3H_ACCURACY_RES_DICT',
+    'MGRS_GZD_LON_DICT', 'MGRS_GZD_LAT_DICT'
 ]

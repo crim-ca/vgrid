@@ -311,3 +311,199 @@ def check_predicate(cell_polygon, input_geometry, predicate=None):
     else:
         # None or other types, default to intersects
         return cell_polygon.intersects(input_geometry)
+
+
+def fix_h3_antimeridian_cells(hex_boundary, threshold=-128):
+    if any(lon < threshold for _, lon in hex_boundary):
+        # Adjust all longitudes accordingly
+        return [(lat, lon - 360 if lon > 0 else lon) for lat, lon in hex_boundary]
+    return hex_boundary
+
+
+def fix_rhealpix_antimeridian_cells(boundary, threshold=-128):
+    if any(lon < threshold for lon, _ in boundary):
+        return [(lon - 360 if lon > 0 else lon, lat) for lon, lat in boundary]
+    return boundary
+
+def rhealpix_cell_to_polygon(cell):
+    from vgrid.dggs.rhealpixdggs.utils import my_round
+    vertices = [
+        tuple(my_round(coord, 14) for coord in vertex)
+        for vertex in cell.vertices(plane=False)
+    ]
+    if vertices[0] != vertices[-1]:
+        vertices.append(vertices[0])
+    vertices = fix_rhealpix_antimeridian_cells(vertices)
+    return Polygon(vertices)
+
+
+def fix_isea4t_wkt(isea4t_wkt):
+    coords_section = isea4t_wkt[isea4t_wkt.index("((") + 2 : isea4t_wkt.index("))")]
+    coords = coords_section.split(",")
+    if coords[0] != coords[-1]:
+        coords.append(coords[0])
+    fixed_coords = ", ".join(coords)
+    return f"POLYGON (({fixed_coords}))"
+
+
+def fix_isea4t_antimeridian_cells(isea4t_boundary, threshold=-100):
+    lon_lat = [(float(lon), float(lat)) for lon, lat in isea4t_boundary.exterior.coords]
+    if any(lon < threshold for lon, _ in lon_lat):
+        adjusted_coords = [(lon - 360 if lon > 0 else lon, lat) for lon, lat in lon_lat]
+    else:
+        adjusted_coords = lon_lat
+    return Polygon(adjusted_coords)
+
+
+def isea4t_cell_to_polygon(isea4t_cell):
+    import platform
+    if platform.system() == "Windows":
+        from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+        from vgrid.dggs.eaggr.eaggr import Eaggr
+        from vgrid.dggs.eaggr.enums.model import Model
+        isea4t_dggs = Eaggr(Model.ISEA4T)
+        cell_to_shp = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
+            isea4t_cell, ShapeStringFormat.WKT
+        )
+        cell_to_shp_fixed = fix_isea4t_wkt(cell_to_shp)
+        from shapely.wkt import loads
+        cell_polygon = loads(cell_to_shp_fixed)
+        return cell_polygon
+    else:
+        raise NotImplementedError("isea4t_cell_to_polygon is only available on Windows.")
+
+
+def isea3h_cell_to_polygon(isea3h_id):
+    import platform
+    if platform.system() == "Windows":
+        from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+        from vgrid.dggs.eaggr.eaggr import Eaggr
+        from vgrid.dggs.eaggr.enums.model import Model
+        from vgrid.utils.antimeridian import fix_polygon
+        isea3h_dggs = Eaggr(Model.ISEA3H)
+        cell_to_shape = isea3h_dggs.convert_dggs_cell_outline_to_shape_string(
+            isea3h_id, ShapeStringFormat.WKT
+        )
+        if cell_to_shape:
+            coordinates_part = cell_to_shape.replace("POLYGON ((", "").replace("))", "")
+            coordinates = []
+            for coord_pair in coordinates_part.split(","):
+                lon, lat = map(float, coord_pair.strip().split())
+                coordinates.append([lon, lat])
+            if coordinates[0] != coordinates[-1]:
+                coordinates.append(coordinates[0])
+        from shapely.geometry import Polygon
+        cell_polygon = Polygon(coordinates)
+        fixed_polygon = fix_polygon(cell_polygon)
+        return fixed_polygon
+    else:
+        raise NotImplementedError("isea3h_cell_to_polygon is only available on Windows.")
+
+
+def fix_eaggr_wkt(eaggr_wkt):
+    coords_section = eaggr_wkt[eaggr_wkt.index("((") + 2 : eaggr_wkt.index("))")]
+    coords = coords_section.split(",")
+    if coords[0] != coords[-1]:
+        coords.append(coords[0])
+    fixed_coords = ", ".join(coords)
+    return f"POLYGON (({fixed_coords}))"
+
+
+def graticule_dggs_metrics(cell_polygon):
+    from pyproj import Geod
+    geod = Geod(ellps="WGS84")
+    min_lon, min_lat, max_lon, max_lat = cell_polygon.bounds
+    center_lat = round((min_lat + max_lat) / 2, 7)
+    center_lon = round((min_lon + max_lon) / 2, 7)
+    cell_width = round(geod.line_length([min_lon, max_lon], [min_lat, min_lat]), 3)
+    cell_height = round(geod.line_length([min_lon, min_lon], [min_lat, max_lat]), 3)
+    cell_area = round(
+        abs(geod.geometry_area_perimeter(cell_polygon)[0]), 3
+    )
+    return center_lat, center_lon, cell_width, cell_height, cell_area
+
+
+def geodesic_dggs_metrics(cell_polygon, num_edges):
+    from pyproj import Geod
+    geod = Geod(ellps="WGS84")
+    cell_centroid = cell_polygon.centroid
+    center_lat = round(cell_centroid.y, 7)
+    center_lon = round(cell_centroid.x, 7)
+    cell_area = round(
+        abs(geod.geometry_area_perimeter(cell_polygon)[0]), 3
+    )
+    cell_perimeter = abs(geod.geometry_area_perimeter(cell_polygon)[1])
+    avg_edge_len = round(cell_perimeter / num_edges, 3)
+    return center_lat, center_lon, avg_edge_len, cell_area
+
+
+def graticule_dggs_to_feature(dggs_name, cell_id, resolution, cell_polygon):
+    from shapely.geometry import mapping
+    center_lat, center_lon, cell_width, cell_height, cell_area = graticule_dggs_metrics(
+        cell_polygon
+    )
+    feature = {
+        "type": "Feature",
+        "geometry": mapping(cell_polygon),
+        "properties": {
+            f"{dggs_name}": str(cell_id),
+            "resolution": resolution,
+            "center_lat": center_lat,
+            "center_lon": center_lon,
+            "cell_width": cell_width,
+            "cell_height": cell_height,
+            "cell_area": cell_area,
+        },
+    }
+    return feature
+
+
+def geodesic_dggs_to_feature(dggs_name, cell_id, resolution, cell_polygon, num_edges):
+    from shapely.geometry import mapping
+    center_lat, center_lon, avg_edge_len, cell_area = geodesic_dggs_metrics(
+        cell_polygon, num_edges
+    )
+    feature = {
+        "type": "Feature",
+        "geometry": mapping(cell_polygon),
+        "properties": {
+            f"{dggs_name}": str(cell_id),
+            "resolution": resolution,
+            "center_lat": center_lat,
+            "center_lon": center_lon,
+            "avg_edge_len": avg_edge_len,
+            "cell_area": cell_area,
+        },
+    }
+    return feature
+
+
+def graticule_dggs_to_geoseries(dggs_name, cell_id, resolution, cell_polygon):
+    center_lat, center_lon, cell_width, cell_height, cell_area = graticule_dggs_metrics(
+        cell_polygon
+    )
+    return {
+        f"{dggs_name}": str(cell_id),
+        "resolution": resolution,
+        "center_lat": center_lat,
+        "center_lon": center_lon,
+        "cell_width": cell_width,
+        "cell_height": cell_height,
+        "cell_area": cell_area,
+        "geometry": cell_polygon,
+    }
+
+
+def geodesic_dggs_to_geoseries(dggs_name, cell_id, resolution, cell_polygon, num_edges):
+    center_lat, center_lon, avg_edge_len, cell_area = geodesic_dggs_metrics(
+        cell_polygon, num_edges
+    )
+    return {
+        f"{dggs_name}": str(cell_id),
+        "resolution": resolution,
+        "center_lat": center_lat,
+        "center_lon": center_lon,
+        "avg_edge_len": avg_edge_len,
+        "cell_area": cell_area,
+        "geometry": cell_polygon,
+    }

@@ -27,9 +27,9 @@ import numpy as np
 from math import cos, radians
 from tqdm import tqdm
 from vgrid.stats.qtmstats import qtm_metrics
-from vgrid.generator.settings import geodesic_dggs_to_feature
 from vgrid.conversion.latlon2dggs import latlon2qtm
 from vgrid.dggs.qtm import constructGeometry, qtm_id_to_facet
+from vgrid.utils.io import convert_to_output_format
 
 # Optional imports for additional output formats
 try:
@@ -140,129 +140,37 @@ def raster2qtm(raster_path, resolution=None, output_format=None):
                 }
             )
 
-    # Handle different output formats
-    if output_format is None:
-        return qtm_data
-
-    elif isinstance(output_format, str) and output_format.lower() == "csv":
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2qtm.csv"
-        if qtm_data and len(qtm_data) > 0:
-            fieldnames = list(qtm_data[0].keys())
-            with open(output_path, "w", newline="", encoding="utf-8") as f:
-                writer = csv.DictWriter(f, fieldnames=fieldnames)
-                writer.writeheader()
-                writer.writerows(qtm_data)
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    elif output_format.lower() == "gpd":
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'gpd' output format")
-        geometries = []
-        properties = []
-        for data in tqdm(qtm_data, desc="Converting to GeoDataFrame", unit=" cells"):
-            qtm_id = data["qtm"]
-            facet = qtm_id_to_facet(qtm_id)
-            cell_polygon = constructGeometry(facet)
-            geometries.append(cell_polygon)
-            props = {"qtm": qtm_id}
-            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-            properties.append(convert_numpy_types(props))
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        return gdf
-
-    elif output_format.lower() == "parquet":
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'parquet' output format")
-        geometries = []
-        properties = []
-        for data in tqdm(qtm_data, desc="Converting to GeoParquet format", unit=" cells"):
-            qtm_id = data["qtm"]
-            facet = qtm_id_to_facet(qtm_id)
-            cell_polygon = constructGeometry(facet)
-            geometries.append(cell_polygon)
-            props = {"qtm": qtm_id}
-            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-            properties.append(convert_numpy_types(props))
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2qtm.parquet"
-        gdf.to_parquet(output_path)
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    elif output_format.lower() in ["shapefile", "shp"]:
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'shapefile' output format")
-        geometries = []
-        properties = []
-        for data in tqdm(qtm_data, desc="Converting to Shapefile format", unit=" cells"):
-            qtm_id = data["qtm"]
-            facet = qtm_id_to_facet(qtm_id)
-            cell_polygon = constructGeometry(facet)
-            geometries.append(cell_polygon)
-            props = {"qtm": qtm_id}
-            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-            properties.append(convert_numpy_types(props))
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2qtm.shp"
-        gdf.to_file(output_path, driver="ESRI Shapefile")
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    elif output_format.lower() in ["gpkg", "geopackage"]:
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'gpkg' output format")
-        geometries = []
-        properties = []
-        for data in tqdm(qtm_data, desc="Converting to GeoPackage format", unit=" cells"):
-            qtm_id = data["qtm"]
-            facet = qtm_id_to_facet(qtm_id)
-            cell_polygon = constructGeometry(facet)
-            geometries.append(cell_polygon)
-            props = {"qtm": qtm_id}
-            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-            properties.append(convert_numpy_types(props))
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2qtm.gpkg"
-        gdf.to_file(output_path, driver="GPKG")
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    # Default: Create the GeoJSON-like structure
-    qtm_features = []
-    for data in tqdm(qtm_data, desc="Converting to GeoJSON", unit=" cells"):
+    # Always convert to GeoDataFrame for output
+    if not GEOPANDAS_AVAILABLE and (output_format is None or output_format.lower() in ["gpd", "parquet", "shapefile", "shp", "gpkg", "geopackage", "geojson"]):
+        raise ImportError("geopandas is required for this output format")
+    geometries = []
+    properties = []
+    for data in tqdm(qtm_data, desc="Converting to GeoDataFrame", unit=" cells"):
         qtm_id = data["qtm"]
         facet = qtm_id_to_facet(qtm_id)
         cell_polygon = constructGeometry(facet)
-        cell_resolution = len(qtm_id)
-        num_edges = 3
-        qtm_feature = geodesic_dggs_to_feature(
-            "qtm", qtm_id, cell_resolution, cell_polygon, num_edges
-        )
-        band_properties = {
-            f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)
+        geometries.append(cell_polygon)
+        props = {"qtm": qtm_id}
+        props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+        properties.append(convert_numpy_types(props))
+    gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+
+    # Use centralized output utility
+    base_name = os.path.splitext(os.path.basename(raster_path))[0]
+    output_path = None
+    if output_format is not None:
+        ext_map = {
+            "csv": f"{base_name}2qtm.csv",
+            "parquet": f"{base_name}2qtm.parquet",
+            "shapefile": f"{base_name}2qtm.shp",
+            "shp": f"{base_name}2qtm.shp",
+            "gpkg": f"{base_name}2qtm.gpkg",
+            "geopackage": f"{base_name}2qtm.gpkg",
+            "geojson": f"{base_name}2qtm.geojson",
         }
-        qtm_feature["properties"].update(convert_numpy_types(band_properties))
-        qtm_features.append(qtm_feature)
-
-    geojson_data = {"type": "FeatureCollection", "features": qtm_features}
-
-    if output_format and output_format.lower() == "geojson":
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2qtm.geojson"
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(geojson_data, f)
-        print(f"Output saved as {output_path}")
-        return output_path
-    elif output_format and output_format.lower() == "geojson_dict":
-        return geojson_data
-    elif output_format is not None:
-        raise ValueError(f"Unknown output_format: {output_format}")
-    return geojson_data
+        fmt = output_format.lower()
+        output_path = ext_map.get(fmt)
+    return convert_to_output_format(gdf, output_format, output_path)
 
 
 def raster2qtm_cli():

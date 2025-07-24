@@ -10,16 +10,11 @@ import re
 import os
 import argparse
 
-from vgrid.generator.settings import (
-    graticule_dggs_to_feature,
-    geodesic_dggs_to_feature
-)
+from vgrid.utils.geometry import graticule_dggs_to_feature
 
 from pyproj import Geod
 
 geod = Geod(ellps="WGS84")
-
-
 
 
 def gars2geo(gars_ids):

@@ -3,8 +3,11 @@ import argparse
 from vgrid.dggs import olc
 from tqdm import tqdm
 from shapely.geometry import shape, box, Polygon
-from vgrid.generator.settings import MAX_CELLS, graticule_dggs_to_feature
+from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.geometry import graticule_dggs_to_feature
 from shapely.ops import unary_union
+from vgrid.utils.io import convert_to_output_format
+import geopandas as gpd
 
 
 def calculate_total_cells(resolution, bbox):
@@ -250,60 +253,7 @@ def generate_grid_resample(resolution, geojson_features):
     return {"type": "FeatureCollection", "features": final_features}
 
 
-def convert_olcgrid_output_format(olc_features, output_format=None, output_path=None, resolution=None):
-    if not olc_features:
-        return []
-    def default_path(ext):
-        return f"olc_grid_{resolution}.{ext}" if resolution is not None else f"olc_grid.{ext}"
-    import geopandas as gpd
-    import pandas as pd
-    from shapely.geometry import shape
-    if output_format is None:
-        return [f["properties"]["olc"] for f in olc_features["features"]]
-    elif output_format == "geo":
-        return [shape(f["geometry"]) for f in olc_features["features"]]
-    elif output_format == "gpd":
-        gdf = gpd.GeoDataFrame.from_features(olc_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        return gdf
-    elif output_format == "csv":
-        gdf = gpd.GeoDataFrame.from_features(olc_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("csv")
-        gdf.to_csv(output_path, index=False)
-        return output_path
-    elif output_format == "geojson":
-        if output_path is None:
-            output_path = default_path("geojson")
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(olc_features, f)
-        return output_path
-    elif output_format == "shapefile":
-        gdf = gpd.GeoDataFrame.from_features(olc_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("shp")
-        gdf.to_file(output_path, driver="ESRI Shapefile")
-        return output_path
-    elif output_format == "gpkg":
-        gdf = gpd.GeoDataFrame.from_features(olc_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("gpkg")
-        gdf.to_file(output_path, driver="GPKG")
-        return output_path
-    elif output_format == "parquet":
-        gdf = gpd.GeoDataFrame.from_features(olc_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("parquet")
-        gdf.to_parquet(output_path, index=False)
-        return output_path
-    else:
-        raise ValueError(f"Unsupported output_format: {output_format}")
-
-def olcgrid(resolution, bbox=None, output_format=None, output_path=None):
+def olcgrid(resolution, bbox=None, output_format=None):
     """
     Generate OLC grid for pure Python usage.
 
@@ -311,7 +261,6 @@ def olcgrid(resolution, bbox=None, output_format=None, output_path=None):
         resolution (int): OLC resolution [2..15]
         bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
         output_format (str, optional): Output format ('geojson', 'csv', 'geo', 'gpd', 'shapefile', 'gpkg', 'parquet', or None for list of OLC IDs).
-        output_path (str, optional): Output file path. Defaults to None.
 
     Returns:
         dict, list, or str: Output in the requested format or file path.
@@ -325,7 +274,37 @@ def olcgrid(resolution, bbox=None, output_format=None, output_path=None):
     else:
         olc_features = generate_grid_within_bbox(resolution, bbox)
 
-    return convert_olcgrid_output_format(olc_features, output_format, output_path, resolution)
+    features = olc_features["features"]
+    base_name = f"olc_grid_{resolution}"
+    gdf = gpd.GeoDataFrame.from_features(features, crs="EPSG:4326")
+    if output_format is None:
+        return gdf.to_dict(orient="records")
+    elif output_format in ["gpd", "geo"]:
+        return gdf
+    elif output_format == "geojson_dict":
+        return gdf.__geo_interface__
+    elif output_format == "geojson":
+        output_name = base_name + ".geojson"
+        geojson = gdf.__geo_interface__
+        with open(output_name, "w", encoding="utf-8") as f:
+            json.dump(geojson, f, indent=2)
+        print(f"Output file saved as: {output_name}")
+        return output_name
+    elif output_format == "csv":
+        output_name = base_name + ".csv"
+        return convert_to_output_format(gdf, output_format, output_name=output_name)
+    elif output_format == "shapefile":
+        output_name = base_name + ".shp"
+        return convert_to_output_format(gdf, output_format, output_name=output_name)
+    elif output_format == "gpkg":
+        output_name = base_name + ".gpkg"
+        return convert_to_output_format(gdf, output_format, output_name=output_name)
+    elif output_format in ["geoparquet", "parquet"]:
+        output_name = base_name + ".parquet"
+        return convert_to_output_format(gdf, output_format, output_name=output_name)
+    else:
+        return convert_to_output_format(gdf, output_format)
+
 
 def olcgrid_cli():
     parser = argparse.ArgumentParser(description="Generate OLC DGGS.")
@@ -347,9 +326,6 @@ def olcgrid_cli():
         default=None,
         help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of OLC IDs)",
     )
-    parser.add_argument(
-        "-o", "--output", type=str, help="Output file path (optional)", default=None
-    )
     args = parser.parse_args()
     if args.output_format == "None":
         args.output_format = None
@@ -358,9 +334,8 @@ def olcgrid_cli():
     if resolution < 2 or resolution > 15:
         print("Please select a resolution in [2..15] range and try again ")
         return
-    olc_features = generate_grid(resolution)
     try:
-        result = convert_olcgrid_output_format(olc_features, args.output_format, args.output, resolution)
+        result = olcgrid(resolution, bbox, args.output_format)
         if result is None:
             return
         if args.output_format is None:
@@ -372,7 +347,7 @@ def olcgrid_cli():
         elif args.output_format == "geojson" and isinstance(result, dict):
             print(json.dumps(result, indent=2))
         else:
-            print(f"Output saved as {args.output}")
+            print(f"Output saved in current directory.")
     except ValueError as e:
         print(f"Error: {str(e)}")
         return

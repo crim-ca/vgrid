@@ -13,7 +13,7 @@ from shapely.geometry import shape, Polygon, mapping
 
 from vgrid.utils.antimeridian import fix_polygon
 
-from vgrid.generator.settings import geodesic_dggs_to_feature
+from vgrid.utils.geometry import geodesic_dggs_to_feature
 
 def dggrid2geojson(dggrid_id, dggs_type, resolution):
     if platform.system() == "Linux":

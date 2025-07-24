@@ -6,7 +6,7 @@ import argparse
 import csv
 from shapely.wkt import loads
 from vgrid.conversion.latlon2dggs import latlon2isea3h
-from vgrid.generator.settings import fix_eaggr_wkt
+from vgrid.utils.geometry import fix_eaggr_wkt
 from texttable import Texttable
 import platform
 from pyproj import Geod

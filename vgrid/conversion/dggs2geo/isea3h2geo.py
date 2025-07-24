@@ -8,10 +8,9 @@ if platform.system() == "Windows":
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
 
-from vgrid.generator.settings import (
-    geodesic_dggs_to_feature,
-    isea3h_accuracy_res_dict,
-    isea3h_cell_to_polygon
+from vgrid.utils.geometry import (
+    fix_eaggr_wkt,
+    isea3h_cell_to_polygon,
 )
 from pyproj import Geod
 geod = Geod(ellps="WGS84")
@@ -72,7 +71,7 @@ def isea3h2geojson(isea3h_ids):
                 isea3h2point = isea3h_dggs.convert_dggs_cell_to_point(isea3h_cell)
                 cell_accuracy = isea3h2point._accuracy
                 avg_edge_len = cell_perimeter / 6
-                cell_resolution = isea3h_accuracy_res_dict.get(cell_accuracy)
+                cell_resolution = ISEA3H_ACCURACY_RES_DICT.get(cell_accuracy)
                 if cell_resolution == 0:
                     avg_edge_len = cell_perimeter / 3
                 if cell_accuracy == 0.0:

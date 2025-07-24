@@ -15,7 +15,7 @@ import json
 import argparse
 from shapely.geometry import Polygon
 from vgrid.dggs import mercantile
-from vgrid.generator.settings import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_feature
 
 def quadkey2geo(quadkey_ids):
     """

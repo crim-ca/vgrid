@@ -8,60 +8,7 @@ from tqdm import tqdm
 from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_value
 import pandas as pd
 import geopandas as gpd
-
-def process_input_data(data, lat_col="lat", lon_col="lon", delimiter=None, **kwargs):
-    if isinstance(data, gpd.GeoDataFrame):
-        return data
-    elif isinstance(data, pd.DataFrame):
-        if "geometry" in data.columns:
-            return gpd.GeoDataFrame(data, geometry="geometry", crs="EPSG:4326")
-        elif lat_col in data.columns and lon_col in data.columns:
-            gdf = gpd.GeoDataFrame(
-                data.copy(),
-                geometry=gpd.points_from_xy(data[lon_col], data[lat_col]),
-                crs="EPSG:4326",
-            )
-            return gdf
-        else:
-            raise ValueError(f"DataFrame must have either a 'geometry' column or '{lat_col}' and '{lon_col}' columns.")
-    elif isinstance(data, list):
-        gdf = gpd.GeoDataFrame.from_features(data)
-        gdf.set_crs(epsg=4326, inplace=True)
-        return gdf
-    elif isinstance(data, dict) and "type" in data:
-        if data["type"] == "FeatureCollection":
-            gdf = gpd.GeoDataFrame.from_features(data["features"])
-            gdf.set_crs(epsg=4326, inplace=True)
-            return gdf
-        elif data["type"] == "Feature":
-            gdf = gpd.GeoDataFrame.from_features([data])
-            gdf.set_crs(epsg=4326, inplace=True)
-            return gdf
-        else:
-            raise ValueError(f"Unsupported GeoJSON type: {data['type']}")
-    elif isinstance(data, str):
-        ext = os.path.splitext(data)[1].lower()
-        if ext in [".csv", ".txt", ".tsv"]:
-            if delimiter is None:
-                if ext == ".tsv":
-                    delimiter = "\t"
-                else:
-                    delimiter = ","
-            df = pd.read_csv(data, delimiter=delimiter, **kwargs)
-            if lat_col in df.columns and lon_col in df.columns:
-                gdf = gpd.GeoDataFrame(
-                    df.copy(),
-                    geometry=gpd.points_from_xy(df[lon_col], df[lat_col]),
-                    crs="EPSG:4326",
-                )
-                return gdf
-            else:
-                raise ValueError(f"Tabular file must have columns '{lat_col}' and '{lon_col}'")
-        else:
-            gdf = gpd.read_file(data, **kwargs)
-            return process_input_data(gdf, lat_col=lat_col, lon_col=lon_col)
-    else:
-        raise ValueError(f"Unsupported input type: {type(data)}")
+from vgrid.utils.io import process_input_data_bin, convert_to_output_format
 
 def polygon_bin(polygon_data, point_data, stat, category=None, field_name=None, lat_col="lat", lon_col="lon", **kwargs):
     """
@@ -75,8 +22,8 @@ def polygon_bin(polygon_data, point_data, stat, category=None, field_name=None, 
     :return: GeoDataFrame with polygon features and stats
     """
     # Process input data
-    polygon_gdf = process_input_data(polygon_data, lat_col=lat_col, lon_col=lon_col, **kwargs)
-    point_gdf = process_input_data(point_data, lat_col=lat_col, lon_col=lon_col, **kwargs)
+    polygon_gdf = process_input_data_bin(polygon_data, lat_col=lat_col, lon_col=lon_col, **kwargs)
+    point_gdf = process_input_data_bin(point_data, lat_col=lat_col, lon_col=lon_col, **kwargs)
     
     # Preprocess polygons
     polygons = []
@@ -146,81 +93,6 @@ def polygon_bin(polygon_data, point_data, stat, category=None, field_name=None, 
 
     result_gdf = gpd.GeoDataFrame(result_records, geometry="geometry", crs="EPSG:4326")
     return result_gdf
-
-def convert_to_output_format(result, output_format, output_path=None):
-    if result.empty:
-        print("Warning: No features found in result. This may happen when:")
-        print("  - No polygon features were found in the input data")
-        print("  - No point features were found in the input data")
-        print("  - Input geometry contains no valid Polygon or Point features")
-        print("Suggestions:")
-        print("  - Check that input data contains valid geometries")
-        print("  - Verify that input files can be read properly")
-        raise ValueError("No features found in result")
-    if 'geometry' in result.columns:
-        result.set_geometry('geometry', inplace=True)
-    else:
-        geom_cols = [col for col in result.columns if hasattr(result[col].iloc[0], 'geom_type')]
-        if geom_cols:
-            result.set_geometry(geom_cols[0], inplace=True)
-        else:
-            raise ValueError("No geometry column found in GeoDataFrame")
-        if result.empty:
-            raise ValueError("GeoDataFrame is empty")
-        if not result.geometry.is_valid.all():
-            print("Warning: Some geometries are invalid")
-    def get_default_path(ext):
-        return f"polygonbin.{ext}"
-    if output_format is None:
-        # Return a list of dicts for each row, including all columns (including geometry)
-        return result.to_dict(orient="records")
-    if output_format.lower() == "gpd":
-        # Return the GeoDataFrame directly
-        return result
-    if output_format.lower() == "geojson_dict":
-        # Return as GeoJSON dictionary
-        return json.loads(result.to_json())
-    if output_format.lower() == "geojson":
-        if output_path is None:
-            file_path = get_default_path("geojson")
-            with open(file_path, "w", encoding="utf-8") as f:
-                json.dump(json.loads(result.to_json()), f)
-            print(f"Output saved to {file_path}")
-            return file_path
-        result.to_file(output_path, driver="GeoJSON")
-        print(f"Output saved to {output_path}")
-        return output_path
-    elif output_format.lower() == "gpkg":
-        if output_path is None:
-            output_path = get_default_path("gpkg")
-        result.to_file(output_path, driver="GPKG")
-        print(f"Output saved to {output_path}")
-        return output_path
-    elif output_format.lower() == "parquet":
-        if output_path is None:
-            output_path = get_default_path("parquet")
-        result.to_parquet(output_path, index=False)
-        print(f"Output saved to {output_path}")
-        return output_path
-    elif output_format.lower() == "csv":
-        if output_path is None:
-            output_path = get_default_path("csv")
-            result.to_csv(output_path, index=False)
-            print(f"Output saved to {output_path}")
-            return output_path
-        result.to_csv(output_path, index=False)
-        print(f"Output saved to {output_path}")
-        return output_path
-    elif output_format.lower() == "shapefile":
-        if output_path is None:
-            output_path = get_default_path("shp")
-        result.to_file(output_path, driver="ESRI Shapefile")
-        print(f"Output saved to {output_path}")
-        return output_path
-    else:
-        raise ValueError(
-            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
-        )
 
 def polygonbin(
     polygon_data,

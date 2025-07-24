@@ -8,7 +8,9 @@ from shapely.geometry import shape, Polygon
 from shapely.ops import unary_union
 from tqdm import tqdm
 from vgrid.dggs import mercantile
-from vgrid.generator.settings import MAX_CELLS, graticule_dggs_to_feature
+from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.geometry import graticule_dggs_to_feature
+from vgrid.utils.io import convert_to_output_format
 from pyproj import Geod
 geod = Geod(ellps="WGS84")
 
@@ -81,60 +83,6 @@ def generate_grid_resample(resolution, geojson_features):
     return {"type": "FeatureCollection", "features": quadkey_features}
 
 
-def convert_quadkeygrid_output_format(quadkey_features, output_format=None, output_path=None, resolution=None):
-    if not quadkey_features:
-        return []
-    def default_path(ext):
-        return f"quadkey_grid_{resolution}.{ext}" if resolution is not None else f"quadkey_grid.{ext}"
-    import geopandas as gpd
-    import pandas as pd
-    from shapely.geometry import shape
-    if output_format is None:
-        return [f["properties"]["quadkey"] for f in quadkey_features["features"]]
-    elif output_format == "geo":
-        return [shape(f["geometry"]) for f in quadkey_features["features"]]
-    elif output_format == "gpd":
-        gdf = gpd.GeoDataFrame.from_features(quadkey_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        return gdf
-    elif output_format == "csv":
-        gdf = gpd.GeoDataFrame.from_features(quadkey_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("csv")
-        gdf.to_csv(output_path, index=False)
-        return output_path
-    elif output_format == "geojson":
-        if output_path is None:
-            output_path = default_path("geojson")
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(quadkey_features, f)
-        return output_path
-    elif output_format == "shapefile":
-        gdf = gpd.GeoDataFrame.from_features(quadkey_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("shp")
-        gdf.to_file(output_path, driver="ESRI Shapefile")
-        return output_path
-    elif output_format == "gpkg":
-        gdf = gpd.GeoDataFrame.from_features(quadkey_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("gpkg")
-        gdf.to_file(output_path, driver="GPKG")
-        return output_path
-    elif output_format == "parquet":
-        gdf = gpd.GeoDataFrame.from_features(quadkey_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("parquet")
-        gdf.to_parquet(output_path, index=False)
-        return output_path
-    else:
-        raise ValueError(f"Unsupported output_format: {output_format}")
-
-
 def quadkeygrid(resolution, bbox=None, output_format=None, output_path=None):
     """
     Generate Quadkey grid for pure Python usage.
@@ -162,7 +110,7 @@ def quadkeygrid(resolution, bbox=None, output_format=None, output_path=None):
     else:
         quadkey_features = generate_grid(resolution, bbox)
 
-    return convert_quadkeygrid_output_format(quadkey_features, output_format, output_path, resolution)
+    return convert_to_output_format(quadkey_features["features"], output_format, output_path)
 
 
 def quadkeygrid_cli():
@@ -205,7 +153,7 @@ def quadkeygrid_cli():
             return
     quadkey_features = generate_grid(resolution, bbox)
     try:
-        result = convert_quadkeygrid_output_format(quadkey_features, args.output_format, args.output, resolution)
+        result = convert_to_output_format(quadkey_features["features"], args.output_format, args.output)
         if result is None:
             return
         if args.output_format is None:

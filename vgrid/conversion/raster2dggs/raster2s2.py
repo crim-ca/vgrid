@@ -9,8 +9,9 @@ import numpy as np
 from shapely.geometry import Polygon
 from vgrid.stats.s2stats import s2_metrics
 from vgrid.utils.antimeridian import fix_polygon
-from vgrid.generator.settings import geodesic_dggs_metrics, geodesic_dggs_to_feature
+from vgrid.utils.geometry import geodesic_dggs_metrics
 from math import cos, radians
+from vgrid.utils.io import convert_to_output_format
 
 # Optional imports for additional output formats
 try:
@@ -80,7 +81,6 @@ def raster2s2(raster_path, resolution=None, output_format=None):
         band_count = src.count  # Number of bands in the raster
 
     s2_tokens = set()
-
     for row in range(height):
         for col in range(width):
             lon, lat = transform * (col, row)
@@ -90,14 +90,12 @@ def raster2s2(raster_path, resolution=None, output_format=None):
             s2_token = s2.CellId.to_token(s2_id)
             s2_tokens.add(s2_token)
 
-    # Sample the raster values at the centroids of the s2 cells
-    s2_data = []
-
-    for s2_token in tqdm(s2_tokens, desc="Resampling", unit=" cells"):
+    # Build GeoDataFrame as the base
+    properties = []
+    for s2_token in tqdm(s2_tokens, desc="Building GeoDataFrame", unit=" cells"):
         cell_id = s2.CellId.from_token(s2_token)
         s2_cell = s2.Cell(cell_id)
         vertices = [s2_cell.get_vertex(i) for i in range(4)]
-
         shapely_vertices = []
         for vertex in vertices:
             lat_lng = s2.LatLng.from_point(vertex)
@@ -107,180 +105,43 @@ def raster2s2(raster_path, resolution=None, output_format=None):
         shapely_vertices.append(shapely_vertices[0])
         cell_polygon = fix_polygon(Polygon(shapely_vertices))
         num_edges = 4
-        centroid_lat, centroid_lon, _, _ = geodesic_dggs_metrics(cell_polygon, num_edges)
-
+        centroid_lat, centroid_lon, avg_edge_len, cell_area = geodesic_dggs_metrics(cell_polygon, num_edges)
         col, row = ~transform * (centroid_lon, centroid_lat)
-
         if 0 <= col < width and 0 <= row < height:
             values = raster_data[:, int(row), int(col)]
-            s2_data.append(
-                {
-                    "s2": s2_token,
-                    **{f"band_{i + 1}": values[i] for i in range(band_count)},
-                }
-            )
+            base_props = {
+                "s2": s2_token,
+                "resolution": resolution,
+                "center_lat": centroid_lat,
+                "center_lon": centroid_lon,
+                "avg_edge_len": avg_edge_len,
+                "cell_area": cell_area,
+                "geometry": cell_polygon,
+            }
+            band_properties = {f"band_{i + 1}": values[i] for i in range(band_count)}
+            base_props.update(convert_numpy_types(band_properties))
+            properties.append(base_props)
+    if not GEOPANDAS_AVAILABLE:
+        if output_format is None or output_format.lower() == "gpd":
+            raise ImportError("geopandas is required for GeoDataFrame output")
+    gdf = gpd.GeoDataFrame(properties, geometry="geometry", crs="EPSG:4326")
 
-    # Handle different output formats
-    if output_format is None:
-        return s2_data
-
-    elif isinstance(output_format, str) and output_format.lower() == "csv":
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2s2.csv"
-        if s2_data and len(s2_data) > 0:
-            fieldnames = list(s2_data[0].keys())
-            with open(output_path, "w", newline="", encoding="utf-8") as f:
-                writer = csv.DictWriter(f, fieldnames=fieldnames)
-                writer.writeheader()
-                writer.writerows(s2_data)
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    elif output_format.lower() == "gpd":
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'gpd' output format")
-        geometries = []
-        properties = []
-        for data in tqdm(s2_data, desc="Converting to GeoDataFrame", unit=" cells"):
-            cell_id = s2.CellId.from_token(data["s2"])
-            s2_cell = s2.Cell(cell_id)
-            vertices = [s2_cell.get_vertex(i) for i in range(4)]
-            shapely_vertices = []
-            for vertex in vertices:
-                lat_lng = s2.LatLng.from_point(vertex)
-                longitude = lat_lng.lng().degrees
-                latitude = lat_lng.lat().degrees
-                shapely_vertices.append((longitude, latitude))
-            shapely_vertices.append(shapely_vertices[0])
-            cell_polygon = fix_polygon(Polygon(shapely_vertices))
-            geometries.append(cell_polygon)
-            props = {"s2": data["s2"]}
-            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-            properties.append(convert_numpy_types(props))
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        return gdf
-
-    elif output_format.lower() == "parquet":
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'parquet' output format")
-        geometries = []
-        properties = []
-        for data in tqdm(s2_data, desc="Converting to GeoParquet format", unit=" cells"):
-            cell_id = s2.CellId.from_token(data["s2"])
-            s2_cell = s2.Cell(cell_id)
-            vertices = [s2_cell.get_vertex(i) for i in range(4)]
-            shapely_vertices = []
-            for vertex in vertices:
-                lat_lng = s2.LatLng.from_point(vertex)
-                longitude = lat_lng.lng().degrees
-                latitude = lat_lng.lat().degrees
-                shapely_vertices.append((longitude, latitude))
-            shapely_vertices.append(shapely_vertices[0])
-            cell_polygon = fix_polygon(Polygon(shapely_vertices))
-            geometries.append(cell_polygon)
-            props = {"s2": data["s2"]}
-            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-            properties.append(convert_numpy_types(props))
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2s2.parquet"
-        gdf.to_parquet(output_path)
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    elif output_format.lower() in ["shapefile", "shp"]:
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'shapefile' output format")
-        geometries = []
-        properties = []
-        for data in tqdm(s2_data, desc="Converting to Shapefile format", unit=" cells"):
-            cell_id = s2.CellId.from_token(data["s2"])
-            s2_cell = s2.Cell(cell_id)
-            vertices = [s2_cell.get_vertex(i) for i in range(4)]
-            shapely_vertices = []
-            for vertex in vertices:
-                lat_lng = s2.LatLng.from_point(vertex)
-                longitude = lat_lng.lng().degrees
-                latitude = lat_lng.lat().degrees
-                shapely_vertices.append((longitude, latitude))
-            shapely_vertices.append(shapely_vertices[0])
-            cell_polygon = fix_polygon(Polygon(shapely_vertices))
-            geometries.append(cell_polygon)
-            props = {"s2": data["s2"]}
-            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-            properties.append(convert_numpy_types(props))
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2s2.shp"
-        gdf.to_file(output_path, driver="ESRI Shapefile")
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    elif output_format.lower() in ["gpkg", "geopackage"]:
-        if not GEOPANDAS_AVAILABLE:
-            raise ImportError("geopandas is required for 'gpkg' output format")
-        geometries = []
-        properties = []
-        for data in tqdm(s2_data, desc="Converting to GeoPackage format", unit=" cells"):
-            cell_id = s2.CellId.from_token(data["s2"])
-            s2_cell = s2.Cell(cell_id)
-            vertices = [s2_cell.get_vertex(i) for i in range(4)]
-            shapely_vertices = []
-            for vertex in vertices:
-                lat_lng = s2.LatLng.from_point(vertex)
-                longitude = lat_lng.lng().degrees
-                latitude = lat_lng.lat().degrees
-                shapely_vertices.append((longitude, latitude))
-            shapely_vertices.append(shapely_vertices[0])
-            cell_polygon = fix_polygon(Polygon(shapely_vertices))
-            geometries.append(cell_polygon)
-            props = {"s2": data["s2"]}
-            props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-            properties.append(convert_numpy_types(props))
-        gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2s2.gpkg"
-        gdf.to_file(output_path, driver="GPKG")
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    # Default: Create the GeoJSON-like structure
-    s2_features = []
-    for data in tqdm(s2_data, desc="Converting to GeoJSON", unit=" cells"):
-        cell_id = s2.CellId.from_token(data["s2"])
-        s2_cell = s2.Cell(cell_id)
-        if s2_cell:
-            vertices = [s2_cell.get_vertex(i) for i in range(4)]
-            shapely_vertices = []
-            for vertex in vertices:
-                lat_lng = s2.LatLng.from_point(vertex)
-                longitude = lat_lng.lng().degrees
-                latitude = lat_lng.lat().degrees
-                shapely_vertices.append((longitude, latitude))
-            shapely_vertices.append(shapely_vertices[0])
-            cell_polygon = fix_polygon(Polygon(shapely_vertices))
-            num_edges = 4
-            band_properties = {f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)}
-            s2_feature = geodesic_dggs_to_feature(
-                "s2", data["s2"], resolution, cell_polygon, num_edges
-            )
-            s2_feature["properties"].update(convert_numpy_types(band_properties))
-            s2_features.append(s2_feature)
-
-    geojson_data = {"type": "FeatureCollection", "features": s2_features}
-
-    if output_format and output_format.lower() == "geojson":
-        base_name = os.path.splitext(os.path.basename(raster_path))[0]
-        output_path = f"{base_name}2s2.geojson"
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(geojson_data, f)
-        print(f"Output saved as {output_path}")
-        return output_path
-    elif output_format and output_format.lower() == "geojson_dict":
-        return geojson_data
-    elif output_format is not None:
-        raise ValueError(f"Unknown output_format: {output_format}")
-    return geojson_data
+    # Use centralized output utility
+    base_name = os.path.splitext(os.path.basename(raster_path))[0]
+    output_path = None
+    if output_format is not None:
+        ext_map = {
+            "csv": f"{base_name}2s2.csv",
+            "parquet": f"{base_name}2s2.parquet",
+            "shapefile": f"{base_name}2s2.shp",
+            "shp": f"{base_name}2s2.shp",
+            "gpkg": f"{base_name}2s2.gpkg",
+            "geopackage": f"{base_name}2s2.gpkg",
+            "geojson": f"{base_name}2s2.geojson",
+        }
+        fmt = output_format.lower()
+        output_path = ext_map.get(fmt)
+    return convert_to_output_format(gdf, output_format, output_path)
 
 
 def raster2s2_cli():

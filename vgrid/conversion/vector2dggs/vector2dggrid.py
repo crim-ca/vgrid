@@ -10,11 +10,11 @@ import geopandas as gpd
 import pandas as pd
 
 if platform.system() == "Linux":
-    from vgrid.utils.dggrid4py import DGGRIDv7, dggs_types
-    from vgrid.utils.dggrid4py.dggrid_runner import output_address_types
+    from vgrid.dggs.dggrid4py import DGGRIDv7, dggs_types
+    from vgrid.dggs.dggrid4py.dggrid_runner import output_address_types
 
 geod = Geod(ellps="WGS84")
-
+from vgrid.utils.io import process_input_data_vector, convert_to_output_format
 
 # Function to generate grid for Point
 def point_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
@@ -275,98 +275,6 @@ def polygon_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
         final_grid = gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326")
 
     return final_grid
-
-
-def convert_to_output_format(result, output_format, output_path=None):
-    """
-    Convert DGGRID result to specified output output_format.
-    """
-    # If output_format is None, return a list of dicts: dggrid id and properties
-    if output_format is None:
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        out = []
-        for feat in result["features"]:
-            # Use the first property as the DGGRID ID (e.g., seqnum or address type)
-            id_key = next((k for k in feat["properties"] if k != "geometry"), None)
-            d = {"dggrid": feat["properties"].get(id_key)}
-            d.update({k: v for k, v in feat["properties"].items() if k != id_key})
-            out.append(d)
-        return out
-
-    # If output_format is 'geojson_dict', return the FeatureCollection dict
-    if output_format == "geojson_dict":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        return result
-
-    # If output_format is 'geojson', save to file and return the path
-    if output_format == "geojson":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        if output_path:
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return output_path
-        else:
-            with open("vector2dggrid.geojson", "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return "vector2dggrid.geojson"
-
-    # If output_format is 'gpd', return the GeoDataFrame directly
-    if output_format == "gpd":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if 'geometry' in gdf.columns:
-            gdf.set_geometry('geometry', inplace=True)
-        else:
-            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
-            if geom_cols:
-                gdf.set_geometry(geom_cols[0], inplace=True)
-            else:
-                raise ValueError("No geometry column found in GeoDataFrame")
-        if gdf.empty:
-            raise ValueError("GeoDataFrame is empty")
-        return gdf
-
-    # Otherwise, handle as before (gpkg, parquet, csv, shapefile)
-    if output_format.lower() == "gpkg":
-        if output_path:
-            gdf.to_file(output_path, driver="GPKG")
-            return output_path
-        else:
-            gdf.to_file("vector2dggrid.gpkg", driver="GPKG")
-            return "vector2dggrid.gpkg"
-
-    elif output_format.lower() == "parquet":
-        if output_path:
-            gdf.to_parquet(output_path, index=False)
-            return output_path
-        else:
-            gdf.to_parquet("vector2dggrid.parquet", index=False)
-            return "vector2dggrid.parquet"
-
-    elif output_format.lower() == "csv":
-        if output_path:
-            gdf.to_csv(output_path, index=False)
-            return output_path
-        else:
-            return gdf.to_csv(index=False)
-
-    elif output_format.lower() == "shapefile":
-        if output_path:
-            gdf.to_file(output_path, driver="ESRI Shapefile")
-            return output_path
-        else:
-            gdf.to_file("vector2dggrid.shp", driver="ESRI Shapefile")
-            return "vector2dggrid.shp"
-
-    else:
-        raise ValueError(
-            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
-        )
 
 
 def main():

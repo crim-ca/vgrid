@@ -12,8 +12,7 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
     from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.generator.isea3hgrid import isea3h_res_accuracy_dict
-    from vgrid.generator.isea4tgrid import isea4t_res_accuracy_dict
+    from vgrid.generator.settings import ISEA3H_RES_ACCURACY_DICT, ISEA4T_RES_ACCURACY_DICT
     isea4t_dggs = Eaggr(Model.ISEA4T)
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
@@ -149,9 +148,7 @@ def latlon2isea4t(lat, lon, res=21):
             raise ValueError(
                 f"Invalid resolution {res}. Please input a valid resolution in [0..39]."
             )
-        max_accuracy = isea4t_res_accuracy_dict[
-            39
-        ]  # maximum cell_id length with 41 characters
+        max_accuracy = ISEA4T_RES_ACCURACY_DICT[39]  # maximum cell_id length with 41 characters
         lat_long_point = LatLongPoint(lat, lon, max_accuracy)
         isea4t_cell_max_accuracy = isea4t_dggs.convert_point_to_dggs_cell(
             lat_long_point
@@ -193,7 +190,7 @@ def latlon2isea3h(lat, lon, res=27):
             raise ValueError(
                 f"Invalid resolution {res}. Please input a valid resolution in [0..40]."
             )
-        accuracy = isea3h_res_accuracy_dict.get(res)
+        accuracy = ISEA3H_RES_ACCURACY_DICT.get(res)
         lat_long_point = LatLongPoint(lat, lon, accuracy)
         isea3h_cell = isea3h_dggs.convert_point_to_dggs_cell(lat_long_point)
         return isea3h_cell.get_cell_id()

@@ -21,8 +21,9 @@ Key Functions:
 import json
 import argparse
 from shapely.geometry import Polygon
-from vgrid.generator.settings import  geodesic_dggs_to_feature, fix_polygon
+from vgrid.utils.geometry import geodesic_dggs_to_feature
 from vgrid.dggs import s2
+from vgrid.utils.antimeridian import fix_polygon
 
 def s22geo(s2_tokens):
     """

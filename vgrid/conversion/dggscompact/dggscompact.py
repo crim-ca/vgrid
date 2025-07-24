@@ -8,7 +8,7 @@ import argparse
 from urllib.parse import urlparse
 from shapely.wkt import loads
 from shapely.geometry import Polygon, mapping
-from vgrid.utils.download import read_geojson_file
+from vgrid.utils.io import read_geojson_file
 
 import platform
 
@@ -35,10 +35,9 @@ from vgrid.generator.h3grid import fix_h3_antimeridian_cells
 
 from vgrid.utils.antimeridian import fix_polygon
 
-from vgrid.generator.settings import (
+from vgrid.utils.geometry import (
     graticule_dggs_to_feature,
     geodesic_dggs_to_feature,
-    isea3h_accuracy_res_dict,
     rhealpix_cell_to_polygon,
     isea4t_cell_to_polygon,
     isea3h_cell_to_polygon
@@ -656,275 +655,6 @@ def rhealpixexpand_cli():
 
 
 #################
-# ISEA4T
-#################
-def get_isea4t_cell_children(isea4t_cell, resolution):
-    if platform.system() == "Windows":
-        """Recursively expands a DGGS cell until all children reach the desired resolution."""
-        cell_id = isea4t_cell.get_cell_id()
-        cell_resolution = len(cell_id) - 2
-
-        if cell_resolution >= resolution:
-            return [
-                isea4t_cell
-            ]  # Base case: return the cell if it meets/exceeds resolution
-
-        expanded_cells = []
-        children = isea4t_dggs.get_dggs_cell_children(isea4t_cell)
-
-        for child in children:
-            expanded_cells.extend(
-                get_isea4t_cell_children(child, resolution)
-            )
-
-        return expanded_cells
-
-
-def isea4t_compact(isea4t_ids):
-    if platform.system() == "Windows":
-        isea4t_ids = set(isea4t_ids)  # Remove duplicates
-        # Main loop for compaction
-        while True:
-            grouped_isea4t_ids = defaultdict(set)
-            # Group cells by their parent
-            for isea4t_id in isea4t_ids:
-                if len(isea4t_id) > 2:  # Ensure there's a valid parent
-                    parent = isea4t_id[:-1]
-                    grouped_isea4t_ids[parent].add(isea4t_id)
-
-            new_isea4t_ids = set(isea4t_ids)
-            changed = False
-
-            # Check if we can replace children with parent
-            for parent, children in grouped_isea4t_ids.items():
-                parent_cell = DggsCell(parent)
-                # Generate the subcells for the parent at the next resolution
-                children_at_next_res = set(
-                    child.get_cell_id()
-                    for child in isea4t_dggs.get_dggs_cell_children(parent_cell)
-                )  # Collect subcells as strings
-
-                # Check if the current children match the subcells at the next resolution
-                if children == children_at_next_res:
-                    new_isea4t_ids.difference_update(children)  # Remove children
-                    new_isea4t_ids.add(parent)  # Add the parent
-                    changed = True  # A change occurred
-
-            if not changed:
-                break  # Stop if no more compaction is possible
-            isea4t_ids = new_isea4t_ids  # Continue compacting
-
-        return sorted(isea4t_ids)  # Sorted for consistency
-
-
-def isea4tcompact(geojson_data, isea4t_id=None):
-    if platform.system() == "Windows":
-        if not isea4t_id:
-            isea4t_id = "isea4t"
-        isea4t_ids_compact = []
-        try:
-            isea4t_ids = [
-                feature["properties"][isea4t_id]
-                for feature in geojson_data.get("features", [])
-                if isea4t_id in feature.get("properties", {})
-            ]
-            if not isea4t_ids:
-                print(f"No ISEA4T IDs found in <{isea4t_id}> field.")
-                return
-            rhealpix_ids_compact = isea4t_compact(isea4t_ids)
-        except Exception:
-            raise Exception("Compact cells failed. Please check your ISEA4T ID field.")
-
-        if rhealpix_ids_compact:
-            isea4t_ids_compact = isea4t_compact(isea4t_ids)
-            isea4t_features = []
-            for isea4t_id_compact in tqdm(isea4t_ids_compact, desc="Compacting cells "):
-                isea4t_cell_compact = DggsCell(isea4t_id_compact)
-                cell_to_shape = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
-                    isea4t_cell_compact, ShapeStringFormat.WKT
-                )
-                cell_to_shape_fixed = loads(fix_isea4t_wkt(cell_to_shape))
-                if (
-                    isea4t_id_compact.startswith("00")
-                    or isea4t_id_compact.startswith("09")
-                    or isea4t_id_compact.startswith("14")
-                    or isea4t_id_compact.startswith("04")
-                    or isea4t_id_compact.startswith("19")
-                ):
-                    cell_to_shape_fixed = fix_isea4t_antimeridian_cells(
-                        cell_to_shape_fixed
-                    )
-
-                cell_resolution = len(isea4t_id_compact) - 2
-                cell_polygon = Polygon(list(cell_to_shape_fixed.exterior.coords))
-                num_edges = 3
-                isea4t_feature = geodesic_dggs_to_feature(
-                    "isea4t",
-                    isea4t_id_compact,
-                    cell_resolution,
-                    cell_polygon,
-                    num_edges,
-                )
-                isea4t_features.append(isea4t_feature)
-
-            return {"type": "FeatureCollection", "features": isea4t_features}
-
-
-def isea4tcompact_cli():
-    """
-    Command-line interface for isea4tcompact.
-    """
-    parser = argparse.ArgumentParser(description="Compact ISEA4T")
-    parser.add_argument(
-        "-geojson",
-        "--geojson",
-        type=str,
-        required=True,
-        help="Input ISEA4T in GeoJSON file path or URL",
-    )
-    parser.add_argument("-cellid", "--cellid", type=str, help="ISEA4T ID field")
-
-    if platform.system() != "Windows":
-        print("ISEA4T DGGS conversion is only supported on Windows")
-        return
-
-    args = parser.parse_args()
-    geojson = args.geojson
-    cellid = args.cellid
-
-    # Read GeoJSON data from file or URL
-    geojson_data = read_geojson_file(geojson)
-    if geojson_data is None:
-        return
-
-    geojson_features = isea4tcompact(geojson_data, cellid)
-    if geojson_features:
-        # Define the GeoJSON file path
-        geojson_path = "isea4t_compacted.geojson"
-        with open(geojson_path, "w") as f:
-            json.dump(geojson_features, f, indent=2)
-
-        print(f"GeoJSON saved as {geojson_path}")
-    else:
-        print("ISEA4T compact failed.")
-
-
-def isea4t_expand(isea4t_ids, resolution):
-    """Expands a list of DGGS cells to the target resolution."""
-    if platform.system() == "Windows":
-        expand_cells = []
-        for isea4t_id in isea4t_ids:
-            isea4t_cell = DggsCell(isea4t_id)
-            expand_cells.extend(
-                get_isea4t_cell_children(isea4t_cell, resolution)
-            )
-        return expand_cells
-
-
-def isea4texpand(geojson_data, resolution, isea4t_id=None):
-    if platform.system() == "Windows":
-        if not isea4t_id:
-            isea4t_id = "isea4t"
-        isea4t_cells_expand = []
-        try:
-            isea4t_ids = [
-                feature["properties"][isea4t_id]
-                for feature in geojson_data.get("features", [])
-                if isea4t_id in feature.get("properties", {})
-            ]
-            isea4t_ids = list(set(isea4t_ids))
-            if not isea4t_ids:
-                print(f"No ISEA4T IDs found in <{isea4t_id}> field.")
-                return
-
-            max_res = max(len(isea4t_id) - 2 for isea4t_id in isea4t_ids)
-            if resolution <= max_res:
-                print(f"Target expand resolution ({resolution}) must > {max_res}.")
-                return
-
-            isea4t_cells_expand = isea4t_expand(isea4t_ids, resolution)
-        except Exception:
-            raise Exception("Expand cells failed. Please check your ISEA4T ID field.")
-
-        if isea4t_cells_expand:
-            isea4t_features = []
-            for isea4t_cell_expand in tqdm(
-                isea4t_cells_expand, desc="Expanding cells "
-            ):
-                cell_to_shape = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
-                    isea4t_cell_expand, ShapeStringFormat.WKT
-                )
-                cell_to_shape_fixed = loads(fix_isea4t_wkt(cell_to_shape))
-                isea4t_id_expand = isea4t_cell_expand.get_cell_id()
-                if (
-                    isea4t_id_expand.startswith("00")
-                    or isea4t_id_expand.startswith("09")
-                    or isea4t_id_expand.startswith("14")
-                    or isea4t_id_expand.startswith("04")
-                    or isea4t_id_expand.startswith("19")
-                ):
-                    cell_to_shape_fixed = fix_isea4t_antimeridian_cells(
-                        cell_to_shape_fixed
-                    )
-
-                cell_polygon = Polygon(list(cell_to_shape_fixed.exterior.coords))
-                num_edges = 3
-                isea4t_feature = geodesic_dggs_to_feature(
-                    "isea4t", isea4t_id_expand, resolution, cell_polygon, num_edges
-                )
-                isea4t_features.append(isea4t_feature)
-
-            return {"type": "FeatureCollection", "features": isea4t_features}
-
-
-def isea4texpand_cli():
-    """
-    Command-line interface for isea4texpand.
-    """
-    parser = argparse.ArgumentParser(description="Expand ISEA4T")
-    parser.add_argument(
-        "-geojson",
-        "--geojson",
-        type=str,
-        required=True,
-        help="Input ISEA4T in GeoJSON file path or URL",
-    )
-    parser.add_argument(
-        "-r", "--resolution", type=int, required=True, help="Resolution [0..32]"
-    )
-    parser.add_argument("-cellid", "--cellid", type=str, help="ISEA4T ID field")
-
-    if platform.system() != "Windows":
-        print("ISEA4T DGGS conversion is only supported on Windows")
-        return
-
-    args = parser.parse_args()
-    geojson = args.geojson
-    resolution = args.resolution
-    cellid = args.cellid
-
-    if resolution < 0 or resolution > 32:
-        print("Please select a resolution in [0..32] range and try again ")
-        return
-
-    # Read GeoJSON data from file or URL
-    geojson_data = read_geojson_file(geojson)
-    if geojson_data is None:
-        return
-
-    geojson_features = isea4texpand(geojson_data, resolution, cellid)
-    if geojson_features:
-        # Define the GeoJSON file path
-        geojson_path = f"isea4t_{resolution}_expanded.geojson"
-        with open(geojson_path, "w") as f:
-            json.dump(geojson_features, f, indent=2)
-
-        print(f"GeoJSON saved as {geojson_path}")
-    else:
-        print("ISEA4T expand failed.")
-
-
-#################
 # ISEA3H
 #################
 def get_isea3h_cell_children(isea3h_cell, resolution):
@@ -932,7 +662,7 @@ def get_isea3h_cell_children(isea3h_cell, resolution):
         """Recursively expands a DGGS cell until all children reach the desired resolution."""
         isea3h2point = isea3h_dggs.convert_dggs_cell_to_point(isea3h_cell)
         cell_accuracy = isea3h2point._accuracy
-        cell_resolution = isea3h_accuracy_res_dict.get(cell_accuracy)
+        cell_resolution = ISEA3H_ACCURACY_RES_DICT.get(cell_accuracy)
 
         if cell_resolution >= resolution:
             return [
@@ -1034,7 +764,7 @@ def get_isea3h_resolution(isea3h_id):
         cell_accuracy = isea3h2point._accuracy
 
         avg_edge_len = cell_perimeter / 6
-        cell_resolution = isea3h_accuracy_res_dict.get(cell_accuracy)
+        cell_resolution = ISEA3H_ACCURACY_RES_DICT.get(cell_accuracy)
 
         if cell_resolution == 0:  # icosahedron faces at resolution = 0
             avg_edge_len = cell_perimeter / 3
@@ -1097,7 +827,7 @@ def isea3hcompact(geojson_data, isea3h_id=None):
                 cell_accuracy = isea3h2point._accuracy
 
                 avg_edge_len = cell_perimeter / 6
-                cell_resolution = isea3h_accuracy_res_dict.get(cell_accuracy)
+                cell_resolution = ISEA3H_ACCURACY_RES_DICT.get(cell_accuracy)
 
                 if cell_resolution == 0:  # icosahedron faces at resolution = 0
                     avg_edge_len = cell_perimeter / 3
@@ -1239,7 +969,7 @@ def isea3hexpand(geojson_data, resolution, isea3h_id=None):
                 cell_accuracy = isea3h2point._accuracy
 
                 avg_edge_len = cell_perimeter / 6
-                cell_resolution = isea3h_accuracy_res_dict.get(cell_accuracy)
+                cell_resolution = ISEA3H_ACCURACY_RES_DICT.get(cell_accuracy)
 
                 if cell_resolution == 0:  # icosahedron faces at resolution = 0
                     avg_edge_len = cell_perimeter / 3

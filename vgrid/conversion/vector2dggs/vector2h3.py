@@ -9,44 +9,21 @@ import pandas as pd
 import geopandas as gpd
 from shapely.geometry import Polygon, box,MultiPoint, MultiLineString, MultiPolygon
 import h3
-from vgrid.generator.h3grid import fix_h3_antimeridian_cells
-from vgrid.generator.settings import geodesic_dggs_to_feature
 from vgrid.utils.geometry import (
     geodesic_buffer,
     check_predicate,
     shortest_point_distance,
     shortest_polyline_distance,
     shortest_polygon_distance,
-    )
-
-geod = Geod(ellps="WGS84")
-
-def validate_h3_resolution(resolution):
-    """
-    Validate that H3 resolution is in the valid range [0..15].
-
-    Args:
-        resolution: Resolution value to validate
-
-    Returns:
-        int: Validated resolution value
-
-    Raises:
-        ValueError: If resolution is not in range [0..15]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-
-    if resolution < 0 or resolution > 15:
-        raise ValueError(f"Resolution must be in range [0..15], got {resolution}")
-
-    return resolution
+    geodesic_dggs_to_geoseries, 
+    fix_h3_antimeridian_cells
+)
+from vgrid.utils.io import process_input_data_vector, convert_to_output_format
+from vgrid.utils.io import validate_h3_resolution
 
 
 # Function to generate grid for Point
+# --- Replace geojson feature output with geoseries dict output ---
 def point2h3(
     resolution,
     point,
@@ -98,7 +75,7 @@ def point2h3(
             # Single point or no distance, use provided resolution
             pass
 
-    h3_features = []
+    h3_rows = []
     # Convert point to the seed cell
     h3_id = h3.latlng_to_cell(point.y, point.x, resolution)
 
@@ -112,18 +89,16 @@ def point2h3(
         num_edges = 6
         if h3.is_pentagon(h3_id):
             num_edges = 5
-        h3_feature = geodesic_dggs_to_feature(
+        row = geodesic_dggs_to_geoseries(
             "h3", h3_id, resolution, cell_polygon, num_edges
         )
         if include_properties and feature_properties:
-            h3_feature["properties"].update(feature_properties)
-        h3_features.append(h3_feature)
+            row.update(feature_properties)
+        h3_rows.append(row)
 
-    return {
-        "type": "FeatureCollection",
-        "features": h3_features,
-    }
+    return h3_rows
 
+# --- Polyline ---
 def polyline2h3(
     resolution,
     feature,
@@ -175,7 +150,7 @@ def polyline2h3(
             # Single polyline or no distance, use provided resolution
             pass
 
-    h3_features = []
+    h3_rows = []
     if feature.geom_type == "LineString":
         polylines = [feature]
     elif feature.geom_type == "MultiLineString":
@@ -204,19 +179,16 @@ def polyline2h3(
             num_edges = 6
             if h3.is_pentagon(bbox_buffer_cell):
                 num_edges = 5
-            h3_feature = geodesic_dggs_to_feature(
+            row = geodesic_dggs_to_geoseries(
                 "h3", bbox_buffer_cell, cell_resolution, cell_polygon, num_edges
             )
             if include_properties and feature_properties:
-                h3_feature["properties"].update(feature_properties)
-            h3_features.append(h3_feature)
+                row.update(feature_properties)
+            h3_rows.append(row)
 
-    return {
-        "type": "FeatureCollection",
-        "features": h3_features,
-    }
+    return h3_rows
 
-
+# --- Polygon ---
 def polygon2h3(
     resolution,
     feature,
@@ -269,7 +241,7 @@ def polygon2h3(
             # Single polygon or no distance, use provided resolution
             pass
 
-    h3_features = []
+    h3_rows = []
     if feature.geom_type == "Polygon":
         polygons = [feature]
     elif feature.geom_type == "MultiPolygon":
@@ -299,19 +271,16 @@ def polygon2h3(
             num_edges = 6
             if h3.is_pentagon(bbox_buffer_cell):
                 num_edges = 5
-            h3_feature = geodesic_dggs_to_feature(
+            row = geodesic_dggs_to_geoseries(
                 "h3", bbox_buffer_cell, cell_resolution, cell_polygon, num_edges
             )
             if include_properties and feature_properties:
-                h3_feature["properties"].update(feature_properties)
-            h3_features.append(h3_feature)
+                row.update(feature_properties)
+            h3_rows.append(row)
 
-    return {
-        "type": "FeatureCollection",
-        "features": h3_features,
-    }
+    return h3_rows
 
-
+# --- Geometry2h3 ---
 def geometry2h3(
     geometries,
     resolution,
@@ -378,7 +347,7 @@ def geometry2h3(
         if polygons_list:
             all_polygons = MultiPolygon(polygons_list)
 
-    h3_features = []
+    h3_rows = []
 
     for i, geom in enumerate(tqdm(geometries, desc="Processing features")):
         if geom is None:
@@ -389,7 +358,7 @@ def geometry2h3(
 
         # Process based on geometry type
         if geom.geom_type == "Point":
-            point_features = point2h3(
+            h3_rows.extend(point2h3(
                 resolution,
                 geom,
                 props,
@@ -398,12 +367,11 @@ def geometry2h3(
                 topology,
                 include_properties,
                 all_points,  # Pass all points for topology preservation
-            )
-            h3_features.extend(point_features["features"])
+            ))
 
         elif geom.geom_type == "MultiPoint":
             for point in geom.geoms:
-                point_features = point2h3(
+                h3_rows.extend(point2h3(
                     resolution,
                     point,
                     props,
@@ -412,11 +380,10 @@ def geometry2h3(
                     topology,
                     include_properties,
                     all_points,  # Pass all points for topology preservation
-                )
-                h3_features.extend(point_features["features"])
+                ))
 
         elif geom.geom_type in ["LineString", "MultiLineString"]:
-            polyline_features = polyline2h3(
+            h3_rows.extend(polyline2h3(
                 resolution,
                 geom,
                 props,
@@ -425,11 +392,10 @@ def geometry2h3(
                 topology,
                 include_properties,
                 all_polylines,  # Pass all polylines for topology preservation
-            )
-            h3_features.extend(polyline_features["features"])
+            ))
 
         elif geom.geom_type in ["Polygon", "MultiPolygon"]:
-            poly_features = polygon2h3(
+            h3_rows.extend(polygon2h3(
                 resolution,
                 geom,
                 props,
@@ -438,18 +404,14 @@ def geometry2h3(
                 topology,
                 include_properties,
                 all_polygons=all_polygons,  # Pass all polygons for topology preservation
-            )
-            h3_features.extend(poly_features["features"])
+            ))
 
         else:
             raise ValueError(f"Unsupported geometry type: {geom.geom_type}")
 
-    return {
-        "type": "FeatureCollection",
-        "features": h3_features,
-    }
+    return h3_rows
 
-
+# --- DataFrame/GeoDataFrame conversion ---
 def dataframe2h3(
     df,
     resolution,
@@ -503,7 +465,7 @@ def dataframe2h3(
             properties_list.append(properties)
 
     # Use geometry2h3 to process the geometries
-    return geometry2h3(
+    h3_rows = geometry2h3(
         geometries,
         resolution,
         properties_list,
@@ -512,6 +474,7 @@ def dataframe2h3(
         topology,
         include_properties,
     )
+    return h3_rows
 
 
 def geodataframe2h3(
@@ -553,7 +516,7 @@ def geodataframe2h3(
             properties_list.append(properties)
 
     # Use geometry2h3 to process the geometries
-    return geometry2h3(
+    h3_rows = geometry2h3(
         geometries,
         resolution,
         properties_list,
@@ -562,6 +525,8 @@ def geodataframe2h3(
         topology,
         include_properties,
     )
+    # Return as GeoDataFrame
+    return gpd.GeoDataFrame(h3_rows, geometry="geometry", crs="EPSG:4326")
 
 
 def vector2h3(
@@ -600,173 +565,13 @@ def vector2h3(
     Returns:
         Various: See output_format argument for return type. Default (None) returns a list of dicts with H3 IDs and attributes.
     """
-    # Process input data directly
-    if hasattr(data, "geometry") and hasattr(data, "columns"):
-        # GeoDataFrame - convert to Shapely geometries first
-        result = geodataframe2h3(
-            data, resolution, predicate, compact, topology, include_properties
-        )
-    elif isinstance(data, pd.DataFrame):
-        # Regular DataFrame with geometry column - convert to Shapely geometries first
-        result = dataframe2h3(
-            data, resolution, predicate, compact, topology, include_properties
-        )
-    elif hasattr(data, "geom_type") or (
-        isinstance(data, list) and len(data) > 0 and hasattr(data[0], "geom_type")
-    ):
-        # Shapely geometry objects - process directly
-        result = geometry2h3(
-            data, resolution, None, predicate, compact, topology, include_properties
-        )
-    elif isinstance(data, dict) and "type" in data:
-        # GeoJSON data - convert to GeoDataFrame first, then process
-        try:
-            gdf = gpd.GeoDataFrame.from_features(data["features"])
-            result = geodataframe2h3(
-                gdf, resolution, predicate, compact, topology, include_properties
-            )
-        except Exception as e:
-            raise ValueError(f"Failed to convert GeoJSON to GeoDataFrame: {str(e)}")
     
-    elif isinstance(data, str):
-        # File path or URL - use geopandas.read_file directly
-        try:
-            gdf = gpd.read_file(data, **kwargs)
-            result = geodataframe2h3(
-                gdf, resolution, predicate, compact, topology, include_properties
-            )
-        except Exception as e:
-            raise ValueError(f"Failed to read file/URL {data}: {str(e)}")
-    else:
-        raise ValueError(f"Unsupported input type: {type(data)}")
-
-    # Convert result to specified output format
+    # Always convert input to GeoDataFrame first
+    gdf = process_input_data_vector(data, **kwargs)
+    result = geodataframe2h3(
+        gdf, resolution, predicate, compact, topology, include_properties
+    )
     return convert_to_output_format(result, output_format, output_path)
-
-
-def convert_to_output_format(result, output_format, output_path=None):
-    """
-    Convert H3 result to specified output format.
-
-    Args:
-        result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output format. Supports 'gpd' to return a GeoDataFrame directly.
-        output_path (str): Output file path (optional)
-
-    Returns:
-        Various: See output_format argument for return type.
-    """
-    # If output_format is None, return a list of dicts: h3 id and properties (not GeoJSON)
-    if output_format is None:
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        # Flatten to list of dicts: h3 id and properties
-        out = []
-        for feat in result["features"]:
-            d = {"h3": feat["properties"].get("h3")}
-            d.update({k: v for k, v in feat["properties"].items() if k != "h3"})
-            out.append(d)
-        return out
-
-    # If output_format is 'geojson_dict', return the FeatureCollection dict
-    if output_format == "geojson_dict":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        return result
-
-    # If output_format is 'gpd', return the GeoDataFrame directly
-    if output_format == "gpd":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if 'geometry' in gdf.columns:
-            gdf.set_geometry('geometry', inplace=True)
-        else:
-            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
-            if geom_cols:
-                gdf.set_geometry(geom_cols[0], inplace=True)
-            else:
-                raise ValueError("No geometry column found in GeoDataFrame")
-        if gdf.empty:
-            raise ValueError("GeoDataFrame is empty")
-        return gdf
-
-    # If output_format is 'geojson', save to file and return the path
-    if output_format == "geojson":
-        if not result or "features" not in result or not result["features"]:
-            raise ValueError("No features found in result")
-        if output_path is None:
-            output_path = "vector2h3.geojson"
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(result, f)
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    # Otherwise, handle as before (gpd, csv, parquet, shapefile, gpkg)
-    # First convert GeoJSON result to GeoDataFrame
-    try:
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if 'geometry' in gdf.columns:
-            gdf.set_geometry('geometry', inplace=True)
-        else:
-            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
-            if geom_cols:
-                gdf.set_geometry(geom_cols[0], inplace=True)
-            else:
-                raise ValueError("No geometry column found in GeoDataFrame")
-        if gdf.empty:
-            raise ValueError("GeoDataFrame is empty")
-    except Exception as e:
-        print(f"Error creating GeoDataFrame: {str(e)}")
-        print(f"Result features count: {len(result['features']) if 'features' in result else 0}")
-        if 'features' in result and result['features']:
-            print(f"First feature: {result['features'][0]}")
-        raise
-
-    if output_format.lower() == "gpkg":
-        if output_path:
-            gdf.to_file(output_path, driver="GPKG")
-            print(f"Output saved as {output_path}")
-            return output_path
-        else:
-            gdf.to_file("vector2h3.gpkg", driver="GPKG")
-            print(f"Output saved as vector2h3.gpkg")
-            return "vector2h3.gpkg"
-
-    elif output_format.lower() == "parquet":
-        if output_path:
-            gdf.to_parquet(output_path, index=False)
-            print(f"Output saved as {output_path}")
-            return output_path
-        else:
-            gdf.to_parquet("vector2h3.parquet", index=False)
-            print(f"Output saved as vector2h3.parquet")
-            return "vector2h3.parquet"
-
-    elif output_format.lower() == "csv":
-        if not output_path:
-            output_path = "vector2h3.csv"
-        # Write CSV output including geometry column
-        gdf.to_csv(output_path, index=False)
-        print(f"Output saved as {output_path}")
-        return output_path
-
-    elif output_format.lower() == "shapefile":
-        if output_path:
-            gdf.to_file(output_path, driver="ESRI Shapefile")
-            print(f"Output saved as {output_path}")
-            return output_path
-        else:
-            gdf.to_file("vector2h3.shp", driver="ESRI Shapefile")
-            print(f"Output saved as vector2h3.shp")
-            return "vector2h3.shp"
-
-    else:
-        raise ValueError(
-            f"Unsupported output format: {output_format}. Supported formats: geojson, geojson_dict, gpkg, parquet, csv, shapefile, None"
-        )
 
 
 def vector2h3_cli():

@@ -7,9 +7,7 @@ import h3
 from urllib.parse import urlparse
 
 from shapely.geometry import Polygon, mapping
-from vgrid.generator.h3grid import fix_h3_antimeridian_cells
-from vgrid.generator.settings import geodesic_dggs_to_feature
-
+from vgrid.utils.geometry import fix_h3_antimeridian_cells, geodesic_dggs_to_feature
 from vgrid.dggs import s2, olc, geohash, georef, mgrs, mercantile, maidenhead
 from vgrid.dggs.gars import garsgrid
 
@@ -19,7 +17,7 @@ from vgrid.utils.antimeridian import fix_polygon
 
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
-from vgrid.generator.settings import rhealpix_cell_to_polygon
+from vgrid.utils.geometry import rhealpix_cell_to_polygon
 
 import platform
 
@@ -28,16 +26,14 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.eaggr import Eaggr
     from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.generator.isea4tgrid import fix_isea4t_wkt, fix_isea4t_antimeridian_cells
-    from vgrid.generator.settings import isea3h_cell_to_polygon
+    from vgrid.utils.geometry import isea3h_cell_to_polygon, fix_isea4t_wkt, fix_isea4t_antimeridian_cells
     isea4t_dggs = Eaggr(Model.ISEA4T)
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
 from vgrid.dggs.easedggs.constants import levels_specs
 from vgrid.dggs.easedggs.dggs.grid_addressing import grid_ids_to_geos
 
-from vgrid.generator.settings import (
-    isea3h_accuracy_res_dict,
+from vgrid.utils.geometry import (
     graticule_dggs_to_feature,
 )
 from vgrid.dggs.qtm import constructGeometry, qtm_id_to_facet
@@ -395,7 +391,7 @@ def isea3h2feature(isea3h_id):
             accuracy = isea3h2point._accuracy
 
             avg_edge_len = cell_perimeter / 6
-            resolution = isea3h_accuracy_res_dict.get(accuracy)
+            resolution = ISEA3H_ACCURACY_RES_DICT.get(accuracy)
 
             if resolution == 0:  # icosahedron faces at resolution = 0
                 avg_edge_len = cell_perimeter / 3

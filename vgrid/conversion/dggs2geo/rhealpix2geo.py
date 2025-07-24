@@ -25,7 +25,7 @@ import json
 import argparse
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
-from vgrid.generator.settings import geodesic_dggs_to_feature, rhealpix_cell_to_polygon
+from vgrid.utils.geometry import geodesic_dggs_to_feature, rhealpix_cell_to_polygon
 from pyproj import Geod
 
 geod = Geod(ellps="WGS84")
