@@ -21,7 +21,7 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.enums.model import Model
     isea4t_dggs = Eaggr(Model.ISEA4T)
 
-from vgrid.utils.geometry import fix_eaggr_wkt
+from vgrid.utils.geometry import isea4t_cell_to_polygon
 
 def isea4t_metrics(res):
     """
@@ -30,11 +30,7 @@ def isea4t_metrics(res):
     num_cells = 20 * (4**res)
     lat, lon = 10.775275567242561, 106.70679737574993
     eaggr_cell = DggsCell(latlon2isea4t(lat, lon, res))
-    cell_to_shp = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
-        eaggr_cell, ShapeStringFormat.WKT
-    )
-    cell_to_shp_fixed = fix_eaggr_wkt(cell_to_shp)
-    cell_polygon = loads(cell_to_shp_fixed)
+    cell_polygon = isea4t_cell_to_polygon(eaggr_cell)
 
     # isea4t_cell = DggsCell(latlon2isea4t(lat, lon, res))
     # isea4t2point = isea4t_dggs.convert_dggs_cell_to_point(isea4t_cell)

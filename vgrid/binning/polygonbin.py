@@ -101,7 +101,6 @@ def polygonbin(
     category=None,
     field_name=None,
     output_format=None,
-    output_path=None,
     **kwargs,
 ):
     if stat not in ["count", "min", "max", "sum", "mean", "median", "std", "var", "range", "minority", "majority", "variety"]:
@@ -109,7 +108,24 @@ def polygonbin(
     if stat != "count" and not field_name:
         raise ValueError("A field_name is required for statistics other than 'count'")
     result_gdf = polygon_bin(polygon_data, point_data, stat, category, field_name, **kwargs)
-    return convert_to_output_format(result_gdf, output_format, output_path)
+    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet"]
+    output_name = None
+    if output_format in file_formats:
+        import os
+        ext_map = {
+            "csv": ".csv",
+            "geojson": ".geojson",
+            "shapefile": ".shp",
+            "gpkg": ".gpkg",
+            "parquet": ".parquet",
+        }
+        ext = ext_map.get(output_format, "")
+        if isinstance(point_data, str):
+            base = os.path.splitext(os.path.basename(point_data))[0]
+            output_name = f"{base}_polygonbin_{stat}{ext}"
+        else:
+            output_name = f"polygonbin_{stat}{ext}"
+    return convert_to_output_format(result_gdf, output_format, output_name)
 
 def polygonbin_cli():
     parser = argparse.ArgumentParser(description="Bin points into polygons and compute statistics")

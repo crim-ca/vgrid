@@ -21,7 +21,7 @@ def maidenhead2geo(maidenhead_ids):
     Convert a list of Maidenhead cell IDs to Shapely geometry objects.
     Accepts a single maidenhead_id (string) or a list of maidenhead_ids.
     Skips invalid or error-prone cells.
-    Returns a list of Shapely Polygon objects.
+    Returns a list of Shapely Polygon objects, or a single Polygon if only one input.
     """
     if isinstance(maidenhead_ids, str):
         maidenhead_ids = [maidenhead_ids]
@@ -44,6 +44,8 @@ def maidenhead2geo(maidenhead_ids):
                 maidenhead_polygons.append(cell_polygon)
         except Exception:
             continue
+    if len(maidenhead_polygons) == 1:
+        return maidenhead_polygons[0]
     return maidenhead_polygons
 
 

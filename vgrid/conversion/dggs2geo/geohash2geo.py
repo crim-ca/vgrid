@@ -21,7 +21,7 @@ def geohash2geo(geohash_ids):
     Convert a list of Geohash cell IDs to Shapely geometry objects.
     Accepts a single geohash_id (string) or a list of geohash_ids.
     Skips invalid or error-prone cells.
-    Returns a list of Shapely Polygon objects.
+    Returns a list of Shapely Polygon objects, or a single Polygon if only one input.
     """
     if isinstance(geohash_ids, str):
         geohash_ids = [geohash_ids]
@@ -44,6 +44,8 @@ def geohash2geo(geohash_ids):
                 geohash_polygons.append(cell_polygon)
         except Exception:
             continue
+    if len(geohash_polygons) == 1:
+        return geohash_polygons[0]
     return geohash_polygons
 
 

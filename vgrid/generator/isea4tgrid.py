@@ -16,7 +16,8 @@ import argparse
 import json
 from shapely.ops import unary_union
 from tqdm import tqdm
-from shapely.geometry import Polygon, box, shape
+from shapely.geometry import box, shape
+import geopandas as gpd
 import platform
 if platform.system() == "Windows":
     from vgrid.dggs.eaggr.eaggr import Eaggr
@@ -25,17 +26,12 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
     from vgrid.generator.settings import ISEA4T_RES_ACCURACY_DICT
     isea4t_dggs = Eaggr(Model.ISEA4T)
-    from vgrid.generator.settings import ISEA4T_BASE_CELLS
+    from vgrid.generator.settings import MAX_CELLS, ISEA4T_BASE_CELLS
 
-from vgrid.utils.antimeridian import fix_polygon
-from vgrid.utils.geometry import (
-    geodesic_dggs_to_geoseries,
-    fix_isea4t_wkt,
-    fix_isea4t_antimeridian_cells,
-    isea4t_cell_to_polygon
-)
+from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
+from vgrid.utils.geometry import  geodesic_dggs_to_geoseries, isea4t_cell_to_polygon
 from vgrid.utils.io import convert_to_output_format
-
+    
 
 def get_isea4t_children_cells(base_cells, target_resolution):
     """
@@ -83,20 +79,10 @@ def generate_grid(resolution):
     children = get_isea4t_children_cells(ISEA4T_BASE_CELLS, resolution)
     isea4t_rows = []
     for child in tqdm(children, desc="Generating ISEA4T DGGS", unit=" cells"):
-        isea4t_cell = DggsCell(child)
-        cell_polygon = isea4t_cell_to_polygon(isea4t_cell)
+        isea4t_cell = DggsCell(child)        
         isea4t_id = isea4t_cell.get_cell_id()
+        cell_polygon = isea4t2geo(isea4t_id)
         num_edges = 3
-        if resolution == 0:
-            cell_polygon = fix_polygon(cell_polygon)
-        elif (
-            isea4t_id.startswith("00")
-            or isea4t_id.startswith("09")
-            or isea4t_id.startswith("14")
-            or isea4t_id.startswith("04")
-            or isea4t_id.startswith("19")
-        ):
-            cell_polygon = fix_isea4t_antimeridian_cells(cell_polygon)
         row = geodesic_dggs_to_geoseries(
             "isea4t", isea4t_id, resolution, cell_polygon, num_edges
         )
@@ -121,18 +107,8 @@ def generate_grid_within_bbox(resolution, bbox):
     isea4t_rows = []
     for child in tqdm(bounding_children, desc="Generating ISEA4T DGGS", unit=" cells"):
         isea4t_cell = DggsCell(child)
-        cell_polygon = isea4t_cell_to_polygon(isea4t_cell)
         isea4t_id = isea4t_cell.get_cell_id()
-        if resolution == 0:
-            cell_polygon = fix_polygon(cell_polygon)
-        elif (
-            isea4t_id.startswith("00")
-            or isea4t_id.startswith("09")
-            or isea4t_id.startswith("14")
-            or isea4t_id.startswith("04")
-            or isea4t_id.startswith("19")
-        ):
-            cell_polygon = fix_isea4t_antimeridian_cells(cell_polygon)
+        cell_polygon = isea4t2geo(isea4t_id)
         num_edges = 3
         row = geodesic_dggs_to_geoseries(
             "isea4t", isea4t_id, resolution, cell_polygon, num_edges
@@ -161,12 +137,8 @@ def generate_grid_resample(resolution, geojson_features):
     isea4t_rows = []
     for child in tqdm(bounding_children, desc="Generating ISEA4T DGGS", unit=" cells"):
         isea4t_cell = DggsCell(child)
-        cell_polygon = isea4t_cell_to_polygon(isea4t_cell)
         isea4t_id = isea4t_cell.get_cell_id()
-        if resolution == 0:
-            cell_polygon = fix_polygon(cell_polygon)
-        elif isea4t_id.startswith(("00", "09", "14", "04", "19")):
-            cell_polygon = fix_isea4t_antimeridian_cells(cell_polygon)
+        cell_polygon = isea4t2geo(isea4t_id)
         num_edges = 3
         if not cell_polygon.intersects(unified_geom):
             continue
@@ -174,7 +146,6 @@ def generate_grid_resample(resolution, geojson_features):
             "isea4t", isea4t_id, resolution, cell_polygon, num_edges
         )
         isea4t_rows.append(row)
-    import geopandas as gpd
     return gpd.GeoDataFrame(isea4t_rows, geometry="geometry", crs="EPSG:4326")
 
 
@@ -186,8 +157,6 @@ def isea4tgrid(resolution, bbox=None, output_format=None):
         raise TypeError(f"Resolution must be an integer, got {type(resolution).__name__}")
     if resolution < 0 or resolution > 25:
         raise ValueError("Resolution must be in range [0..25]")
-    from vgrid.generator.settings import MAX_CELLS
-    import geopandas as gpd
     if bbox is None:
         bbox = [-180, -90, 180, 90]
         total_cells = 20 * (4 ** resolution)

@@ -67,9 +67,9 @@ def h3compact(
             continue
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
 
-    # If output_format is file-based, set output_path as just the filename in current directory
+    # If output_format is file-based, set ouput_name as just the filename in current directory
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
-    output_path = None
+    ouput_name = None
     if output_format in file_formats:
         ext_map = {
             "csv": ".csv",
@@ -82,11 +82,11 @@ def h3compact(
         ext = ext_map.get(output_format, "")
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_path = f"{base}_h3_compacted{ext}"
+            ouput_name = f"{base}_h3_compacted{ext}"
         else:
-            output_path = f"h3_compacted{ext}"
+            ouput_name = f"h3_compacted{ext}"
 
-    return convert_to_output_format(out_gdf, output_format, output_path)
+    return convert_to_output_format(out_gdf, output_format, ouput_name)
 
 
 def h3compact_cli():
@@ -190,9 +190,9 @@ def h3expand(
             continue
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
 
-    # If output_format is file-based, set output_path as just the filename in current directory
+    # If output_format is file-based, set ouput_name as just the filename in current directory
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
-    output_path = None
+    ouput_name = None
     if output_format in file_formats:
         ext_map = {
             "csv": ".csv",
@@ -205,11 +205,11 @@ def h3expand(
         ext = ext_map.get(output_format, "")
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_path = f"{base}_h3_expanded{ext}"
+            ouput_name = f"{base}_h3_expanded{ext}"
         else:
-            output_path = f"h3_expanded{ext}"
+            ouput_name = f"h3_expanded{ext}"
 
-    return convert_to_output_format(out_gdf, output_format, output_path)
+    return convert_to_output_format(out_gdf, output_format, ouput_name)
 
 
 def h3expand_cli():

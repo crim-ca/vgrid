@@ -536,42 +536,38 @@ def vector2h3(
     compact=False,
     topology=False,
     output_format=None,
-    output_path=None,
     include_properties=True,
     **kwargs,
 ):
     """
     Convert vector data to H3 grid cells from various input formats.
-
-    This function can handle:
-    - File paths (GeoJSON, Shapefile, GeoPackage, KML, GML, etc.) - converted to GeoDataFrame then Shapely geometries
-    - URLs (remote files) - converted to GeoDataFrame then Shapely geometries
-    - pandas DataFrames with geometry column - converted to Shapely geometries
-    - GeoJSON dictionaries - converted to GeoDataFrame then Shapely geometries
-    - Shapely geometry objects - processed directly
-    - GeoDataFrames - converted to Shapely geometries
-
-    Args:
-        data: File path, URL, DataFrame, GeoJSON dict, or Shapely geometry
-        resolution (int): H3 resolution [0..15]
-        predicate (str or int): Spatial predicate to apply (see check_predicate function)
-        compact (bool): Enable H3 compact mode for polygons (default: False)
-        topology (bool): Enable H3 topology preserving mode (default: False)
-        output_format (str): Output format (default: None, returns list of dicts with H3 IDs and attributes. Options: 'geojson', 'geojson_dict', 'gpkg', 'parquet', 'csv', 'shapefile', None)
-        output_path (str): Output file path (optional)
-        include_properties (bool): If False, do not include original feature properties. (default: True)
-        **kwargs: Additional arguments passed to geopandas read functions
-
-    Returns:
-        Various: See output_format argument for return type. Default (None) returns a list of dicts with H3 IDs and attributes.
+    If output_format is a file-based format (csv, geojson, shapefile, gpkg, parquet, geoparquet),
+    the output will be saved to a file in the current directory with a default name based on the input.
+    Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    
-    # Always convert input to GeoDataFrame first
+    import os
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2h3(
         gdf, resolution, predicate, compact, topology, include_properties
     )
-    return convert_to_output_format(result, output_format, output_path)
+    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
+    output_name = None
+    if output_format in file_formats:
+        ext_map = {
+            "csv": ".csv",
+            "geojson": ".geojson",
+            "shapefile": ".shp",
+            "gpkg": ".gpkg",
+            "parquet": ".parquet",
+            "geoparquet": ".parquet",
+        }
+        ext = ext_map.get(output_format, "")
+        if isinstance(data, str):
+            base = os.path.splitext(os.path.basename(data))[0]
+            output_name = f"{base}2h3_{resolution}{ext}"
+        else:
+            output_name = f"h3_{resolution}{ext}"
+    return convert_to_output_format(result, output_format, output_name)
 
 
 def vector2h3_cli():
@@ -632,10 +628,10 @@ def vector2h3_cli():
     data = args.input
 
     # Handle output path
-    output_path = args.output
+    output_name = args.output
 
     # If output path is not specified but output_format requires a file, generate default name
-    if not output_path and args.output_format in [
+    if not output_name and args.output_format in [
         "geojson",
         "gpkg",
         "parquet",
@@ -650,7 +646,7 @@ def vector2h3_cli():
             "csv": ".csv",
             "shapefile": ".shp",
         }
-        output_path = f"vector2h3{extensions.get(args.output_format, '')}"
+        output_name = f"vector2h3{extensions.get(args.output_format, '')}"
 
     try:
         result = vector2h3(
@@ -660,7 +656,7 @@ def vector2h3_cli():
             compact=args.compact,
             topology=args.topology,
             output_format=args.output_format,
-            output_path=output_path,
+            output_name=output_name,
             include_properties=args.include_properties,
         )
 
@@ -670,8 +666,8 @@ def vector2h3_cli():
             print(f"GeoJSON dict generated with {len(result['features'])} features.")
         elif args.output_format is None:
             print(f"List of {len(result)} H3 cell dicts returned.")
-        elif output_path:
-            print(f"Output saved to {output_path}")
+        elif output_name:
+            print(f"Output saved to {output_name}")
 
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)

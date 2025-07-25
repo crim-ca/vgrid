@@ -90,7 +90,6 @@ def olcbin(
     category=None,
     numeric_field=None,
     output_format=None,
-    output_path=None,
     **kwargs,
 ):
     if not isinstance(resolution, int):
@@ -100,7 +99,24 @@ def olcbin(
     if stats != "count" and not numeric_field:
         raise ValueError("A numeric_field is required for statistics other than 'count'")
     result_gdf = olc_bin(data, resolution, stats, category, numeric_field, **kwargs)
-    return convert_to_output_format(result_gdf, output_format, output_path)
+    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet"]
+    output_name = None
+    if output_format in file_formats:
+        import os
+        ext_map = {
+            "csv": ".csv",
+            "geojson": ".geojson",
+            "shapefile": ".shp",
+            "gpkg": ".gpkg",
+            "parquet": ".parquet",
+        }
+        ext = ext_map.get(output_format, "")
+        if isinstance(data, str):
+            base = os.path.splitext(os.path.basename(data))[0]
+            output_name = f"{base}_olcbin_{resolution}{ext}"
+        else:
+            output_name = f"olcbin_{resolution}{ext}"
+    return convert_to_output_format(result_gdf, output_format, output_name)
 
 def olcbin_cli():
     parser = argparse.ArgumentParser(description="Binning point data to OLC DGGS")

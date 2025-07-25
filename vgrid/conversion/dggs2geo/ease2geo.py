@@ -3,10 +3,13 @@
 import json
 import argparse
 from shapely.geometry import Polygon
-from vgrid.dggs.easedggs.constants import levels_specs
+import geopandas as gpd
+from vgrid.dggs.easedggs.constants import levels_specs, ease_crs
 from vgrid.dggs.easedggs.dggs.grid_addressing import grid_ids_to_geos
+from vgrid.dggs.easedggs.grid_align import grid_id_to_corner_coord
 
 from vgrid.utils.geometry import geodesic_dggs_to_feature
+
 
 def ease2geo(ease_ids):
     """
@@ -42,8 +45,9 @@ def ease2geo(ease_ids):
             ease_polygons.append(cell_polygon)
         except Exception:
             continue
+    if len(ease_polygons) == 1:
+        return ease_polygons[0]
     return ease_polygons
-
 
 def ease2geo_cli():
     """
@@ -97,26 +101,8 @@ def ease2geojson(ease_ids):
     ease_features = []
     for ease_id in ease_ids:
         try:
-            level = int(ease_id[1])
-            level_spec = levels_specs[level]
-            n_row = level_spec["n_row"]
-            n_col = level_spec["n_col"]
-            geo = grid_ids_to_geos([ease_id])
-            center_lon, center_lat = geo["result"]["data"][0]
-            cell_min_lat = center_lat - (180 / (2 * n_row))
-            cell_max_lat = center_lat + (180 / (2 * n_row))
-            cell_min_lon = center_lon - (360 / (2 * n_col))
-            cell_max_lon = center_lon + (360 / (2 * n_col))
-            cell_polygon = Polygon(
-                [
-                    [cell_min_lon, cell_min_lat],
-                    [cell_max_lon, cell_min_lat],
-                    [cell_max_lon, cell_max_lat],
-                    [cell_min_lon, cell_max_lat],
-                    [cell_min_lon, cell_min_lat],
-                ]
-            )
-            resolution = level
+            cell_polygon = ease2geo(ease_id)
+            resolution = int(ease_id[1])
             num_edges = 4
             ease_feature = geodesic_dggs_to_feature(
                 "ease", ease_id, resolution, cell_polygon, num_edges

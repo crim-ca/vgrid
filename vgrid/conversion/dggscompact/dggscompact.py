@@ -13,13 +13,14 @@ from vgrid.utils.io import read_geojson_file
 import platform
 
 if platform.system() == "Windows":
-    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
     from vgrid.dggs.eaggr.eaggr import Eaggr
     from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.generator.isea4tgrid import fix_isea4t_wkt, fix_isea4t_antimeridian_cells
+    from vgrid.utils.geometry import isea3h_cell_to_polygon
+    from vgrid.generator.settings import ISEA3H_ACCURACY_RES_DICT
     isea4t_dggs = Eaggr(Model.ISEA4T)
     isea3h_dggs = Eaggr(Model.ISEA3H)
+    from vgrid.utils.geometry import isea3h_cell_to_polygon
 
 from vgrid.dggs import s2, olc, geohash, mercantile, tilecode
 from vgrid.dggs import qtm
@@ -39,8 +40,6 @@ from vgrid.utils.geometry import (
     graticule_dggs_to_feature,
     geodesic_dggs_to_feature,
     rhealpix_cell_to_polygon,
-    isea4t_cell_to_polygon,
-    isea3h_cell_to_polygon
 )
 from vgrid.dggs.easedggs.dggs.hierarchy import _parent_to_children
 from vgrid.generator.geohashgrid import geohash_to_polygon
@@ -678,27 +677,6 @@ def get_isea3h_cell_children(isea3h_cell, resolution):
             )
 
         return expanded_cells
-
-
-def isea3h_cell_to_polygon(isea3h_cell):
-    if platform.system() == "Windows":
-        cell_to_shape = isea3h_dggs.convert_dggs_cell_outline_to_shape_string(
-            isea3h_cell, ShapeStringFormat.WKT
-        )
-        if cell_to_shape:
-            coordinates_part = cell_to_shape.replace("POLYGON ((", "").replace("))", "")
-            coordinates = []
-            for coord_pair in coordinates_part.split(","):
-                lon, lat = map(float, coord_pair.strip().split())
-                coordinates.append([lon, lat])
-
-            # Ensure the polygon is closed (first and last point must be the same)
-            if coordinates[0] != coordinates[-1]:
-                coordinates.append(coordinates[0])
-
-        cell_polygon = Polygon(coordinates)
-        fixed_polygon = fix_polygon(cell_polygon)
-        return fixed_polygon
 
 
 def isea3h_compact(isea3h_ids):

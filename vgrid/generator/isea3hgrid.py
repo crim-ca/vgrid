@@ -32,19 +32,18 @@ geod = Geod(ellps="WGS84")
 
 def get_isea3h_children_cells(base_cells, target_resolution):
     """
-    Recursively generate DGGS cells for the desired resolution, avoiding duplicates.
+    Recursively generate DGGS cells for the desired resolution, returning only the cells at the target resolution.
     """
     if platform.system() == "Windows":
         current_cells = base_cells
-        seen_cells = set(base_cells)  # Track already processed cells
-
         for res in range(target_resolution):
             next_cells = []
+            seen_cells = set()
             for cell in current_cells:
                 children = isea3h_dggs.get_dggs_cell_children(DggsCell(cell))
                 for child in children:
                     if child._cell_id not in seen_cells:
-                        seen_cells.add(child._cell_id)  # Mark as seen
+                        seen_cells.add(child._cell_id)
                         next_cells.append(child._cell_id)
             current_cells = next_cells
         return current_cells
@@ -54,13 +53,12 @@ def get_isea3h_children_cells_within_bbox(
     bounding_cell, bbox, target_resolution
 ):
     """
-    Recursively generate DGGS cells within a bounding box, avoiding duplicates.
+    Recursively generate DGGS cells within a bounding box, returning only the cells at the target resolution.
     """
     if platform.system() == "Windows":
         current_cells = [
             bounding_cell
         ]  # Start with a list containing the single bounding cell
-        seen_cells = set(current_cells)  # Track already processed cells
         bounding_cell2point = isea3h_dggs.convert_dggs_cell_to_point(
             DggsCell(bounding_cell)
         )
@@ -70,16 +68,15 @@ def get_isea3h_children_cells_within_bbox(
         if bounding_resolution <= target_resolution:
             for res in range(bounding_resolution, target_resolution):
                 next_cells = []
+                seen_cells = set()
                 for cell in current_cells:
                     # Get the child cells for the current cell
                     children = isea3h_dggs.get_dggs_cell_children(DggsCell(cell))
                     for child in children:
-                        if (
-                            child._cell_id not in seen_cells
-                        ):  # Check if the child is already processed
+                        if child._cell_id not in seen_cells:
                             child_shape = isea3h_cell_to_polygon(child)
                             if child_shape.intersects(bbox):
-                                seen_cells.add(child._cell_id)  # Mark as seen
+                                seen_cells.add(child._cell_id)
                                 next_cells.append(child._cell_id)
                 if not next_cells:  # Break early if no cells remain
                     break

@@ -19,10 +19,10 @@ from vgrid.utils.geometry import graticule_dggs_to_feature
 
 def quadkey2geo(quadkey_ids):
     """
-    Convert a list of Quadkeys to Shapely geometry objects.
+    Convert a list of Quadkey cell IDs to Shapely geometry objects.
     Accepts a single quadkey_id (string) or a list of quadkey_ids.
     Skips invalid or error-prone cells.
-    Returns a list of Shapely Polygon objects.
+    Returns a list of Shapely Polygon objects, or a single Polygon if only one input.
     """
     if isinstance(quadkey_ids, str):
         quadkey_ids = [quadkey_ids]
@@ -49,6 +49,8 @@ def quadkey2geo(quadkey_ids):
                 quadkey_polygons.append(cell_polygon)
         except Exception:
             continue
+    if len(quadkey_polygons) == 1:
+        return quadkey_polygons[0]
     return quadkey_polygons
 
 

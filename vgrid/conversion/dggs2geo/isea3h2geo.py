@@ -5,13 +5,12 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.eaggr import Eaggr
     from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.dggs.eaggr.enums.model import Model
+    from vgrid.generator.settings import ISEA3H_ACCURACY_RES_DICT
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
 
-from vgrid.utils.geometry import (
-    fix_eaggr_wkt,
-    isea3h_cell_to_polygon,
-)
+
+from vgrid.utils.geometry import isea3h_cell_to_polygon
 from pyproj import Geod
 geod = Geod(ellps="WGS84")
 
@@ -21,7 +20,7 @@ def isea3h2geo(isea3h_ids):
     Convert a list of ISEA3H cell IDs to Shapely geometry objects.
     Accepts a single isea3h_id (string) or a list of isea3h_ids.
     Skips invalid or error-prone cells.
-    Returns a list of Shapely Polygon objects.
+    Returns a list of Shapely Polygon objects, or a single Polygon if only one input.
     """
     if isinstance(isea3h_ids, str):
         isea3h_ids = [isea3h_ids]
@@ -34,6 +33,8 @@ def isea3h2geo(isea3h_ids):
                 isea3h_polygons.append(cell_polygon)
             except Exception:
                 continue
+    if len(isea3h_polygons) == 1:
+        return isea3h_polygons[0]
     return isea3h_polygons
 
 

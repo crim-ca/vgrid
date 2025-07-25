@@ -31,7 +31,6 @@ from .dggs2geo.rhealpix2geo import rhealpix2geo, rhealpix2geojson
 from .dggs2geo.isea4t2geo import isea4t2geo, isea4t2geojson
 from .dggs2geo.isea3h2geo import isea3h2geo, isea3h2geojson
 from .dggs2geo.dggrid2geo import dggrid2geojson
-from .dggs2geo.ease2geo import ease2geo, ease2geojson
 from .dggs2geo.qtm2geo import qtm2geo, qtm2geojson
 from .dggs2geo.olc2geo import olc2geo, olc2geojson
 from .dggs2geo.geohash2geo import geohash2geo, geohash2geojson
@@ -54,7 +53,6 @@ from .dggscompact.h3compact import h3compact
 from .vector2dggs.vector2h3 import vector2h3
 from .vector2dggs.vector2s2 import vector2s2
 from .vector2dggs.vector2rhealpix import vector2rhealpix
-from .vector2dggs.vector2isea4t import vector2isea4t
 from .vector2dggs.vector2isea3h import vector2isea3h
 from .vector2dggs.vector2ease import vector2ease
 from .vector2dggs.vector2qtm import vector2qtm
@@ -94,7 +92,7 @@ __all__ = [
     # DGGS compaction
     'h3compact'
     # Vector to DGGS
-    'vector2h3', 'vector2s2', 'vector2rhealpix', 'vector2isea4t', 'vector2isea3h',
+    'vector2h3', 'vector2s2', 'vector2rhealpix', 'vector2isea3h',
     'vector2ease', 'vector2qtm', 'vector2olc', 'vector2geohash',
     'vector2mgrs', 'vector2tilecode', 'vector2quadkey',
     # Raster to DGGS

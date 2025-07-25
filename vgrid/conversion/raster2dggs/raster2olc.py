@@ -137,7 +137,7 @@ def raster2olc(raster_path, resolution=None, output_format=None):
 
     # Use centralized output utility
     base_name = os.path.splitext(os.path.basename(raster_path))[0]
-    output_path = None
+    output_name = None
     if output_format is not None:
         ext_map = {
             "csv": f"{base_name}2olc.csv",
@@ -149,8 +149,8 @@ def raster2olc(raster_path, resolution=None, output_format=None):
             "geojson": f"{base_name}2olc.geojson",
         }
         fmt = output_format.lower()
-        output_path = ext_map.get(fmt)
-    return convert_to_output_format(gdf, output_format, output_path)
+        output_name = ext_map.get(fmt)
+    return convert_to_output_format(gdf, output_format, output_name)
 
 
 def raster2olc_cli():
@@ -202,14 +202,14 @@ def raster2olc_cli():
 
     # Handle different output formats for file saving
     if output_format.lower() == "csv":
-        output_path = f"{base_name}2olc.csv"
+        output_name = f"{base_name}2olc.csv"
         if result and len(result) > 0:
             fieldnames = list(result[0].keys())
-            with open(output_path, "w", newline="utf-8") as f:
+            with open(output_name, "w", newline="utf-8") as f:
                 writer = csv.DictWriter(f, fieldnames=fieldnames)
                 writer.writeheader()
                 writer.writerows(result)
-        print(f"Output saved as {output_path}")
+        print(f"Output saved as {output_name}")
     elif output_format.lower() in ["geojson", "parquet", "shapefile", "shp", "gpkg", "geopackage"]:
         pass
     elif output_format.lower() == "geojson_dict":

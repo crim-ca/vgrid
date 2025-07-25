@@ -108,7 +108,6 @@ def s2bin(
     category=None,
     numeric_field=None,
     output_format=None,
-    output_path=None,
     **kwargs,
 ):
     """
@@ -180,7 +179,24 @@ def s2bin(
     result_gdf = s2_bin(data, resolution, stats, category, numeric_field, **kwargs)
     
     # Convert to output output_format if specified
-    return convert_to_output_format(result_gdf, output_format, output_path)
+    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet"]
+    output_name = None
+    if output_format in file_formats:
+        import os
+        ext_map = {
+            "csv": ".csv",
+            "geojson": ".geojson",
+            "shapefile": ".shp",
+            "gpkg": ".gpkg",
+            "parquet": ".parquet",
+        }
+        ext = ext_map.get(output_format, "")
+        if isinstance(data, str):
+            base = os.path.splitext(os.path.basename(data))[0]
+            output_name = f"{base}_s2bin_{resolution}{ext}"
+        else:
+            output_name = f"s2bin_{resolution}{ext}"
+    return convert_to_output_format(result_gdf, output_format, output_name)
 
 
 def s2bin_cli():

@@ -79,9 +79,9 @@ def s2compact(
             continue
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
 
-    # If output_format is file-based, set output_path as just the filename in current directory
+    # If output_format is file-based, set output_name as just the filename in current directory
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
-    output_path = None
+    output_name = None
     if output_format in file_formats:
         ext_map = {
             "csv": ".csv",
@@ -94,11 +94,11 @@ def s2compact(
         ext = ext_map.get(output_format, "")
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_path = f"{base}_s2_compacted{ext}"
+            output_name = f"{base}_s2_compacted{ext}"
         else:
-            output_path = f"s2_compacted{ext}"
+            output_name = f"s2_compacted{ext}"
 
-    return convert_to_output_format(out_gdf, output_format, output_path)
+    return convert_to_output_format(out_gdf, output_format, output_name)
 
 
 def s2compact_cli():
@@ -219,9 +219,9 @@ def s2expand(
             continue
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
 
-    # If output_format is file-based, set output_path as just the filename in current directory
+    # If output_format is file-based, set output_name as just the filename in current directory
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
-    output_path = None
+    output_name = None
     if output_format in file_formats:
         ext_map = {
             "csv": ".csv",
@@ -234,11 +234,11 @@ def s2expand(
         ext = ext_map.get(output_format, "")
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_path = f"{base}_s2_expanded{ext}"
+            output_name = f"{base}_s2_expanded{ext}"
         else:
-            output_path = f"s2_expanded{ext}"
+            output_name = f"s2_expanded{ext}"
 
-    return convert_to_output_format(out_gdf, output_format, output_path)
+    return convert_to_output_format(out_gdf, output_format, output_name)
 
 def s2expand_cli():
     """

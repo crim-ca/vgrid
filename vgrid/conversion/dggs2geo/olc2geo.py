@@ -20,10 +20,10 @@ from vgrid.dggs import olc
 
 def olc2geo(olc_ids):
     """
-    Convert a list of OLC codes to Shapely geometry objects.
+    Convert a list of OLC (Open Location Code) cell IDs to Shapely geometry objects.
     Accepts a single olc_id (string) or a list of olc_ids.
     Skips invalid or error-prone cells.
-    Returns a list of Shapely Polygon objects.
+    Returns a list of Shapely Polygon objects, or a single Polygon if only one input.
     """
     if isinstance(olc_ids, str):
         olc_ids = [olc_ids]
@@ -46,6 +46,8 @@ def olc2geo(olc_ids):
                 olc_polygons.append(cell_polygon)
         except Exception:
             continue
+    if len(olc_polygons) == 1:
+        return olc_polygons[0]
     return olc_polygons
 
 

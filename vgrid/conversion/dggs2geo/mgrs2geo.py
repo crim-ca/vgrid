@@ -24,7 +24,7 @@ def mgrs2geo(mgrs_ids):
     Convert a list of MGRS cell IDs to Shapely geometry objects.
     Accepts a single mgrs_id (string) or a list of mgrs_ids.
     Skips invalid or error-prone cells.
-    Returns a list of Shapely Polygon objects.
+    Returns a list of Shapely Polygon objects, or a single Polygon if only one input.
     """
     if isinstance(mgrs_ids, str):
         mgrs_ids = [mgrs_ids]
@@ -66,6 +66,8 @@ def mgrs2geo(mgrs_ids):
             mgrs_polygons.append(cell_polygon)
         except Exception:
             continue
+    if len(mgrs_polygons) == 1:
+        return mgrs_polygons[0]
     return mgrs_polygons
 
 

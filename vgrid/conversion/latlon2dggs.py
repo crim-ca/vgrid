@@ -294,8 +294,8 @@ def latlon2ease(lat, lon, res=6):
             f"Invalid resolution {res}. Please input a valid resolution in [0..6]."
         )
     easedggs_cell = geos_to_grid_ids([(lon, lat)], level=res)
-    easedggs_cell_id = easedggs_cell["result"]["data"][0]
-    return easedggs_cell_id
+    easedggs_id = easedggs_cell["result"]["data"][0]
+    return easedggs_id
 
 
 def latlon2ease_cli():

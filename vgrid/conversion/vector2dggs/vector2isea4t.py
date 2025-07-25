@@ -10,8 +10,6 @@ from vgrid.utils.geometry import check_predicate, shortest_point_distance, short
 import math
 # Import isea4t_metrics locally to avoid circular import
 from vgrid.utils.io import validate_isea4t_resolution, process_input_data_vector, convert_to_output_format
-from vgrid.utils.geometry import isea4t_cell_to_polygon
-
 def is_windows():
     return platform.system() == "Windows"
 
@@ -23,8 +21,9 @@ if is_windows():
     from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
     from vgrid.generator.isea4tgrid import get_isea4t_children_cells_within_bbox
     from vgrid.generator.settings import ISEA4T_RES_ACCURACY_DICT
-    from vgrid.utils.geometry import fix_isea4t_antimeridian_cells,  geodesic_dggs_to_geoseries, isea4t_cell_to_polygon
+    from vgrid.utils.geometry import geodesic_dggs_to_geoseries
     from vgrid.conversion.dggscompact.isea4tcompact import isea4t_compact
+    from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
     isea4t_dggs = Eaggr(Model.ISEA4T)
 
 
@@ -58,17 +57,14 @@ def point2isea4t(
     lat_long_point = LatLongPoint(point.y, point.x, accuracy)
     isea4t_cell = isea4t_dggs.convert_point_to_dggs_cell(lat_long_point)
     isea4t_id = isea4t_cell.get_cell_id()
-    cell_polygon = isea4t_cell_to_polygon(isea4t_cell)
-    if isea4t_id.startswith(("00", "09", "14", "04", "19")):
-        cell_polygon = fix_isea4t_antimeridian_cells(cell_polygon)
-    if cell_polygon:
-        num_edges = 3
-        row = geodesic_dggs_to_geoseries(
-            "isea4t", isea4t_id, resolution, cell_polygon, num_edges
-        )
-        if include_properties and feature_properties:
-            row.update(feature_properties)
-        isea4t_rows.append(row)
+    cell_polygon = isea4t2geo(isea4t_id)
+    num_edges = 3
+    row = geodesic_dggs_to_geoseries(
+        "isea4t", isea4t_id, resolution, cell_polygon, num_edges
+    )
+    if include_properties and feature_properties:
+        row.update(feature_properties)
+    isea4t_rows.append(row)
     return isea4t_rows
 
 
@@ -120,11 +116,8 @@ def polyline2isea4t(
         if compact:
             bounding_child_cells = isea4t_compact(bounding_child_cells)
         for child in bounding_child_cells:
-            isea4t_cell = DggsCell(child)
-            cell_polygon = isea4t_cell_to_polygon(isea4t_cell)
-            isea4t_id = isea4t_cell.get_cell_id()
-            if isea4t_id.startswith(("00", "09", "14", "04", "19")):
-                cell_polygon = fix_isea4t_antimeridian_cells(cell_polygon)
+            isea4t_id = child
+            cell_polygon = isea4t2geo(isea4t_id)
             if cell_polygon.intersects(polyline):
                 num_edges = 3
                 cell_resolution = len(isea4t_id) - 2
@@ -185,11 +178,8 @@ def polygon2isea4t(
         if compact:
             bounding_child_cells = isea4t_compact(bounding_child_cells)
         for child in bounding_child_cells:
-            isea4t_cell = DggsCell(child)
-            cell_polygon = isea4t_cell_to_polygon(isea4t_cell)
-            isea4t_id = isea4t_cell.get_cell_id()
-            if isea4t_id.startswith(("00", "09", "14", "04", "19")):
-                cell_polygon = fix_isea4t_antimeridian_cells(cell_polygon)
+            isea4t_id = child
+            cell_polygon = isea4t2geo(isea4t_id)
             if check_predicate(cell_polygon, polygon, predicate):
                 num_edges = 3
                 cell_resolution = len(isea4t_id) - 2
@@ -392,18 +382,40 @@ def vector2isea4t(
     compact=False,
     topology=False,
     output_format=None,
-    output_path=None,
     include_properties=True,
     **kwargs,
 ):
+    """
+    Convert vector data to ISEA4T grid cells from various input formats.
+    If output_format is a file-based format (csv, geojson, shapefile, gpkg, parquet, geoparquet),
+    the output will be saved to a file in the current directory with a default name based on the input.
+    Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
+    """
+    import os
     if not is_windows():
         raise NotImplementedError("ISEA4T DGGS conversion is only supported on Windows")
-    # Always convert input to GeoDataFrame first
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2isea4t(
         gdf, resolution, predicate, compact, topology, include_properties
     )
-    return convert_to_output_format(result, output_format, output_path)
+    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
+    output_name = None
+    if output_format in file_formats:
+        ext_map = {
+            "csv": ".csv",
+            "geojson": ".geojson",
+            "shapefile": ".shp",
+            "gpkg": ".gpkg",
+            "parquet": ".parquet",
+            "geoparquet": ".parquet",
+        }
+        ext = ext_map.get(output_format, "")
+        if isinstance(data, str):
+            base = os.path.splitext(os.path.basename(data))[0]
+            output_name = f"{base}2isea4t_{resolution}{ext}"
+        else:
+            output_name = f"isea4t_{resolution}{ext}"
+    return convert_to_output_format(result, output_format, output_name)
 
 
 def vector2isea4t_cli():
@@ -463,8 +475,8 @@ def vector2isea4t_cli():
             print(f"Error: {e}", file=sys.stderr)
             sys.exit(1)
     data = args.input
-    output_path = args.output
-    if not output_path and args.output_format in [
+    output_name = args.output
+    if not output_name and args.output_format in [
         "geojson",
         "gpkg",
         "parquet",
@@ -478,7 +490,7 @@ def vector2isea4t_cli():
             "csv": ".csv",
             "shapefile": ".shp",
         }
-        output_path = f"vector2isea4t{extensions.get(args.output_format, '')}"
+        output_name = f"vector2isea4t{extensions.get(args.output_format, '')}"
     try:
         result = vector2isea4t(
             data,
@@ -488,7 +500,7 @@ def vector2isea4t_cli():
             topology=args.topology,
             include_properties=args.include_properties,
             output_format=args.output_format,
-            output_path=output_path,
+            output_name=output_name,
         )
         if args.output_format == "geojson":
             print(f"Output saved to {result}")
@@ -496,8 +508,8 @@ def vector2isea4t_cli():
             print(f"GeoJSON dict generated with {len(result['features'])} features.")
         elif args.output_format is None:
             print(f"List of {len(result)} ISEA4T cell dicts returned.")
-        elif output_path:
-            print(f"Output saved to {output_path}")
+        elif output_name:
+            print(f"Output saved to {output_name}")
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)
         sys.exit(1)

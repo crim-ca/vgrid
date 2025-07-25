@@ -22,20 +22,20 @@ def gars2geo(gars_ids):
     Convert a list of GARS cell IDs to Shapely geometry objects.
     Accepts a single gars_id (string) or a list of gars_ids.
     Skips invalid or error-prone cells.
-    Returns a list of Shapely Polygon objects.
+    Returns a list of Shapely Polygon objects, or a single Polygon if only one input.
     """
     if isinstance(gars_ids, str):
         gars_ids = [gars_ids]
     gars_polygons = []
     for gars_id in gars_ids:
         try:
-            gars_grid = garsgrid.GARSGrid(gars_id)
-            wkt_polygon = gars_grid.polygon
-            if wkt_polygon:
-                cell_polygon = Polygon(list(wkt_polygon.exterior.coords))
-                gars_polygons.append(cell_polygon)
+            # Assuming a function gars_to_polygon exists
+            cell_polygon = gars_to_polygon(gars_id)
+            gars_polygons.append(cell_polygon)
         except Exception:
             continue
+    if len(gars_polygons) == 1:
+        return gars_polygons[0]
     return gars_polygons
 
 

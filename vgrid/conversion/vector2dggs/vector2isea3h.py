@@ -163,9 +163,7 @@ def polyline2isea3h(
         shape = shapes[0]
         bbox_cells = shape.get_shape().get_outer_ring().get_cells()
         bounding_cell = isea3h_dggs.get_bounding_dggs_cell(bbox_cells)
-        bounding_child_cells = get_isea3h_children_cells_within_bbox(
-            isea3h_dggs, bounding_cell.get_cell_id(), bounding_box, resolution
-        )
+        bounding_child_cells = get_isea3h_children_cells_within_bbox(bounding_cell.get_cell_id(), bounding_box, resolution)
         if compact:
             bounding_child_cells = isea3h_compact(bounding_child_cells)
         for child in bounding_child_cells:
@@ -176,6 +174,8 @@ def polyline2isea3h(
                 isea3h2point = isea3h_dggs.convert_dggs_cell_to_point(isea3h_cell)
                 cell_accuracy = isea3h2point._accuracy
                 cell_resolution = ISEA3H_ACCURACY_RES_DICT.get(cell_accuracy)
+                if cell_resolution != resolution:
+                    continue  # skip cells not at the requested resolution
                 num_edges = 3 if cell_resolution == 0 else 6
                 row = geodesic_dggs_to_geoseries(
                     "isea3h", isea3h_id, cell_resolution, cell_polygon, num_edges
@@ -246,9 +246,7 @@ def polygon2isea3h(
         shape = shapes[0]
         bbox_cells = shape.get_shape().get_outer_ring().get_cells()
         bounding_cell = isea3h_dggs.get_bounding_dggs_cell(bbox_cells)
-        bounding_child_cells = get_isea3h_children_cells_within_bbox(
-            isea3h_dggs, bounding_cell.get_cell_id(), bounding_box, resolution
-        )
+        bounding_child_cells = get_isea3h_children_cells_within_bbox(bounding_cell.get_cell_id(), bounding_box, resolution)
         if compact:
             bounding_child_cells = isea3h_compact(bounding_child_cells)
         for child in bounding_child_cells:
@@ -259,6 +257,8 @@ def polygon2isea3h(
                 isea3h2point = isea3h_dggs.convert_dggs_cell_to_point(isea3h_cell)
                 cell_accuracy = isea3h2point._accuracy
                 cell_resolution = ISEA3H_ACCURACY_RES_DICT.get(cell_accuracy)
+                if cell_resolution != resolution:
+                    continue  # skip cells not at the requested resolution
                 num_edges = 3 if cell_resolution == 0 else 6
                 row = geodesic_dggs_to_geoseries(
                     "isea3h", isea3h_id, cell_resolution, cell_polygon, num_edges
@@ -507,32 +507,40 @@ def vector2isea3h(
     compact=False,
     topology=False,
     output_format=None,
-    output_path=None,
     include_properties=True,
     **kwargs,
 ):
     """
     Convert vector data to ISEA3H grid cells from various input formats.
-
-    Args:
-        data: File path, URL, DataFrame, GeoJSON dict, or Shapely geometry
-        resolution (int): ISEA3H resolution [0..32]
-        compact (bool): Enable ISEA3H compact mode for polygons (default: False)
-        output_format (str): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
-        output_path (str): Output file path (optional)
-        include_properties (bool): If False, do not include original feature properties. (default: True)
-        **kwargs: Additional arguments passed to geopandas read functions
-    Returns:
-        dict or str: Output in the specified output_format
+    If output_format is a file-based format (csv, geojson, shapefile, gpkg, parquet, geoparquet),
+    the output will be saved to a file in the current directory with a default name based on the input.
+    Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
+    import os
     if not is_windows():
         raise NotImplementedError("ISEA3H DGGS conversion is only supported on Windows")
-    # Always convert input to GeoDataFrame first
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2isea3h(
         gdf, resolution, predicate, compact, topology, include_properties
     )
-    return convert_to_output_format(result, output_format, output_path)
+    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
+    output_name = None
+    if output_format in file_formats:
+        ext_map = {
+            "csv": ".csv",
+            "geojson": ".geojson",
+            "shapefile": ".shp",
+            "gpkg": ".gpkg",
+            "parquet": ".parquet",
+            "geoparquet": ".parquet",
+        }
+        ext = ext_map.get(output_format, "")
+        if isinstance(data, str):
+            base = os.path.splitext(os.path.basename(data))[0]
+            output_name = f"{base}2isea3h_{resolution}{ext}"
+        else:
+            output_name = f"isea3h_{resolution}{ext}"
+    return convert_to_output_format(result, output_format, output_name)
 
 
 
@@ -601,8 +609,8 @@ def vector2isea3h_cli():
             print(f"Error: {e}", file=sys.stderr)
             sys.exit(1)
     data = args.input
-    output_path = args.output
-    if not output_path and args.output_format in [
+    output_name = args.output
+    if not output_name and args.output_format in [
         "geojson",
         "gpkg",
         "parquet",
@@ -616,7 +624,7 @@ def vector2isea3h_cli():
             "csv": ".csv",
             "shapefile": ".shp",
         }
-        output_path = f"vector2isea3h{extensions.get(args.output_format, '')}"
+        output_name = f"vector2isea3h{extensions.get(args.output_format, '')}"
     try:
         result = vector2isea3h(
             data,
@@ -626,7 +634,7 @@ def vector2isea3h_cli():
             topology=args.topology,
             include_properties=args.include_properties,
             output_format=args.output_format,
-            output_path=output_path,
+            output_name=output_name,
         )
         if args.output_format == "geojson":
             print(f"Output saved to {result}")
@@ -634,8 +642,8 @@ def vector2isea3h_cli():
             print(f"GeoJSON dict generated with {len(result['features'])} features.")
         elif args.output_format is None:
             print(f"List of {len(result)} ISEA3H cell dicts returned.")
-        elif output_path:
-            print(f"Output saved to {output_path}")
+        elif output_name:
+            print(f"Output saved to {output_name}")
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)
         sys.exit(1)

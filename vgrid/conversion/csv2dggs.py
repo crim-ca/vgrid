@@ -27,6 +27,7 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.dggs.eaggr.enums.model import Model
     from vgrid.utils.geometry import isea3h_cell_to_polygon, fix_isea4t_wkt, fix_isea4t_antimeridian_cells
+    from vgrid.generator.settings import ISEA3H_ACCURACY_RES_DICT
     isea4t_dggs = Eaggr(Model.ISEA4T)
     isea3h_dggs = Eaggr(Model.ISEA3H)
 

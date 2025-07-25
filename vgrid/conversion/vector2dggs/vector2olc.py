@@ -546,25 +546,16 @@ def vector2olc(
     compact=False,
     topology=False,
     output_format=None,
-    output_path=None,
     include_properties=True,
     **kwargs,
 ):
     """
     Convert vector data to OLC grid cells from various input formats.
-
-    Args:
-        data: File path, URL, DataFrame, GeoJSON dict, or Shapely geometry
-        resolution (int): OLC resolution [2,4,6,8,10,11,12,13,14,15]
-        compact (bool): Enable OLC compact mode for polygons (default: False)
-        output_format (str): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
-        output_path (str): Output file path (optional)
-        include_properties (bool): If False, do not include original feature properties. (default: True)
-        **kwargs: Additional arguments passed to geopandas read functions
-    Returns:
-        dict or str: Output in the specified output_format
+    If output_format is a file-based format (csv, geojson, shapefile, gpkg, parquet, geoparquet),
+    the output will be saved to a file in the current directory with a default name based on the input.
+    Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    # Use process_input_data_vector for input normalization
+    import os
     gdf = process_input_data_vector(data)
     geometries = list(gdf.geometry)
     properties_list = [row.drop(labels=["geometry"]).to_dict() for idx, row in gdf.iterrows()]
@@ -579,7 +570,24 @@ def vector2olc(
         include_properties,
         as_geoseries=as_geoseries,
     )
-    return convert_to_output_format(result, output_format, output_path)
+    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
+    output_name = None
+    if output_format in file_formats:
+        ext_map = {
+            "csv": ".csv",
+            "geojson": ".geojson",
+            "shapefile": ".shp",
+            "gpkg": ".gpkg",
+            "parquet": ".parquet",
+            "geoparquet": ".parquet",
+        }
+        ext = ext_map.get(output_format, "")
+        if isinstance(data, str):
+            base = os.path.splitext(os.path.basename(data))[0]
+            output_name = f"{base}2olc_{resolution}{ext}"
+        else:
+            output_name = f"olc_{resolution}{ext}"
+    return convert_to_output_format(result, output_format, output_name)
 
 
 def vector2olc_cli():
@@ -650,8 +658,8 @@ def vector2olc_cli():
             print(f"Error: {e}", file=sys.stderr)
             sys.exit(1)
     data = args.input
-    output_path = args.output
-    if not output_path and args.output_format in [
+    output_name = args.output
+    if not output_name and args.output_format in [
         "geojson",
         "gpkg",
         "parquet",
@@ -665,7 +673,7 @@ def vector2olc_cli():
             "csv": ".csv",
             "shapefile": ".shp",
         }
-        output_path = f"vector2olc{extensions.get(args.output_format, '')}"
+        output_name = f"vector2olc{extensions.get(args.output_format, '')}"
     try:
         vector2olc(
             data,
@@ -674,11 +682,11 @@ def vector2olc_cli():
             compact=args.compact,
             topology=args.topology,
             output_format=args.output_format,
-            output_path=output_path,
+            output_name=output_name,
             include_properties=args.include_properties,
         )
-        if output_path:
-            print(f"Output saved to {output_path}")
+        if output_name:
+            print(f"Output saved to {output_name}")
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)
         sys.exit(1)

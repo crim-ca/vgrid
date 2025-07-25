@@ -71,7 +71,7 @@ def rhealpixcompact(
             continue
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
-    output_path = None
+    output_name = None
     if output_format in file_formats:
         ext_map = {
             "csv": ".csv",
@@ -84,10 +84,10 @@ def rhealpixcompact(
         ext = ext_map.get(output_format, "")
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_path = f"{base}_rhealpix_compacted{ext}"
+            output_name = f"{base}_rhealpix_compacted{ext}"
         else:
-            output_path = f"rhealpix_compacted{ext}"
-    return convert_to_output_format(out_gdf, output_format, output_path)
+            output_name = f"rhealpix_compacted{ext}"
+    return convert_to_output_format(out_gdf, output_format, output_name)
 
 def rhealpixcompact_cli():
     parser = argparse.ArgumentParser(description="rHEALPix Compact")
@@ -178,7 +178,7 @@ def rhealpixexpand(
             continue
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
-    output_path = None
+    output_name = None
     if output_format in file_formats:
         ext_map = {
             "csv": ".csv",
@@ -191,10 +191,10 @@ def rhealpixexpand(
         ext = ext_map.get(output_format, "")
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_path = f"{base}_rhealpix_expanded{ext}"
+            output_name = f"{base}_rhealpix_expanded{ext}"
         else:
-            output_path = f"rhealpix_expanded{ext}"
-    return convert_to_output_format(out_gdf, output_format, output_path)
+            output_name = f"rhealpix_expanded{ext}"
+    return convert_to_output_format(out_gdf, output_format, output_name)
 
 def rhealpixexpand_cli():
     parser = argparse.ArgumentParser(description="rHEALPix Expand (Uncompact)")

@@ -176,7 +176,7 @@ def raster2h3(raster_path, resolution=None, output_format=None):
 
     # Use centralized output utility
     base_name = os.path.splitext(os.path.basename(raster_path))[0]
-    output_path = None
+    output_name = None
     if output_format is not None:
         ext_map = {
             "csv": f"{base_name}2h3.csv",
@@ -188,8 +188,8 @@ def raster2h3(raster_path, resolution=None, output_format=None):
             "geojson": f"{base_name}2h3.geojson",
         }
         fmt = output_format.lower()
-        output_path = ext_map.get(fmt)
-    return convert_to_output_format(gdf, output_format, output_path)
+        output_name = ext_map.get(fmt)
+    return convert_to_output_format(gdf, output_format, output_name)
 
 
 def raster2h3_cli():
@@ -242,14 +242,14 @@ def raster2h3_cli():
     # Handle different output formats for file saving
     if output_format.lower() == "csv":
         # Save H3 IDs and band values as CSV file
-        output_path = f"{base_name}2h3.csv"
+        output_name = f"{base_name}2h3.csv"
         if result and len(result) > 0:
             fieldnames = list(result[0].keys())
-            with open(output_path, "w", newline="", encoding="utf-8") as f:
+            with open(output_name, "w", newline="", encoding="utf-8") as f:
                 writer = csv.DictWriter(f, fieldnames=fieldnames)
                 writer.writeheader()
                 writer.writerows(result)
-        print(f"Output saved as {output_path}")
+        print(f"Output saved as {output_name}")
     
     # For formats that already save files (geojson, parquet, shapefile, gpkg)
     # result is already the file path, no need to save again

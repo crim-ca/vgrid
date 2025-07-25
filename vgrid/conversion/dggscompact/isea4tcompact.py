@@ -28,7 +28,8 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
     isea4t_dggs = Eaggr(Model.ISEA4T)
 
-from vgrid.utils.geometry import   isea3h_cell_to_polygon
+from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
+from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format
 
 # --- ISEA4T Compaction/Expansion Logic ---
@@ -71,7 +72,7 @@ def isea4tcompact(
     gdf = process_input_data_compact(input_data, isea4t_id)
     isea4t_ids = gdf[isea4t_id].drop_duplicates().tolist()
     if not isea4t_ids:
-        print(f"No ISEA4T tokens found in <{isea4t_id}> field.")
+        print(f"No ISEA4T isea4t_ids found in <{isea4t_id}> field.")
         return
     try:
         isea4t_ids_compact = isea4t_compact(isea4t_ids)
@@ -82,13 +83,9 @@ def isea4tcompact(
     rows = []
     for isea4t_id_compact in isea4t_ids_compact:
         try:
-            isea4t_cell = DggsCell(isea4t_id_compact)
-            cell_polygon = isea4t_cell_to_polygon(isea4t_cell)
+            cell_polygon = isea4t2geo(isea4t_id_compact)
             cell_resolution = get_isea4t_resolution(isea4t_id_compact)
-            num_edges = 3
-            # Antimeridian fix for certain base cells
-            if isea4t_id_compact.startswith(("00","09","14","04","19")):
-                cell_polygon = fix_isea4t_antimeridian_cells(cell_polygon)
+            num_edges = 3          
             row = geodesic_dggs_to_geoseries(
                 "isea4t", isea4t_id_compact, cell_resolution, cell_polygon, num_edges
             )
@@ -97,7 +94,7 @@ def isea4tcompact(
             continue
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
-    output_path = None
+    ouput_name = None
     if output_format in file_formats:
         ext_map = {
             "csv": ".csv",
@@ -110,10 +107,10 @@ def isea4tcompact(
         ext = ext_map.get(output_format, "")
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_path = f"{base}_isea4t_compacted{ext}"
+            ouput_name = f"{base}_isea4t_compacted{ext}"
         else:
-            output_path = f"isea4t_compacted{ext}"
-    return convert_to_output_format(out_gdf, output_format, output_path)
+            ouput_name = f"isea4t_compacted{ext}"
+    return convert_to_output_format(out_gdf, output_format, ouput_name)
 
 def isea4tcompact_cli():
     parser = argparse.ArgumentParser(description="ISEA4T Compact")
@@ -174,18 +171,18 @@ def isea4texpand(
         print(f"No ISEA4T IDs found in <{isea4t_id}> field.")
         return
     try:
-        max_res = max(get_isea4t_resolution(token) for token in isea4t_ids)
+        max_res = max(get_isea4t_resolution(isea4t_id) for isea4t_id in isea4t_ids)
         if resolution <= max_res:
             print(f"Target expand resolution ({resolution}) must > {max_res}.")
             return None
         expanded_cells = []
-        for token in isea4t_ids:
-            cell = DggsCell(token)
-            cell_res = get_isea4t_resolution(token)
+        for isea4t_id in isea4t_ids:
+            cell = DggsCell(isea4t_id)
+            cell_res = get_isea4t_resolution(isea4t_id)
             if cell_res >= resolution:
                 expanded_cells.append(cell)
             else:
-                expanded_cells.extend(isea4t_dggs.get_dggs_cell_children(cell, resolution))
+                expanded_cells.extend(isea4t_dggs.get_dggs_cell_children(cell))
         isea4t_ids_expand = [c.get_cell_id() for c in expanded_cells]
     except Exception:
         raise Exception("Expand cells failed. Please check your ISEA4T ID field and resolution.")
@@ -194,12 +191,9 @@ def isea4texpand(
     rows = []
     for isea4t_id_expand in isea4t_ids_expand:
         try:
-            isea4t_cell = DggsCell(isea4t_id_expand)
-            cell_polygon = isea4t_cell_to_polygon(isea4t_cell)
+            cell_polygon = isea4t2geo(isea4t_id_expand)
             cell_resolution = resolution
             num_edges = 3
-            if isea4t_id_expand.startswith(("00","09","14","04","19")):
-                cell_polygon = fix_isea4t_antimeridian_cells(cell_polygon)
             row = geodesic_dggs_to_geoseries(
                 "isea4t", isea4t_id_expand, cell_resolution, cell_polygon, num_edges
             )
@@ -208,7 +202,7 @@ def isea4texpand(
             continue
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
-    output_path = None
+    ouput_name = None
     if output_format in file_formats:
         ext_map = {
             "csv": ".csv",
@@ -221,10 +215,10 @@ def isea4texpand(
         ext = ext_map.get(output_format, "")
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_path = f"{base}_isea4t_expanded{ext}"
+            ouput_name = f"{base}_isea4t_expanded{ext}"
         else:
-            output_path = f"isea4t_expanded{ext}"
-    return convert_to_output_format(out_gdf, output_format, output_path)
+            ouput_name = f"isea4t_expanded{ext}"
+    return convert_to_output_format(out_gdf, output_format, ouput_name)
 
 def isea4texpand_cli():
     parser = argparse.ArgumentParser(description="ISEA4T Expand (Uncompact)")

@@ -24,6 +24,8 @@ from vgrid.utils.geometry import (
     shortest_polygon_distance,
 )
 from vgrid.utils.io import validate_ease_resolution, process_input_data_vector, convert_to_output_format
+import os
+from vgrid.conversion.dggs2geo.ease2geo import ease2geo
 
 
 def point2ease(
@@ -80,31 +82,14 @@ def point2ease(
     ease_rows = []
     latitude = point.y
     longitude = point.x
-    ease_cell = geos_to_grid_ids([(longitude, latitude)], level=resolution)
-    ease_id = ease_cell["result"]["data"][0]
-    level = int(ease_id[1])
-    level_spec = levels_specs[level]
-    n_row = level_spec["n_row"]
-    n_col = level_spec["n_col"]
-    geo = grid_ids_to_geos([ease_id])
-    center_lon, center_lat = geo["result"]["data"][0]
-    cell_min_lat = center_lat - (180 / (2 * n_row))
-    cell_max_lat = center_lat + (180 / (2 * n_row))
-    cell_min_lon = center_lon - (360 / (2 * n_col))
-    cell_max_lon = center_lon + (360 / (2 * n_col))
-    cell_polygon = Polygon(
-        [
-            [cell_min_lon, cell_min_lat],
-            [cell_max_lon, cell_min_lat],
-            [cell_max_lon, cell_max_lat],
-            [cell_min_lon, cell_max_lat],
-            [cell_min_lon, cell_min_lat],
-        ]
-    )
+    ease_id = geos_to_grid_ids([(longitude, latitude)], level=resolution)
+    ease_id = ease_id["result"]["data"][0]
+    # Use ease2geo to get the cell geometry
+    cell_polygon = ease2geo(ease_id)
     if cell_polygon:
         num_edges = 4
         row = geodesic_dggs_to_geoseries(
-            "ease", ease_id, level, cell_polygon, num_edges
+            "ease", ease_id, int(ease_id[1]), cell_polygon, num_edges
         )
         if include_properties and feature_properties:
             row.update(feature_properties)
@@ -183,33 +168,17 @@ def polyline2ease(
             return_centroids=True,
             wkt_geom=True,
         )
-        ease_cells = cells_bbox["result"]["data"]
+        ease_ids = cells_bbox["result"]["data"]
         if compact:
-            ease_cells = ease_compact(ease_cells)
-        for ease_cell in ease_cells:
-            cell_resolution = int(ease_cell[1])
-            level_spec = levels_specs[cell_resolution]
-            n_row = level_spec["n_row"]
-            n_col = level_spec["n_col"]
-            geo = grid_ids_to_geos([ease_cell])
-            center_lon, center_lat = geo["result"]["data"][0]
-            cell_min_lat = center_lat - (180 / (2 * n_row))
-            cell_max_lat = center_lat + (180 / (2 * n_row))
-            cell_min_lon = center_lon - (360 / (2 * n_col))
-            cell_max_lon = center_lon + (360 / (2 * n_col))
-            cell_polygon = Polygon(
-                [
-                    [cell_min_lon, cell_min_lat],
-                    [cell_max_lon, cell_min_lat],
-                    [cell_max_lon, cell_max_lat],
-                    [cell_min_lon, cell_max_lat],
-                    [cell_min_lon, cell_min_lat],
-                ]
-            )
-            if cell_polygon.intersects(polyline):
+            ease_ids = ease_compact(ease_ids)
+        for ease_id in ease_ids:
+            cell_resolution = int(ease_id[1])
+            # Use ease2geo to get the cell geometry
+            cell_polygon = ease2geo(ease_id)
+            if cell_polygon and cell_polygon.intersects(polyline):
                 num_edges = 4
                 row = geodesic_dggs_to_geoseries(
-                    "ease", str(ease_cell), cell_resolution, cell_polygon, num_edges
+                    "ease", str(ease_id), cell_resolution, cell_polygon, num_edges
                 )
                 if include_properties and feature_properties:
                     row.update(feature_properties)
@@ -287,33 +256,19 @@ def polygon2ease(
             return_centroids=True,
             wkt_geom=True,
         )
-        ease_cells = cells_bbox["result"]["data"]
+        ease_ids = cells_bbox["result"]["data"]
+        if not ease_ids:
+            continue
         if compact:
-            ease_cells = ease_compact(ease_cells)
-        for ease_cell in ease_cells:
-            cell_resolution = int(ease_cell[1])
-            level_spec = levels_specs[cell_resolution]
-            n_row = level_spec["n_row"]
-            n_col = level_spec["n_col"]
-            geo = grid_ids_to_geos([ease_cell])
-            center_lon, center_lat = geo["result"]["data"][0]
-            cell_min_lat = center_lat - (180 / (2 * n_row))
-            cell_max_lat = center_lat + (180 / (2 * n_row))
-            cell_min_lon = center_lon - (360 / (2 * n_col))
-            cell_max_lon = center_lon + (360 / (2 * n_col))
-            cell_polygon = Polygon(
-                [
-                    [cell_min_lon, cell_min_lat],
-                    [cell_max_lon, cell_min_lat],
-                    [cell_max_lon, cell_max_lat],
-                    [cell_min_lon, cell_max_lat],
-                    [cell_min_lon, cell_min_lat],
-                ]
-            )
-            if check_predicate(cell_polygon, polygon, predicate):
+            ease_ids = ease_compact(ease_ids)
+        for ease_id in ease_ids:
+            cell_resolution = int(ease_id[1])
+            # Use ease2geo to get the cell geometry
+            cell_polygon = ease2geo(ease_id)
+            if cell_polygon and check_predicate(cell_polygon, polygon, predicate):
                 num_edges = 4
                 row = geodesic_dggs_to_geoseries(
-                    "ease", str(ease_cell), cell_resolution, cell_polygon, num_edges
+                    "ease", str(ease_id), cell_resolution, cell_polygon, num_edges
                 )
                 if feature_properties:
                     row.update(feature_properties)
@@ -554,19 +509,37 @@ def vector2ease(
     compact=False,
     topology=False,
     output_format=None,
-    output_path=None,
     include_properties=True,
     **kwargs,
 ):
     """
     Convert vector data to EASE grid cells from various input formats.
+    If output_format is a file-based format (csv, geojson, shapefile, gpkg, parquet, geoparquet),
+    the output will be saved to a file in the current directory with a default name based on the input.
+    Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    # Always convert input to GeoDataFrame first
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2ease(
         gdf, resolution, predicate, compact, topology, include_properties
     )
-    return convert_to_output_format(result, output_format, output_path)
+    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
+    output_name = kwargs.get("output_name", None)
+    if output_format in file_formats and output_name is None:
+        ext_map = {
+            "csv": ".csv",
+            "geojson": ".geojson",
+            "shapefile": ".shp",
+            "gpkg": ".gpkg",
+            "parquet": ".parquet",
+            "geoparquet": ".parquet",
+        }
+        ext = ext_map.get(output_format, "")
+        if isinstance(data, str):
+            base = os.path.splitext(os.path.basename(data))[0]
+            output_name = f"{base}2ease_{resolution}{ext}"
+        else:
+            output_name = f"ease_{resolution}{ext}"
+    return convert_to_output_format(result, output_format, output_name)
 
 
 # --- CLI ---
@@ -624,8 +597,8 @@ def vector2ease_cli():
             print(f"Error: {e}", file=sys.stderr)
             sys.exit(1)
     data = args.input
-    output_path = args.output
-    if not output_path and args.output_format in [
+    output_name = args.output
+    if not output_name and args.output_format in [
         "geojson",
         "gpkg",
         "parquet",
@@ -639,7 +612,7 @@ def vector2ease_cli():
             "csv": ".csv",
             "shapefile": ".shp",
         }
-        output_path = f"vector2ease{extensions.get(args.output_format, '')}"
+        output_name = f"vector2ease{extensions.get(args.output_format, '')}"
     try:
         result = vector2ease(
             data,
@@ -648,7 +621,7 @@ def vector2ease_cli():
             topology=args.topology,
             compact=args.compact,
             output_format=args.output_format,
-            output_path=output_path,
+            output_name=output_name,
             include_properties=args.include_properties,
         )
         if args.output_format == "geojson":
@@ -657,8 +630,8 @@ def vector2ease_cli():
             print(f"GeoJSON dict generated with {len(result['features'])} features.")
         elif args.output_format is None:
             print(f"List of {len(result)} EASE cell dicts returned.")
-        elif output_path:
-            print(f"Output saved to {output_path}")
+        elif output_name:
+            print(f"Output saved to {output_name}")
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)
         sys.exit(1)

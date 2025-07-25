@@ -25,7 +25,7 @@ def qtm2geo(qtm_ids):
     Convert a list of QTM cell IDs to Shapely geometry objects.
     Accepts a single qtm_id (string) or a list of qtm_ids.
     Skips invalid or error-prone cells.
-    Returns a list of Shapely Polygon objects.
+    Returns a list of Shapely Polygon objects, or a single Polygon if only one input.
     """
     if isinstance(qtm_ids, str):
         qtm_ids = [qtm_ids]
@@ -37,6 +37,8 @@ def qtm2geo(qtm_ids):
             qtm_polygons.append(cell_polygon)
         except Exception:
             continue
+    if len(qtm_polygons) == 1:
+        return qtm_polygons[0]
     return qtm_polygons
 
 
