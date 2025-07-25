@@ -12,6 +12,7 @@ from math import cos, radians
 from vgrid.conversion.latlon2dggs import latlon2olc
 import csv
 from vgrid.utils.io import convert_to_output_format
+from vgrid.conversion.dggs2geo.olc2geo import olc2geo
 
 # Optional imports for additional output formats
 try:
@@ -94,9 +95,9 @@ def raster2olc(raster_path, resolution=None, output_format=None):
 
     for olc_id in tqdm(olc_ids, desc="Resampling", unit=" cells"):
         # Get the centroid of the olc cell
-        coord = olc.decode(olc_id)
-        centroid_lat, centroid_lon = coord.latitudeCenter, coord.longitudeCenter
-
+        cell_polygon = olc2geo(olc_id)
+        centroid = cell_polygon.centroid
+        centroid_lat, centroid_lon = centroid.y, centroid.x
         # Sample the raster values at the centroid (lat, lon)
         col, row = ~transform * (centroid_lon, centroid_lat)
 
@@ -119,9 +120,8 @@ def raster2olc(raster_path, resolution=None, output_format=None):
     properties = []
     for data in tqdm(olc_data, desc="Converting to GeoDataFrame", unit=" cells"):
         olc_id = data["olc"]
-        coord = olc.decode(olc_id)
-        min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
-        max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
+        cell_polygon = olc2geo(olc_id)
+        min_lon, min_lat, max_lon, max_lat = cell_polygon.bounds
         cell_polygon = Polygon([
             [min_lon, min_lat],
             [max_lon, min_lat],

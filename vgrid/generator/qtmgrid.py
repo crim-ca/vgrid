@@ -7,7 +7,6 @@ from shapely.ops import unary_union
 from tqdm import tqdm
 from vgrid.generator.settings import MAX_CELLS
 from vgrid.utils.io import convert_to_output_format
-import geopandas as gpd
 
 p90_n180, p90_n90, p90_p0, p90_p90, p90_p180 = (
     (90.0, -180.0),

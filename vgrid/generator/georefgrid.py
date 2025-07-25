@@ -8,7 +8,7 @@ from shapely.geometry import Polygon, box
 import numpy as np
 from vgrid.dggs import georef
 from vgrid.generator.settings import MAX_CELLS
-from vgrid.utils.geometry import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import convert_to_output_format
 import geopandas as gpd
 from shapely.geometry import shape
@@ -44,7 +44,7 @@ def generate_grid(bbox, resolution):
         print(f"which exceeds the limit of {MAX_CELLS}.")
         print("Please select a smaller resolution and try again.")
         return
-    georef_features = []
+    georef_records = []
 
     with tqdm(total=num_cells, desc="Generating GEOREF DGGS", unit=" cells") as pbar:
         for lon in longitudes:
@@ -53,16 +53,13 @@ def generate_grid(bbox, resolution):
                     box(lon, lat, lon + resolution_degrees, lat + resolution_degrees)
                 )
                 georef_id = georef.encode(lat, lon, resolution)
-                georef_feature = graticule_dggs_to_feature(
+                georef_record = graticule_dggs_to_geoseries(
                     "georef", georef_id, resolution, cell_polygon
                 )
-                georef_features.append(georef_feature)
+                georef_records.append(georef_record)
                 pbar.update(1)
 
-    return {
-        "type": "FeatureCollection",
-        "features": georef_features,
-    }
+    return gpd.GeoDataFrame(georef_records, geometry="geometry", crs="EPSG:4326")
 
 
 def georefgrid(resolution, bbox=None, output_format=None):
@@ -81,11 +78,8 @@ def georefgrid(resolution, bbox=None, output_format=None):
         raise ValueError("Resolution must be in range [0..4]")
     if bbox is None:
         bbox = [-180, -90, 180, 90]
-    georef_features = generate_grid(bbox, resolution)
-    features = georef_features["features"]
+    gdf = generate_grid(bbox, resolution)
     base_name = f"georef_grid_{resolution}"
-    import geopandas as gpd
-    gdf = gpd.GeoDataFrame.from_features(features, crs="EPSG:4326")
     if output_format is None:
         return gdf.to_dict(orient="records")
     elif output_format in ["gpd", "geo"]:

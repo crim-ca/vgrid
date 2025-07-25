@@ -14,7 +14,7 @@ import geopandas as gpd
 import pandas as pd
 from tqdm import tqdm
 from vgrid.generator.settings import MAX_CELLS
-from vgrid.utils.geometry import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from shapely.geometry import shape, Polygon
 from vgrid.stats.maidenheadstats import maidenhead_metrics
 from vgrid.utils.io import convert_to_output_format
@@ -38,7 +38,7 @@ def generate_grid(resolution):
     y_cells = int((max_lat - min_lat) / lat_width)
     total_cells = x_cells * y_cells
 
-    maidenhead_features = []
+    maidenhead_records = []
     with tqdm(total=total_cells, desc="Generating Maidenhead DGGS", unit=" cells") as pbar:
         for i in range(x_cells):
             for j in range(y_cells):
@@ -59,14 +59,11 @@ def generate_grid(resolution):
                     [min_lon_maiden, max_lat_maiden],  # Top-left corner
                     [min_lon_maiden, min_lat_maiden]   # Closing the polygon (same as the first point)
                 ])
-                maidenhead_feature = graticule_dggs_to_feature('maidenhead',maidenhead_id,resolution,cell_polygon)
-                maidenhead_features.append(maidenhead_feature)
+                maidenhead_record = graticule_dggs_to_geoseries('maidenhead',maidenhead_id,resolution,cell_polygon)
+                maidenhead_records.append(maidenhead_record)
                 pbar.update(1)
 
-    return {
-        "type": "FeatureCollection",
-        "features": maidenhead_features
-    }
+    return gpd.GeoDataFrame(maidenhead_records, geometry="geometry", crs="EPSG:4326")
 
 def generate_grid_within_bbox(resolution, bbox):
     # Define the grid parameters based on the resolution
@@ -90,7 +87,7 @@ def generate_grid_within_bbox(resolution, bbox):
     start_y = math.floor((min_lat - base_lat) / lat_width)
     end_y = math.floor((max_lat - base_lat) / lat_width)
 
-    maidenhead_features = []
+    maidenhead_records = []
 
     total_cells = (end_x - start_x + 1) * (end_y - start_y + 1)
 
@@ -122,16 +119,13 @@ def generate_grid_within_bbox(resolution, bbox):
                         [min_lon_maiden, min_lat_maiden]   # Closing the polygon (same as the first point)
                     ])
                     
-                    maidenhead_feature = graticule_dggs_to_feature('maidenhead',maidenhead_id,resolution,cell_polygon)            
+                    maidenhead_record = graticule_dggs_to_geoseries('maidenhead',maidenhead_id,resolution,cell_polygon)
                  
-                    maidenhead_features.append(maidenhead_feature)
+                    maidenhead_records.append(maidenhead_record)
 
                 pbar.update(1)
 
-    return {
-        "type": "FeatureCollection",
-        "features": maidenhead_features
-    }
+    return gpd.GeoDataFrame(maidenhead_records, geometry="geometry", crs="EPSG:4326")
    
 
 def maidenheadgrid(resolution, bbox=None, output_format=None):
@@ -157,12 +151,10 @@ def maidenheadgrid(resolution, bbox=None, output_format=None):
             raise ValueError(
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-        maidenhead_features = generate_grid(resolution)
+        gdf = generate_grid(resolution)
     else:
-        maidenhead_features = generate_grid_within_bbox(resolution, bbox)
-    features = maidenhead_features["features"]
+        gdf = generate_grid_within_bbox(resolution, bbox)
     base_name = f"maidenhead_grid_{resolution}"
-    gdf = gpd.GeoDataFrame.from_features(features, crs="EPSG:4326")
     if output_format is None:
         return gdf.to_dict(orient="records")
     elif output_format in ["gpd", "geo"]:
@@ -232,9 +224,9 @@ def maidenheadgrid_cli():
             print(f"which exceeds the limit of {MAX_CELLS}.")
             print("Please select a smaller resolution and try again.")
             return
-        maidenhead_features = generate_grid(resolution)
+        gdf = generate_grid(resolution)
     else:
-        maidenhead_features = generate_grid_within_bbox(resolution, bbox)
+        gdf = generate_grid_within_bbox(resolution, bbox)
     try:
         result = maidenheadgrid(resolution, bbox, args.output_format)
         if result is None:

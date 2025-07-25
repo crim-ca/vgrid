@@ -37,8 +37,7 @@ from vgrid.dggs.easedggs.dggs.grid_addressing import grid_ids_to_geos
 from vgrid.utils.geometry import (
     graticule_dggs_to_feature,
 )
-from vgrid.dggs.qtm import constructGeometry, qtm_id_to_facet
-
+from vgrid.conversion.dggs2geo.qtm2geo import qtm2geo
 
 from pyproj import Geod
 
@@ -598,8 +597,7 @@ def csv2ease_cli():
 #################################################################################
 def qtm2feature(qtm_id):
     qtm_id = str(qtm_id)
-    facet = qtm_id_to_facet(qtm_id)
-    cell_polygon = constructGeometry(facet)
+    cell_polygon = qtm2geo(qtm_id)
     if cell_polygon:
         resolution = len(qtm_id)
         num_edges = 3
@@ -672,23 +670,10 @@ def csv2qtm_cli():
 #  OLC
 #################################################################################
 def olc2feature(olc_id):
-    coord = olc.decode(olc_id)
-    if coord:
-        # Create the bounding box coordinates for the polygon
-        min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
-        max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
-        resolution = coord.codeLength
-
-        # Define the polygon based on the bounding box
-        cell_polygon = Polygon(
-            [
-                [min_lon, min_lat],  # Bottom-left corner
-                [max_lon, min_lat],  # Bottom-right corner
-                [max_lon, max_lat],  # Top-right corner
-                [min_lon, max_lat],  # Top-left corner
-                [min_lon, min_lat],  # Closing the polygon (same as the first point)
-            ]
-        )
+    from vgrid.conversion.dggs2geo.olc2geo import olc2geo
+    cell_polygon = olc2geo(olc_id)
+    if cell_polygon:
+        resolution = len(olc_id)
         olc_feature = graticule_dggs_to_feature("olc", olc_id, resolution, cell_polygon)
         return olc_feature
 

@@ -4,7 +4,7 @@ from vgrid.dggs import olc
 from tqdm import tqdm
 from shapely.geometry import shape, box, Polygon
 from vgrid.generator.settings import MAX_CELLS
-from vgrid.utils.geometry import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from shapely.ops import unary_union
 from vgrid.utils.io import convert_to_output_format
 import geopandas as gpd
@@ -39,7 +39,7 @@ def generate_grid(resolution, verbose=True):
     lat_step = area.latitudeHi - area.latitudeLo
     lng_step = area.longitudeHi - area.longitudeLo
 
-    olc_features = []
+    olc_records = []
 
     # Calculate the total number of steps for progress tracking
     total_lat_steps = int((ne_lat - sw_lat) / lat_step)
@@ -70,16 +70,16 @@ def generate_grid(resolution, verbose=True):
                         [lng, lat],  # Close the polygon
                     ]
                 )
-                olc_feature = graticule_dggs_to_feature(
+                olc_record = graticule_dggs_to_geoseries(
                     "olc", olc_id, resolution, cell_polygon
                 )
-                olc_features.append(olc_feature)
+                olc_records.append(olc_record)
                 lng += lng_step
                 pbar.update(1)  # Update progress bar
             lat += lat_step
 
     # Return the feature collection
-    return {"type": "FeatureCollection", "features": olc_features}
+    return gpd.GeoDataFrame(olc_records, geometry="geometry", crs="EPSG:4326")
 
 
 def generate_grid_within_bbox(resolution, bbox):
@@ -91,48 +91,37 @@ def generate_grid_within_bbox(resolution, bbox):
 
     # Step 1: Generate base cells at the lowest resolution (e.g., resolution 2)
     base_resolution = 2
-    base_cells = generate_grid(base_resolution, verbose=False)
+    base_gdf = generate_grid(base_resolution, verbose=False)
 
     # Step 2: Identify seed cells that intersect with the bounding box
     seed_cells = []
-    for base_cell in base_cells["features"]:
-        base_cell_poly = Polygon(base_cell["geometry"]["coordinates"][0])
+    for idx, base_cell in base_gdf.iterrows():
+        base_cell_poly = base_cell["geometry"]
         if bbox_poly.intersects(base_cell_poly):
             seed_cells.append(base_cell)
 
-    refined_features = []
+    refined_records = []
 
     # Step 3: Iterate over seed cells and refine to the output resolution
     for seed_cell in seed_cells:
-        seed_cell_poly = Polygon(seed_cell["geometry"]["coordinates"][0])
+        seed_cell_poly = seed_cell["geometry"]
 
         if seed_cell_poly.contains(bbox_poly) and resolution == base_resolution:
             # Append the seed cell directly if fully contained and resolution matches
-            refined_features.append(seed_cell)
+            refined_records.append(seed_cell)
         else:
             # Refine the seed cell to the output resolution and add it to the output
-            refined_features.extend(
+            refined_records.extend(
                 refine_cell(
                     seed_cell_poly.bounds, base_resolution, resolution, bbox_poly
                 )
             )
 
-    resolution_features = [
-        feature
-        for feature in refined_features
-        if feature["properties"]["resolution"] == resolution
-    ]
+    gdf = gpd.GeoDataFrame(refined_records, geometry="geometry", crs="EPSG:4326")
+    gdf = gdf[gdf["resolution"] == resolution]
+    gdf = gdf.drop_duplicates(subset=["olc"])
 
-    final_features = []
-    seen_olc_ids = set()  # Reset the set for final feature filtering
-
-    for feature in resolution_features:
-        olc_id = feature["properties"]["olc"]
-        if olc_id not in seen_olc_ids:  # Check if OLC code is already in the set
-            final_features.append(feature)
-            seen_olc_ids.add(olc_id)
-
-    return {"type": "FeatureCollection", "features": final_features}
+    return gdf
 
 
 def refine_cell(bounds, current_resolution, target_resolution, bbox_poly):
@@ -149,7 +138,7 @@ def refine_cell(bounds, current_resolution, target_resolution, bbox_poly):
     lat_step = area.latitudeHi - area.latitudeLo
     lng_step = area.longitudeHi - area.longitudeLo
 
-    olc_features = []
+    olc_records = []
     lat = min_lat
     while lat < max_lat:
         lng = min_lon
@@ -175,14 +164,14 @@ def refine_cell(bounds, current_resolution, target_resolution, bbox_poly):
                     ]
                 )
 
-                olc_feature = graticule_dggs_to_feature(
+                olc_record = graticule_dggs_to_geoseries(
                     "olc", olc_id, resolution, cell_polygon
                 )
-                olc_features.append(olc_feature)
+                olc_records.append(olc_record)
 
                 # Recursively refine the cell if not at target resolution
                 if valid_resolution < target_resolution:
-                    olc_features.extend(
+                    olc_records.extend(
                         refine_cell(
                             finer_cell_bounds,
                             valid_resolution,
@@ -195,7 +184,7 @@ def refine_cell(bounds, current_resolution, target_resolution, bbox_poly):
             # pbar.update(1)
         lat += lat_step
 
-    return olc_features
+    return olc_records
 
 
 def generate_grid_resample(resolution, geojson_features):
@@ -210,47 +199,36 @@ def generate_grid_resample(resolution, geojson_features):
 
     # Step 2: Generate base cells at the lowest resolution (e.g., resolution 2)
     base_resolution = 2
-    base_cells = generate_grid(base_resolution, verbose=True)
+    base_gdf = generate_grid(base_resolution, verbose=True)
 
     # Step 3: Identify seed cells that intersect with the unified geometry
     seed_cells = []
-    for base_cell in base_cells["features"]:
-        base_cell_poly = Polygon(base_cell["geometry"]["coordinates"][0])
+    for idx, base_cell in base_gdf.iterrows():
+        base_cell_poly = base_cell["geometry"]
         if unified_geom.intersects(base_cell_poly):
             seed_cells.append(base_cell)
 
-    refined_features = []
+    refined_records = []
 
     # Step 4: Refine seed cells to the desired resolution
     for seed_cell in seed_cells:
-        seed_cell_poly = Polygon(seed_cell["geometry"]["coordinates"][0])
+        seed_cell_poly = seed_cell["geometry"]
 
         if seed_cell_poly.contains(unified_geom) and resolution == base_resolution:
-            refined_features.append(seed_cell)
+            refined_records.append(seed_cell)
         else:
-            refined_features.extend(
+            refined_records.extend(
                 refine_cell(
                     seed_cell_poly.bounds, base_resolution, resolution, unified_geom
                 )
             )
 
     # Step 5: Filter features to keep only those at the desired resolution and remove duplicates
-    resolution_features = [
-        feature
-        for feature in refined_features
-        if feature["properties"]["resolution"] == resolution
-    ]
+    gdf = gpd.GeoDataFrame(refined_records, geometry="geometry", crs="EPSG:4326")
+    gdf = gdf[gdf["resolution"] == resolution]
+    gdf = gdf.drop_duplicates(subset=["olc"])
 
-    final_features = []
-    seen_olc_ids = set()
-
-    for feature in resolution_features:
-        olc_id = feature["properties"]["olc"]
-        if olc_id not in seen_olc_ids:
-            final_features.append(feature)
-            seen_olc_ids.add(olc_id)
-
-    return {"type": "FeatureCollection", "features": final_features}
+    return gdf
 
 
 def olcgrid(resolution, bbox=None, output_format=None):
@@ -270,13 +248,11 @@ def olcgrid(resolution, bbox=None, output_format=None):
 
     if bbox is None:
         bbox = [-180, -90, 180, 90]
-        olc_features = generate_grid(resolution)
+        gdf = generate_grid(resolution)
     else:
-        olc_features = generate_grid_within_bbox(resolution, bbox)
+        gdf = generate_grid_within_bbox(resolution, bbox)
 
-    features = olc_features["features"]
     base_name = f"olc_grid_{resolution}"
-    gdf = gpd.GeoDataFrame.from_features(features, crs="EPSG:4326")
     if output_format is None:
         return gdf.to_dict(orient="records")
     elif output_format in ["gpd", "geo"]:

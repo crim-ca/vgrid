@@ -15,8 +15,7 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
-from vgrid.utils.antimeridian import fix_polygon
-from vgrid.utils.geometry import isea3h_cell_to_polygon
+from vgrid.utils.geometry import isea3h_cell_to_polygon, geodesic_dggs_to_geoseries
 from vgrid.generator.settings import (
     MAX_CELLS,
     ISEA3H_BASE_CELLS,
@@ -94,91 +93,47 @@ def generate_grid(resolution):
     """
     if platform.system() == "Windows":
         children = get_isea3h_children_cells(ISEA3H_BASE_CELLS, resolution)
-        features = []
+        records = []
         for child in tqdm(children, desc="Generating ISEA3H DGGS", unit=" cells"):
             isea3h_cell = DggsCell(child)
             cell_polygon = isea3h_cell_to_polygon(isea3h_cell)
             isea3h_id = isea3h_cell.get_cell_id()
-
-            cell_centroid = cell_polygon.centroid
-            center_lat = round(cell_centroid.y, 7)
-            center_lon = round(cell_centroid.x, 7)
-            cell_area = round(abs(geod.geometry_area_perimeter(cell_polygon)[0]), 3)
-            cell_perimeter = abs(geod.geometry_area_perimeter(cell_polygon)[1])
-            avg_edge_len = round(cell_perimeter / 6, 3)
-            if resolution == 0:
-                avg_edge_len = round(cell_perimeter / 3, 3)  # icosahedron faces
-
-            features.append(
-                {
-                    "type": "Feature",
-                    "geometry": mapping(cell_polygon),
-                    "properties": {
-                        "isea3h": isea3h_id,
-                        "resolution": resolution,
-                        "center_lat": center_lat,
-                        "center_lon": center_lon,
-                        "cell_area": cell_area,
-                        "avg_edge_len": avg_edge_len,
-                    },
-                }
+            num_edges = 6 if resolution > 0 else 3
+            record = geodesic_dggs_to_geoseries(
+                "isea3h", isea3h_id, resolution, cell_polygon, num_edges
             )
-
-        return {"type": "FeatureCollection", "features": features}
+            records.append(record)
+        import geopandas as gpd
+        return gpd.GeoDataFrame(records, geometry="geometry", crs="EPSG:4326")
 
 
 def generate_grid_within_bbox(resolution, bbox):
     if platform.system() == "Windows":
         accuracy = ISEA3H_RES_ACCURACY_DICT.get(resolution)
-        # print(accuracy)
         bounding_box = box(*bbox)
-        bounding_box_wkt = bounding_box.wkt  # Create a bounding box polygon
-        # print (bounding_box_wkt)
+        bounding_box_wkt = bounding_box.wkt
         shapes = isea3h_dggs.convert_shape_string_to_dggs_shapes(
             bounding_box_wkt, ShapeStringFormat.WKT, accuracy
         )
         shape = shapes[0]
-        # for shape in shapes:
         bbox_cells = shape.get_shape().get_outer_ring().get_cells()
         bounding_cell = isea3h_dggs.get_bounding_dggs_cell(bbox_cells)
-        # print("boudingcell: ", bounding_cell.get_cell_id())
         bounding_children_cells = get_isea3h_children_cells_within_bbox(
             bounding_cell.get_cell_id(), bounding_box, resolution
         )
-        # print (bounding_children_cells)
         if bounding_children_cells:
-            features = []
+            records = []
             for child in bounding_children_cells:
                 isea3h_cell = DggsCell(child)
                 cell_polygon = isea3h_cell_to_polygon(isea3h_cell)
                 isea3h_id = isea3h_cell.get_cell_id()
-
-                cell_centroid = cell_polygon.centroid
-                center_lat = round(cell_centroid.y, 7)
-                center_lon = round(cell_centroid.x, 7)
-                cell_area = round(abs(geod.geometry_area_perimeter(cell_polygon)[0]), 3)
-                cell_perimeter = abs(geod.geometry_area_perimeter(cell_polygon)[1])
-                avg_edge_len = round(cell_perimeter / 6, 3)
-                if resolution == 0:
-                    avg_edge_len = round(cell_perimeter / 3, 3)  # icosahedron faces
-
-                # if cell_polygon.intersects(bounding_box):
-                features.append(
-                    {
-                        "type": "Feature",
-                        "geometry": mapping(cell_polygon),
-                        "properties": {
-                            "isea3h": isea3h_id,
-                            "resolution": resolution,
-                            "center_lat": center_lat,
-                            "center_lon": center_lon,
-                            "cell_area": cell_area,
-                            "avg_edge_len": avg_edge_len,
-                        },
-                    }
+                num_edges = 6 if resolution > 0 else 3
+                record = geodesic_dggs_to_geoseries(
+                    "isea3h", isea3h_id, resolution, cell_polygon, num_edges
                 )
-
-            return {"type": "FeatureCollection", "features": features}
+                records.append(record)
+            import geopandas as gpd
+            return gpd.GeoDataFrame(records, geometry="geometry", crs="EPSG:4326")
 
 
 def isea3hgrid_cli():
@@ -265,12 +220,10 @@ def isea3hgrid(resolution, bbox=None, output_format=None):
             raise ValueError(
                 f"Resolution {resolution} will generate {total_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-        isea3h_features = generate_grid(resolution)
+        gdf = generate_grid(resolution)
     else:
-        isea3h_features = generate_grid_within_bbox(resolution, bbox)
-    features = isea3h_features["features"]
+        gdf = generate_grid_within_bbox(resolution, bbox)
     base_name = f"isea3h_grid_{resolution}"
-    gdf = gpd.GeoDataFrame.from_features(features, crs="EPSG:4326")
     if output_format is None:
         return gdf.to_dict(orient="records")
     elif output_format in ["gpd", "geo"]:

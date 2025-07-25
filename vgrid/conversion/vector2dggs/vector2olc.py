@@ -19,6 +19,7 @@ from vgrid.stats.olcstats import olc_metrics
 from math import sqrt
 from vgrid.utils.io import validate_olc_resolution, convert_to_output_format, process_input_data_vector
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
+from vgrid.conversion.dggs2geo.olc2geo import olc2geo
 
 
 def point2olc(
@@ -30,23 +31,10 @@ def point2olc(
     topology=False,
     include_properties=True,
     all_points=None,  # New parameter for topology preservation
-    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert a point geometry to an OLC grid cell.
-
-    Args:
-        resolution (int): OLC resolution [2,4,6,8,10,11,12,13,14,15]
-        point (shapely.geometry.Point): Point geometry to convert
-        feature_properties (dict, optional): Properties to include in output features
-        predicate (str, optional): Spatial predicate to apply (not used for points)
-        compact (bool, optional): Enable OLC compact mode (not used for points)
-        topology (bool, optional): Enable topology preserving mode - ensures disjoint points have disjoint OLC cells
-        include_properties (bool, optional): Whether to include properties in output
-        all_points: List of all points for topology preservation (required when topology=True)
-
-    Returns:
-        list: List of GeoJSON feature dictionaries representing OLC cells containing the point
+    Returns a list of dicts suitable for GeoDataFrame construction.
     """
     # If topology preservation is enabled, calculate appropriate resolution
     if topology:
@@ -75,29 +63,12 @@ def point2olc(
 
     olc_features = []
     olc_id = olc.encode(point.y, point.x, resolution)
-    coord = olc.decode(olc_id)
-    if coord:
-        min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
-        max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
-        cell_polygon = Polygon(
-            [
-                [min_lon, min_lat],
-                [max_lon, min_lat],
-                [max_lon, max_lat],
-                [min_lon, max_lat],
-                [min_lon, min_lat],
-            ]
-        )
-        if as_geoseries:
-            olc_feature = graticule_dggs_to_geoseries("olc", olc_id, resolution, cell_polygon)
-            if include_properties and feature_properties:
-                olc_feature.update(feature_properties)
-            olc_features.append(olc_feature)
-        else:
-            olc_feature = graticule_dggs_to_feature("olc", olc_id, resolution, cell_polygon)
-            if include_properties and feature_properties:
-                olc_feature["properties"].update(feature_properties)
-            olc_features.append(olc_feature)
+    cell_polygon = olc2geo(olc_id)
+    if cell_polygon:
+        olc_feature = graticule_dggs_to_geoseries("olc", olc_id, resolution, cell_polygon)
+        if include_properties and feature_properties:
+            olc_feature.update(feature_properties)
+        olc_features.append(olc_feature)
     return olc_features
 
 
@@ -110,23 +81,10 @@ def polyline2olc(
     topology=False,
     include_properties=True,
     all_polylines=None,  # New parameter for topology preservation
-    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert line geometries (LineString, MultiLineString) to OLC grid cells.
-
-    Args:
-        resolution (int): OLC resolution [2,4,6,8,10,11,12,13,14,15]
-        feature (shapely.geometry.LineString or shapely.geometry.MultiLineString): Line geometry to convert
-        feature_properties (dict, optional): Properties to include in output features
-        predicate (str, optional): Spatial predicate to apply (not used for lines)
-        compact (bool, optional): Enable OLC compact mode to reduce cell count
-        topology (bool, optional): Enable topology preserving mode - ensures disjoint polylines have disjoint OLC cells
-        include_properties (bool, optional): Whether to include properties in output
-        all_polylines: List of all polylines for topology preservation (required when topology=True)
-
-    Returns:
-        list: List of GeoJSON feature dictionaries representing OLC cells intersecting the line
+    Returns a list of dicts suitable for GeoDataFrame construction.
     """
     # If topology preservation is enabled, calculate appropriate resolution
     if topology:
@@ -163,13 +121,13 @@ def polyline2olc(
         base_resolution = 2
         base_cells = generate_grid(base_resolution, verbose=False)
         seed_cells = []
-        for base_cell in base_cells["features"]:
-            base_cell_poly = Polygon(base_cell["geometry"]["coordinates"][0])
+        for idx, base_cell in base_cells.iterrows():
+            base_cell_poly = base_cell["geometry"]
             if polyline.intersects(base_cell_poly):
                 seed_cells.append(base_cell)
         refined_features = []
         for seed_cell in seed_cells:
-            seed_cell_poly = Polygon(seed_cell["geometry"]["coordinates"][0])
+            seed_cell_poly = seed_cell["geometry"]
             if seed_cell_poly.contains(polyline) and resolution == base_resolution:
                 refined_features.append(seed_cell)
             else:
@@ -178,30 +136,33 @@ def polyline2olc(
                         seed_cell_poly.bounds, base_resolution, resolution, polyline
                     )
                 )
+        # refined_features may be a mix of GeoDataFrame rows and dicts from refine_cell
+        # Normalize all to dicts for downstream processing
+        normalized_features = []
+        for feat in refined_features:
+            if isinstance(feat, dict):
+                normalized_features.append(feat)
+            else:
+                # Convert GeoDataFrame row to dict
+                d = dict(feat)
+                d["geometry"] = feat["geometry"]
+                normalized_features.append(d)
         resolution_features = [
             refined_feature
-            for refined_feature in refined_features
-            if refined_feature["properties"]["resolution"] == resolution
+            for refined_feature in normalized_features
+            if refined_feature["resolution"] == resolution
         ]
         seen_olc_codes = set()
         for resolution_feature in resolution_features:
-            olc_id = resolution_feature["properties"]["olc"]
+            olc_id = resolution_feature["olc"]
             if olc_id not in seen_olc_codes:
-                if as_geoseries:
-                    # Build geoseries dict
-                    cell_polygon = Polygon(resolution_feature["geometry"]["coordinates"][0])
-                    olc_feature = graticule_dggs_to_geoseries("olc", olc_id, resolution, cell_polygon)
-                    if include_properties and feature_properties:
-                        olc_feature.update(feature_properties)
-                    olc_features.append(olc_feature)
-                else:
-                    if include_properties and feature_properties:
-                        resolution_feature["properties"].update(feature_properties)
-                    olc_features.append(resolution_feature)
+                cell_polygon = olc2geo(olc_id)
+                olc_feature = graticule_dggs_to_geoseries("olc", olc_id, resolution, cell_polygon)
+                if include_properties and feature_properties:
+                    olc_feature.update(feature_properties)
+                olc_features.append(olc_feature)
                 seen_olc_codes.add(olc_id)
-    olc_geojson = {"type": "FeatureCollection", "features": olc_features}
-    if compact and not as_geoseries:
-        return olccompact(olc_geojson)["features"]
+    # Compact mode not supported for geoseries output
     return olc_features
 
 
@@ -214,23 +175,10 @@ def polygon2olc(
     topology=False,
     include_properties=True,
     all_polygons=None,  # New parameter for topology preservation
-    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert polygon geometries (Polygon, MultiPolygon) to OLC grid cells.
-
-    Args:
-        resolution (int): OLC resolution [2,4,6,8,10,11,12,13,14,15]
-        feature (shapely.geometry.Polygon or shapely.geometry.MultiPolygon): Polygon geometry to convert
-        feature_properties (dict, optional): Properties to include in output features
-        predicate (str, optional): Spatial predicate to apply ('intersect', 'within', 'centroid_within', 'largest_overlap')
-        compact (bool, optional): Enable OLC compact mode to reduce cell count
-        topology (bool, optional): Enable topology preserving mode - ensures disjoint polygons have disjoint OLC cells
-        include_properties (bool, optional): Whether to include properties in output
-        all_polygons: List of all polygons for topology preservation (required when topology=True)
-
-    Returns:
-        list: List of GeoJSON feature dictionaries representing OLC cells based on predicate
+    Returns a list of dicts suitable for GeoDataFrame construction.
     """
     # If topology preservation is enabled, calculate appropriate resolution
     if topology:
@@ -267,13 +215,13 @@ def polygon2olc(
         base_resolution = 2
         base_cells = generate_grid(base_resolution, verbose=False)
         seed_cells = []
-        for base_cell in base_cells["features"]:
-            base_cell_poly = Polygon(base_cell["geometry"]["coordinates"][0])
+        for idx, base_cell in base_cells.iterrows():
+            base_cell_poly = base_cell["geometry"]
             if polygon.intersects(base_cell_poly):
                 seed_cells.append(base_cell)
         refined_features = []
         for seed_cell in seed_cells:
-            seed_cell_poly = Polygon(seed_cell["geometry"]["coordinates"][0])
+            seed_cell_poly = seed_cell["geometry"]
             if seed_cell_poly.contains(polygon) and resolution == base_resolution:
                 refined_features.append(seed_cell)
             else:
@@ -282,31 +230,35 @@ def polygon2olc(
                         seed_cell_poly.bounds, base_resolution, resolution, polygon
                     )
                 )
+        # refined_features may be a mix of GeoDataFrame rows and dicts from refine_cell
+        # Normalize all to dicts for downstream processing
+        normalized_features = []
+        for feat in refined_features:
+            if isinstance(feat, dict):
+                normalized_features.append(feat)
+            else:
+                # Convert GeoDataFrame row to dict
+                d = dict(feat)
+                d["geometry"] = feat["geometry"]
+                normalized_features.append(d)
         resolution_features = [
             refined_feature
-            for refined_feature in refined_features
-            if refined_feature["properties"]["resolution"] == resolution
+            for refined_feature in normalized_features
+            if refined_feature["resolution"] == resolution
         ]
         seen_olc_codes = set()
         for resolution_feature in resolution_features:
-            olc_id = resolution_feature["properties"]["olc"]
+            olc_id = resolution_feature["olc"]
             if olc_id not in seen_olc_codes:
-                cell_geom = shape(resolution_feature["geometry"])
+                cell_geom = olc2geo(olc_id)
                 if not check_predicate(cell_geom, polygon, predicate):
                     continue
-                if as_geoseries:
-                    olc_feature = graticule_dggs_to_geoseries("olc", olc_id, resolution, cell_geom)
-                    if include_properties and feature_properties:
-                        olc_feature.update(feature_properties)
-                    olc_features.append(olc_feature)
-                else:
-                    if include_properties and feature_properties:
-                        resolution_feature["properties"].update(feature_properties)
-                    olc_features.append(resolution_feature)
+                olc_feature = graticule_dggs_to_geoseries("olc", olc_id, resolution, cell_geom)
+                if include_properties and feature_properties:
+                    olc_feature.update(feature_properties)
+                olc_features.append(olc_feature)
                 seen_olc_codes.add(olc_id)
-    olc_geojson = {"type": "FeatureCollection", "features": olc_features}
-    if compact and not as_geoseries:
-        return olccompact(olc_geojson)["features"]
+    # Compact mode not supported for geoseries output
     return olc_features
 
 
@@ -318,22 +270,10 @@ def geometry2olc(
     compact=False,
     topology=False,
     include_properties=True,
-    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert a list of geometries to OLC grid cells.
-
-    Args:
-        geometries (shapely.geometry.BaseGeometry or list): Single geometry or list of geometries
-        resolution (int): OLC resolution [2,4,6,8,10,11,12,13,14,15]
-        properties_list (list, optional): List of property dictionaries for each geometry
-        predicate (str, optional): Spatial predicate to apply for polygons
-        compact (bool, optional): Enable OLC compact mode for polygons and lines
-        topology (bool, optional): Enable topology preserving mode
-        include_properties (bool, optional): Whether to include properties in output
-
-    Returns:
-        dict: GeoJSON FeatureCollection with OLC grid cells
+    Returns a GeoDataFrame with OLC grid cells.
     """
     resolution = validate_olc_resolution(resolution)
 
@@ -397,7 +337,6 @@ def geometry2olc(
                 topology,
                 include_properties,
                 all_points,  # Pass all points for topology preservation
-                as_geoseries=as_geoseries,
             )
             olc_features.extend(point_features)
 
@@ -412,7 +351,6 @@ def geometry2olc(
                     topology,
                     include_properties,
                     all_points,  # Pass all points for topology preservation
-                    as_geoseries=as_geoseries,
                 )
                 olc_features.extend(point_features)
 
@@ -426,7 +364,6 @@ def geometry2olc(
                 topology,
                 include_properties,
                 all_polylines,  # Pass all polylines for topology preservation
-                as_geoseries=as_geoseries,
             )
             olc_features.extend(polyline_features)
 
@@ -440,17 +377,14 @@ def geometry2olc(
                 topology,
                 include_properties,
                 all_polygons=all_polygons,  # Pass all polygons for topology preservation
-                as_geoseries=as_geoseries,
             )
             olc_features.extend(poly_features)
 
         else:
             raise ValueError(f"Unsupported geometry type: {geom.geom_type}")
 
-    if as_geoseries:
-        import geopandas as gpd
-        return gpd.GeoDataFrame(olc_features, geometry="geometry", crs="EPSG:4326")
-    return {"type": "FeatureCollection", "features": olc_features}
+    import geopandas as gpd
+    return gpd.GeoDataFrame(olc_features, geometry="geometry", crs="EPSG:4326")
 
 
 def dataframe2olc(
@@ -559,7 +493,6 @@ def vector2olc(
     gdf = process_input_data_vector(data)
     geometries = list(gdf.geometry)
     properties_list = [row.drop(labels=["geometry"]).to_dict() for idx, row in gdf.iterrows()]
-    as_geoseries = output_format in ["gpd", "geopandas"]
     result = geometry2olc(
         geometries,
         resolution,
@@ -568,7 +501,6 @@ def vector2olc(
         compact,
         topology,
         include_properties,
-        as_geoseries=as_geoseries,
     )
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None

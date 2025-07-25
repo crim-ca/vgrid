@@ -30,7 +30,7 @@ from shapely.ops import transform
 from pyproj import CRS, Transformer
 from tqdm import tqdm
 from vgrid.generator.settings import MAX_CELLS
-from vgrid.utils.geometry import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import convert_to_output_format
 from vgrid.dggs import mgrs
 
@@ -78,7 +78,7 @@ def generate_grid(gzd, resolution):  # Define the UTM CRS
     gzd_geom = shape(gzd_feature["geometry"])
 
     # Create grid polygons
-    mgrs_features = []
+    mgrs_records = []
     x_coords = np.arange(min_x, max_x, cell_size)
     y_coords = np.arange(min_y, max_y, cell_size)
     num_cells = len(x_coords) * len(y_coords)
@@ -102,7 +102,7 @@ def generate_grid(gzd, resolution):  # Define the UTM CRS
                         cell_polygon.centroid.x,
                     )
                     mgrs_id = mgrs.toMgrs(centroid_lat, centroid_lon, resolution)
-                    mgrs_feature = graticule_dggs_to_feature(
+                    mgrs_record = graticule_dggs_to_geoseries(
                         "mgrs", mgrs_id, resolution, cell_polygon
                     )
                     # clip inside GZD:
@@ -118,15 +118,15 @@ def generate_grid(gzd, resolution):  # Define the UTM CRS
                                 intersected_centroid_lon,
                                 resolution,
                             )
-                            mgrs_feature = graticule_dggs_to_feature(
+                            mgrs_record = graticule_dggs_to_geoseries(
                                 "mgrs",
                                 interescted_mgrs_id,
                                 resolution,
                                 intersected_polygon,
                             )
-                    mgrs_features.append(mgrs_feature)
+                    mgrs_records.append(mgrs_record)
                 pbar.update(1)
-    return {"type": "FeatureCollection", "features": mgrs_features}
+    return gpd.GeoDataFrame(mgrs_records, geometry="geometry", crs="EPSG:4326")
 
 
 def mgrsgrid(gzd, resolution, output_format=None):
@@ -146,10 +146,8 @@ def mgrsgrid(gzd, resolution, output_format=None):
     if resolution < 0 or resolution > 5:
         raise ValueError("Resolution must be in range [0..5].")
     import geopandas as gpd
-    mgrs_features = generate_grid(gzd, resolution)
-    features = mgrs_features["features"]
+    gdf = generate_grid(gzd, resolution)
     base_name = f"mgrs_grid_{resolution}"
-    gdf = gpd.GeoDataFrame.from_features(features, crs="EPSG:4326")
     if output_format is None:
         return gdf.to_dict(orient="records")
     elif output_format in ["gpd", "geo"]:

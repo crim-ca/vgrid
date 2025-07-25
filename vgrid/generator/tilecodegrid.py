@@ -9,12 +9,12 @@ from tqdm import tqdm
 from shapely.ops import unary_union
 from vgrid.dggs import mercantile
 from vgrid.generator.settings import MAX_CELLS
-from vgrid.utils.geometry import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import convert_to_output_format
 
 
 def generate_grid(resolution, bbox):
-    tilecode_features = []
+    tilecode_records = []
     min_lon, min_lat, max_lon, max_lat = (
         bbox  # or [-180.0, -85.05112878,180.0,85.05112878]
     )
@@ -38,16 +38,17 @@ def generate_grid(resolution, bbox):
                     [min_lon, min_lat],  # Closing the polygon (same as the first point)
                 ]
             )
-            tilecode_feature = graticule_dggs_to_feature(
+            tilecode_record = graticule_dggs_to_geoseries(
                 "tilecode", tilecode_id, resolution, cell_polygon
             )
-            tilecode_features.append(tilecode_feature)
+            tilecode_records.append(tilecode_record)
 
-    return {"type": "FeatureCollection", "features": tilecode_features}
+    import geopandas as gpd
+    return gpd.GeoDataFrame(tilecode_records, geometry="geometry", crs="EPSG:4326")
 
 
 def generate_grid_resample(resolution, geojson_features):
-    tilecode_features = []
+    tilecode_records = []
 
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
@@ -77,12 +78,13 @@ def generate_grid_resample(resolution, geojson_features):
 
         # Check if tile polygon intersects the input geometry
         if tile_polygon.intersects(unified_geom):
-            tilecode_feature = graticule_dggs_to_feature(
+            tilecode_record = graticule_dggs_to_geoseries(
                 "tilecode", tilecode_id, resolution, tile_polygon
             )
-            tilecode_features.append(tilecode_feature)
+            tilecode_records.append(tilecode_record)
 
-    return {"type": "FeatureCollection", "features": tilecode_features}
+    import geopandas as gpd
+    return gpd.GeoDataFrame(tilecode_records, geometry="geometry", crs="EPSG:4326")
 
 
 def tilecodegrid(resolution, bbox=None, output_format=None, output_path=None):
@@ -108,11 +110,11 @@ def tilecodegrid(resolution, bbox=None, output_format=None, output_path=None):
             raise ValueError(
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-        tilecode_features = generate_grid(resolution, bbox)
+        gdf = generate_grid(resolution, bbox)
     else:
-        tilecode_features = generate_grid(resolution, bbox)
+        gdf = generate_grid(resolution, bbox)
 
-    return convert_to_output_format(tilecode_features["features"], output_format, output_path)
+    return convert_to_output_format(gdf, output_format, output_path)
 
 
 def tilecodegrid_cli():
@@ -153,9 +155,9 @@ def tilecodegrid_cli():
                   f"which exceeds the limit of {MAX_CELLS}.")
             print("Please select a smaller resolution and try again.")
             return
-    tilecode_features = generate_grid(resolution, bbox)
+    gdf = generate_grid(resolution, bbox)
     try:
-        result = convert_to_output_format(tilecode_features["features"], args.output_format, args.output)
+        result = convert_to_output_format(gdf, args.output_format, args.output)
         if result is None:
             return
         if args.output_format is None:

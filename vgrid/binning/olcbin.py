@@ -30,19 +30,10 @@ def olc_bin(data, resolution, stats, category=None, numeric_field=None, lat_col=
                 append_stats_value(olc_bins, olc_id, props, stats, category, numeric_field)
     records = []
     for olc_id, categories in olc_bins.items():
-        coord = olc.decode(olc_id)
-        min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
-        max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
-        cell_polygon = Polygon(
-            [
-                [min_lon, min_lat],
-                [max_lon, min_lat],
-                [max_lon, max_lat],
-                [min_lon, max_lat],
-                [min_lon, min_lat],
-            ]
-        )
-        if not cell_polygon.is_valid:
+        # Use olc2geo to get the cell polygon
+        from vgrid.conversion.dggs2geo.olc2geo import olc2geo
+        cell_polygon = olc2geo(olc_id)
+        if not cell_polygon or not cell_polygon.is_valid:
             continue
         row_data = {
             "olc": olc_id,

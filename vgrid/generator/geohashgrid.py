@@ -10,7 +10,7 @@ from shapely.geometry import Polygon, shape
 from shapely.ops import unary_union
 from tqdm import tqdm
 from vgrid.generator.settings import MAX_CELLS, INITIAL_GEOHASHES
-from vgrid.utils.geometry import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_geoseries
 import geopandas as gpd
 from vgrid.dggs import geohash
 from vgrid.utils.io import convert_to_output_format
@@ -53,15 +53,14 @@ def generate_grid(resolution):
     for gh in INITIAL_GEOHASHES:
         expand_geohash(gh, resolution, geohashes)
 
-    geohash_features = []
+    geohash_records = []
     for gh in tqdm(geohashes, desc="Generating Geohash DGGS", unit=" cells"):
         cell_polygon = geohash_to_polygon(gh)
-        geohash_feature = graticule_dggs_to_feature(
+        geohash_record = graticule_dggs_to_geoseries(
             "geohash", gh, resolution, cell_polygon
         )
-        geohash_features.append(geohash_feature)
-
-    return {"type": "FeatureCollection", "features": geohash_features}
+        geohash_records.append(geohash_record)
+    return gpd.GeoDataFrame(geohash_records, geometry="geometry", crs="EPSG:4326")
 
 
 def expand_geohash_bbox(gh, target_length, geohashes, bbox_polygon):
@@ -80,59 +79,41 @@ def expand_geohash_bbox(gh, target_length, geohashes, bbox_polygon):
 
 def generate_grid_within_bbox(resolution, bbox):
     """Generate GeoJSON for geohashes within a bounding box at the given resolution."""
-    geohash_features = []
+    geohash_records = []
     bbox_polygon = Polygon.from_bounds(*bbox)
-
-    # Compute intersected geohashes using set comprehension
     intersected_geohashes = {
         gh
         for gh in INITIAL_GEOHASHES
         if geohash_to_polygon(gh).intersects(bbox_polygon)
     }
-
-    # Expand geohash bounding box
     geohashes_bbox = set()
     for gh in intersected_geohashes:
         expand_geohash_bbox(gh, resolution, geohashes_bbox, bbox_polygon)
-
-    # Generate GeoJSON features
-    geohash_features.extend(
-        graticule_dggs_to_feature("geohash", gh, resolution, geohash_to_polygon(gh))
-        for gh in tqdm(geohashes_bbox, desc="Generating Geohash DGGS", unit=" cells")
-    )
-
-    return {"type": "FeatureCollection", "features": geohash_features}
+    for gh in tqdm(geohashes_bbox, desc="Generating Geohash DGGS", unit=" cells"):
+        geohash_record = graticule_dggs_to_geoseries("geohash", gh, resolution, geohash_to_polygon(gh))
+        geohash_records.append(geohash_record)
+    return gpd.GeoDataFrame(geohash_records, geometry="geometry", crs="EPSG:4326")
 
 
 def generate_grid_resample(resolution, geojson_features):
     """Generate GeoJSON for geohashes within a GeoJSON feature collection at the given resolution."""
-    geohash_features = []
-
-    # Union of all input geometries
+    geohash_records = []
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
     ]
     unified_geom = unary_union(geometries)
-
-    # Compute intersected geohashes from the initial set
     intersected_geohashes = {
         gh
         for gh in INITIAL_GEOHASHES
         if geohash_to_polygon(gh).intersects(unified_geom)
     }
-
-    # Expand geohash coverage within the unified geometry
     geohashes_geom = set()
     for gh in intersected_geohashes:
         expand_geohash_bbox(gh, resolution, geohashes_geom, unified_geom)
-
-    # Generate GeoJSON features
-    geohash_features.extend(
-        graticule_dggs_to_feature("geohash", gh, resolution, geohash_to_polygon(gh))
-        for gh in tqdm(geohashes_geom, desc="Generating Geohash DGGS", unit="cells")
-    )
-
-    return {"type": "FeatureCollection", "features": geohash_features}
+    for gh in tqdm(geohashes_geom, desc="Generating Geohash DGGS", unit="cells"):
+        geohash_record = graticule_dggs_to_geoseries("geohash", gh, resolution, geohash_to_polygon(gh))
+        geohash_records.append(geohash_record)
+    return gpd.GeoDataFrame(geohash_records, geometry="geometry", crs="EPSG:4326")
 
 
 def geohashgrid(resolution, bbox=None, output_format=None):
@@ -155,12 +136,10 @@ def geohashgrid(resolution, bbox=None, output_format=None):
         total_cells = 32 ** resolution
         if total_cells > MAX_CELLS:
             raise ValueError(f"Resolution {resolution} will generate {total_cells} cells which exceeds the limit of {MAX_CELLS}")
-        geohash_features = generate_grid(resolution)
+        gdf = generate_grid(resolution)
     else:
-        geohash_features = generate_grid_within_bbox(resolution, bbox)
-    features = geohash_features["features"]
+        gdf = generate_grid_within_bbox(resolution, bbox)
     base_name = f"geohash_grid_{resolution}"
-    gdf = gpd.GeoDataFrame.from_features(features, crs="EPSG:4326")
     if output_format is None:
         return gdf.to_dict(orient="records")
     elif output_format in ["gpd", "geo"]:

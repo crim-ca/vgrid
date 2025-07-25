@@ -4,12 +4,11 @@ rHEALPix DGGS Grid Generator Module
 import argparse
 import json
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
-from vgrid.dggs.rhealpixdggs.utils import my_round
-from shapely.geometry import Polygon, box, shape
+from shapely.geometry import box, shape
 from tqdm import tqdm
 from shapely.ops import unary_union
 from vgrid.generator.settings import MAX_CELLS
-from vgrid.utils.geometry import fix_rhealpix_antimeridian_cells, rhealpix_cell_to_polygon, geodesic_dggs_to_geoseries
+from vgrid.utils.geometry import rhealpix_cell_to_polygon, geodesic_dggs_to_geoseries
 from vgrid.utils.io import convert_to_output_format
 
 from pyproj import Geod

@@ -70,8 +70,7 @@ def qtm2geojson(qtm_ids):
     qtm_features = []
     for qtm_id in qtm_ids:
         try:
-            facet = qtm_id_to_facet(qtm_id)
-            cell_polygon = constructGeometry(facet)
+            cell_polygon = qtm2geo(qtm_id)
             resolution = len(qtm_id)
             num_edges = 3
             qtm_feature = geodesic_dggs_to_feature(

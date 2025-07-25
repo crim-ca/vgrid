@@ -9,45 +9,42 @@ from shapely.ops import unary_union
 from tqdm import tqdm
 from vgrid.dggs import mercantile
 from vgrid.generator.settings import MAX_CELLS
-from vgrid.utils.geometry import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import convert_to_output_format
 from pyproj import Geod
 geod = Geod(ellps="WGS84")
 
 
 def generate_grid(resolution, bbox):
-    quadkey_features = []
+    quadkey_records = []
     min_lon, min_lat, max_lon, max_lat = bbox
     tiles = mercantile.tiles(min_lon, min_lat, max_lon, max_lat, resolution)
     for tile in tqdm(tiles, desc="Generating Quadkey DGGS", unit=" cells"):
         z, x, y = tile.z, tile.x, tile.y
         bounds = mercantile.bounds(x, y, z)
         if bounds:
-            # Create the bounding box coordinates for the polygon
             min_lat, min_lon = bounds.south, bounds.west
             max_lat, max_lon = bounds.north, bounds.east
-
             quadkey_id = mercantile.quadkey(tile)
-
             cell_polygon = Polygon(
                 [
-                    [min_lon, min_lat],  # Bottom-left corner
-                    [max_lon, min_lat],  # Bottom-right corner
-                    [max_lon, max_lat],  # Top-right corner
-                    [min_lon, max_lat],  # Top-left corner
-                    [min_lon, min_lat],  # Closing the polygon (same as the first point)
+                    [min_lon, min_lat],
+                    [max_lon, min_lat],
+                    [max_lon, max_lat],
+                    [min_lon, max_lat],
+                    [min_lon, min_lat],
                 ]
             )
-            quadkey_feature = graticule_dggs_to_feature(
+            quadkey_record = graticule_dggs_to_geoseries(
                 "quadkey", quadkey_id, resolution, cell_polygon
             )
-            quadkey_features.append(quadkey_feature)
-
-    return {"type": "FeatureCollection", "features": quadkey_features}
+            quadkey_records.append(quadkey_record)
+    import geopandas as gpd
+    return gpd.GeoDataFrame(quadkey_records, geometry="geometry", crs="EPSG:4326")
 
 
 def generate_grid_resample(resolution, geojson_features):
-    quadkey_features = []
+    quadkey_records = []
 
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
@@ -75,12 +72,12 @@ def generate_grid_resample(resolution, geojson_features):
 
         if tile_polygon.intersects(unified_geom):
             quadkey_id = mercantile.quadkey(tile)
-            quadkey_feature = graticule_dggs_to_feature(
+            quadkey_record = graticule_dggs_to_geoseries(
                 "quadkey", quadkey_id, resolution, tile_polygon
             )
-            quadkey_features.append(quadkey_feature)
-
-    return {"type": "FeatureCollection", "features": quadkey_features}
+            quadkey_records.append(quadkey_record)
+    import geopandas as gpd
+    return gpd.GeoDataFrame(quadkey_records, geometry="geometry", crs="EPSG:4326")
 
 
 def quadkeygrid(resolution, bbox=None, output_format=None, output_path=None):
@@ -106,11 +103,11 @@ def quadkeygrid(resolution, bbox=None, output_format=None, output_path=None):
             raise ValueError(
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-        quadkey_features = generate_grid(resolution, bbox)
+        gdf = generate_grid(resolution, bbox)
     else:
-        quadkey_features = generate_grid(resolution, bbox)
+        gdf = generate_grid(resolution, bbox)
 
-    return convert_to_output_format(quadkey_features["features"], output_format, output_path)
+    return convert_to_output_format(gdf, output_format, output_path)
 
 
 def quadkeygrid_cli():
@@ -151,9 +148,9 @@ def quadkeygrid_cli():
                   f"which exceeds the limit of {MAX_CELLS}.")
             print("Please select a smaller resolution and try again.")
             return
-    quadkey_features = generate_grid(resolution, bbox)
+    gdf = generate_grid(resolution, bbox)
     try:
-        result = convert_to_output_format(quadkey_features["features"], args.output_format, args.output)
+        result = convert_to_output_format(gdf, args.output_format, args.output)
         if result is None:
             return
         if args.output_format is None:

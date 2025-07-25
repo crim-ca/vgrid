@@ -28,7 +28,7 @@ from math import cos, radians
 from tqdm import tqdm
 from vgrid.stats.qtmstats import qtm_metrics
 from vgrid.conversion.latlon2dggs import latlon2qtm
-from vgrid.dggs.qtm import constructGeometry, qtm_id_to_facet
+from vgrid.conversion.dggs2geo.qtm2geo import qtm2geo
 from vgrid.utils.io import convert_to_output_format
 
 # Optional imports for additional output formats
@@ -122,8 +122,7 @@ def raster2qtm(raster_path, resolution=None, output_format=None):
 
     for qtm_id in tqdm(qtm_ids, desc="Resampling", unit=" cells"):
         # Get the centroid of the qtm cell
-        facet = qtm_id_to_facet(qtm_id)
-        cell_polygon = constructGeometry(facet)
+        cell_polygon = qtm2geo(qtm_id)
         centroid = cell_polygon.centroid
         centroid_lon, centroid_lat = centroid.x, centroid.y
 
@@ -147,8 +146,7 @@ def raster2qtm(raster_path, resolution=None, output_format=None):
     properties = []
     for data in tqdm(qtm_data, desc="Converting to GeoDataFrame", unit=" cells"):
         qtm_id = data["qtm"]
-        facet = qtm_id_to_facet(qtm_id)
-        cell_polygon = constructGeometry(facet)
+        cell_polygon = qtm2geo(qtm_id)
         geometries.append(cell_polygon)
         props = {"qtm": qtm_id}
         props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})

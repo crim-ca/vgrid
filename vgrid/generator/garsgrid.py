@@ -10,7 +10,7 @@ import numpy as np
 from vgrid.dggs.gars.garsgrid import GARSGrid  # Ensure the correct import path
 
 from vgrid.generator.settings import MAX_CELLS
-from vgrid.utils.geometry import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import convert_to_output_format
 import geopandas as gpd
 
@@ -54,7 +54,7 @@ def generate_grid(resolution):
 
     total_cells = len(longitudes) * len(latitudes)
 
-    gars_features = []
+    gars_records = []
     # Loop over longitudes and latitudes with tqdm progress bar
     with tqdm(total=total_cells, desc="Generating GARS DGGS", unit=" cells") as pbar:
         for lon in longitudes:
@@ -66,17 +66,14 @@ def generate_grid(resolution):
                 if wkt_polygon:
                     cell_polygon = Polygon(list(wkt_polygon.exterior.coords))
                     gars_id = gars_cell.gars_id
-                    gars_feature = graticule_dggs_to_feature(
+                    gars_record = graticule_dggs_to_geoseries(
                         "gars", gars_id, resolution, cell_polygon
                     )
-                    gars_features.append(gars_feature)
+                    gars_records.append(gars_record)
                     pbar.update(1)
 
     # Create a FeatureCollection
-    return {
-        "type": "FeatureCollection",
-        "features": gars_features,
-    }
+    return gpd.GeoDataFrame(gars_records, geometry="geometry", crs="EPSG:4326")
 
 
 def generate_grid_within_bbox(bbox, resolution):
@@ -94,7 +91,7 @@ def generate_grid_within_bbox(bbox, resolution):
         lat_min - resolution_degrees, lat_max + resolution_degrees, resolution_degrees
     )
 
-    gars_features = []
+    gars_records = []
     # Loop over longitudes and latitudes with tqdm progress bar
     with tqdm(desc="Generating GARS DGGS", unit=" cells") as pbar:
         for lon in longitudes:
@@ -108,17 +105,14 @@ def generate_grid_within_bbox(bbox, resolution):
 
                     if bbox_polygon.intersects(cell_polygon):
                         gars_id = gars_cell.gars_id
-                        gars_feature = graticule_dggs_to_feature(
+                        gars_record = graticule_dggs_to_geoseries(
                             "gars", gars_id, resolution, cell_polygon
                         )
-                        gars_features.append(gars_feature)
+                        gars_records.append(gars_record)
                         pbar.update(1)
 
     # Create a FeatureCollection
-    return {
-        "type": "FeatureCollection",
-        "features": gars_features,
-    }
+    return gpd.GeoDataFrame(gars_records, geometry="geometry", crs="EPSG:4326")
 
 
 def garsgrid(resolution, bbox=None, output_format=None):
@@ -147,12 +141,10 @@ def garsgrid(resolution, bbox=None, output_format=None):
             raise ValueError(
                 f"Resolution level {resolution} ({resolution_minutes} minutes) will generate {total_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-        gars_features = generate_grid(resolution)
+        gdf = generate_grid(resolution)
     else:
-        gars_features = generate_grid_within_bbox(bbox, resolution)
-    features = gars_features["features"]
+        gdf = generate_grid_within_bbox(bbox, resolution)
     base_name = f"gars_grid_{resolution}"
-    gdf = gpd.GeoDataFrame.from_features(features, crs="EPSG:4326")
     if output_format is None:
         return gdf.to_dict(orient="records")
     elif output_format in ["gpd", "geo"]:
