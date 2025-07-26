@@ -8,15 +8,13 @@ from tqdm import tqdm
 from shapely.geometry import Polygon, shape, MultiPoint, MultiLineString, MultiPolygon
 import pandas as pd
 import geopandas as gpd
+from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
 from vgrid.dggs import geohash
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
-from vgrid.generator.geohashgrid import (
-    geohash_to_polygon,
-    expand_geohash_bbox,
-)
+from vgrid.generator.geohashgrid import  expand_geohash_bbox
 from vgrid.generator.settings import INITIAL_GEOHASHES
 
-from vgrid.conversion.dggscompact.dggscompact import geohashcompact
+from vgrid.conversion.dggscompact.geohashcompact import geohashcompact, geohash_compact
 from vgrid.utils.geometry import (
     check_predicate,
     shortest_point_distance,
@@ -84,29 +82,18 @@ def point2geohash(
                 break
         else:
             resolution = 10
+    
     geohash_rows = []
     longitude = point.x
     latitude = point.y
     geohash_id = geohash.encode(latitude, longitude, resolution)
-    bbox = geohash.bbox(geohash_id)
-    if bbox:
-        min_lat, min_lon = bbox["s"], bbox["w"]
-        max_lat, max_lon = bbox["n"], bbox["e"]
-        cell_polygon = Polygon(
-            [
-                [min_lon, min_lat],
-                [max_lon, min_lat],
-                [max_lon, max_lat],
-                [min_lon, max_lat],
-                [min_lon, min_lat],
-            ]
-        )
-        row = graticule_dggs_to_geoseries(
-            "geohash", geohash_id, resolution, cell_polygon
-        )
-        if include_properties and feature_properties:
-            row.update(feature_properties)
-        geohash_rows.append(row)
+    cell_polygon = geohash2geo(geohash_id)
+    row = graticule_dggs_to_geoseries(
+        "geohash", geohash_id, resolution, cell_polygon
+    )
+    if include_properties and feature_properties:
+        row.update(feature_properties)
+    geohash_rows.append(row)
     return geohash_rows
 
 
@@ -173,13 +160,14 @@ def polyline2geohash(
         intersected_geohashes = {
             gh
             for gh in INITIAL_GEOHASHES
-            if geohash_to_polygon(gh).intersects(polyline)
+            if geohash2geo(gh).intersects(polyline)
         }
         geohashes_bbox = set()
         for gh in intersected_geohashes:
             expand_geohash_bbox(gh, resolution, geohashes_bbox, polyline)
+        
         for gh in geohashes_bbox:
-            cell_polygon = geohash_to_polygon(gh)
+            cell_polygon = geohash2geo(gh)
             row = graticule_dggs_to_geoseries(
                 "geohash", gh, resolution, cell_polygon
             )
@@ -248,13 +236,14 @@ def polygon2geohash(
         return []
     for polygon in polygons:
         intersected_geohashes = {
-            gh for gh in INITIAL_GEOHASHES if geohash_to_polygon(gh).intersects(polygon)
+            gh for gh in INITIAL_GEOHASHES if geohash2geo(gh).intersects(polygon)
         }
         geohashes_bbox = set()
         for gh in intersected_geohashes:
             expand_geohash_bbox(gh, resolution, geohashes_bbox, polygon)
+        
         for gh in geohashes_bbox:
-            cell_polygon = geohash_to_polygon(gh)
+            cell_polygon = geohash2geo(gh)
             row = graticule_dggs_to_geoseries(
                 "geohash", gh, resolution, cell_polygon
             )
@@ -347,7 +336,7 @@ def geometry2geohash(
                     geom,
                     props,
                     predicate,
-                    compact,
+                    False,  # compact handled at GeoDataFrame level
                     topology,
                     include_properties,
                     all_points,  # Pass all points for topology preservation
@@ -361,7 +350,7 @@ def geometry2geohash(
                         pt,
                         props,
                         predicate,
-                        compact,
+                        False,  # compact handled at GeoDataFrame level
                         topology,
                         include_properties,
                         all_points,  # Pass all points for topology preservation
@@ -374,7 +363,7 @@ def geometry2geohash(
                     geom,
                     props,
                     predicate,
-                    compact,
+                    False,  # compact handled at GeoDataFrame level
                     topology,
                     include_properties,
                     all_polylines,  # Pass all polylines for topology preservation
@@ -387,7 +376,7 @@ def geometry2geohash(
                     geom,
                     props,
                     predicate,
-                    compact,
+                    False,  # compact handled at GeoDataFrame level
                     topology,
                     include_properties,
                     all_polygons=all_polygons,  # Pass all polygons for topology preservation
@@ -396,6 +385,25 @@ def geometry2geohash(
     import geopandas as gpd
     if geohash_rows:
         gdf = gpd.GeoDataFrame(geohash_rows, geometry="geometry", crs="EPSG:4326")
+        
+        # If compact mode is enabled, apply geohashcompact to the final GeoDataFrame
+        if compact and not gdf.empty:
+            # Convert GeoDataFrame to format expected by geohashcompact
+            # geohashcompact expects input with a 'geohash' column
+            if 'geohash' in gdf.columns:
+                # Use the existing geohash column
+                compact_result = geohashcompact(gdf, geohash_id='geohash', output_format=None)
+                if compact_result is not None:
+                    return compact_result
+            else:
+                # If no geohash column, we need to create one from the geohash_id if available
+                if 'geohash_id' in gdf.columns:
+                    # Rename geohash_id to geohash for geohashcompact
+                    gdf_renamed = gdf.copy()
+                    gdf_renamed['geohash'] = gdf_renamed['geohash_id']
+                    compact_result = geohashcompact(gdf_renamed, geohash_id='geohash', output_format=None)
+                    if compact_result is not None:
+                        return compact_result
     else:
         gdf = gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326")
     return gdf
@@ -510,6 +518,26 @@ def vector2geohash(
     result = geodataframe2geohash(
         gdf, resolution, predicate, compact, topology, include_properties
     )
+    
+    # Apply compaction if requested
+    if compact:
+        # If compact is True, we need to handle the output format differently
+        # because geohashcompact returns a list when output_format=None
+        if output_format == "geojson_dict":
+            # For geojson_dict output, we need to get the compacted GeoDataFrame first
+            # But if result is already a list (from geohashcompact), we need to convert it to GeoDataFrame
+            if isinstance(result, list):
+                # Convert list of dictionaries to GeoDataFrame
+                result = gpd.GeoDataFrame(result, geometry="geometry", crs="EPSG:4326")
+            else:
+                # If result is already a GeoDataFrame, apply geohashcompact
+                result = geohashcompact(result, geohash_id="geohash", output_format="gpd")
+        else:
+            result = geohashcompact(result, geohash_id="geohash", output_format=output_format)
+            # If geohashcompact already handled the output format, return the result directly
+            if output_format in ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]:
+                return result
+    
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
     if output_format in file_formats:

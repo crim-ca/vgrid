@@ -33,6 +33,7 @@ from vgrid.stats.geohashstats import geohash_metrics
 from vgrid.conversion.latlon2dggs import latlon2geohash
 from vgrid.dggs import geohash
 from vgrid.utils.io import convert_to_output_format
+from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
 
 # Optional imports for additional output formats
 try:
@@ -141,16 +142,7 @@ def raster2geohash(raster_path, resolution=None, output_format=None):
     properties = []
     for data in tqdm(geohash_data, desc="Converting to GeoDataFrame", unit=" cells"):
         geohash_id = data["geohash"]
-        geohash_bbox = geohash.bbox(geohash_id)
-        min_lat, min_lon = geohash_bbox["s"], geohash_bbox["w"]
-        max_lat, max_lon = geohash_bbox["n"], geohash_bbox["e"]
-        cell_polygon = Polygon([
-            [min_lon, min_lat],
-            [max_lon, min_lat],
-            [max_lon, max_lat],
-            [min_lon, max_lat],
-            [min_lon, min_lat],
-        ])
+        cell_polygon = geohash2geo(geohash_id)
         geometries.append(cell_polygon)
         props = {"geohash": geohash_id}
         props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})

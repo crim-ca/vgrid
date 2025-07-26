@@ -16,7 +16,7 @@ from vgrid.dggs.easedggs.dggs.grid_addressing import (
     geos_to_grid_ids,
     geo_polygon_to_grid_ids,
 )
-from vgrid.conversion.dggscompact.dggscompact import ease_compact
+from vgrid.conversion.dggscompact.easecompact import ease_compact
 from vgrid.utils.geometry import (
     check_predicate,
     shortest_point_distance,

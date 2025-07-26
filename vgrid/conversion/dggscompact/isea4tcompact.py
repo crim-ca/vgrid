@@ -13,11 +13,9 @@ returned as Python objects. The main functions are:
 
 Dependencies: geopandas, pandas, shapely, vgrid.dggs.eaggr, vgrid DGGS.
 """
-import json
 import os
 import argparse
 import platform
-from shapely.geometry import Polygon
 import geopandas as gpd
 import pandas as pd
 
@@ -25,7 +23,6 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.eaggr import Eaggr
     from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
     isea4t_dggs = Eaggr(Model.ISEA4T)
 
 from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
@@ -35,6 +32,27 @@ from vgrid.utils.io import process_input_data_compact, convert_to_output_format
 # --- ISEA4T Compaction/Expansion Logic ---
 def get_isea4t_resolution(isea4t_id):
     return len(isea4t_id) - 2
+
+def get_isea4t_cell_children(isea4t_cell, resolution):
+    if platform.system() == "Windows":
+        """Recursively expands a DGGS cell until all children reach the desired resolution."""
+        cell_id = isea4t_cell.get_cell_id()
+        cell_resolution = len(cell_id) - 2
+
+        if cell_resolution >= resolution:
+            return [
+                isea4t_cell
+            ]  # Base case: return the cell if it meets/exceeds resolution
+
+        expanded_cells = []
+        children = isea4t_dggs.get_dggs_cell_children(isea4t_cell)
+
+        for child in children:
+            expanded_cells.extend(
+                get_isea4t_cell_children(child, resolution)
+            )
+
+        return expanded_cells
 
 def isea4t_compact(isea4t_ids):
     if platform.system() != "Windows":
@@ -61,6 +79,18 @@ def isea4t_compact(isea4t_ids):
             break
         isea4t_ids = new_isea4t_ids
     return sorted(isea4t_ids)
+
+def isea4t_expand(isea4t_ids, resolution):
+    """Expands a list of DGGS cells to the target resolution."""
+    if platform.system() == "Windows":
+        expand_cells = []
+        for isea4t_id in isea4t_ids:
+            isea4t_cell = DggsCell(isea4t_id)
+            expand_cells.extend(
+                get_isea4t_cell_children(isea4t_cell, resolution)
+            )
+        return expand_cells
+
 
 def isea4tcompact(
     input_data,

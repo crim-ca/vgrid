@@ -12,13 +12,11 @@ from vgrid.utils.geometry import (
     shortest_polyline_distance,
     shortest_polygon_distance,
 )
-import math
 from vgrid.utils.io import (
     validate_isea3h_resolution,
     process_input_data_vector,
     convert_to_output_format,
 )
-
 
 def is_windows():
     return platform.system() == "Windows"
@@ -36,7 +34,7 @@ if is_windows():
         ISEA3H_ACCURACY_RES_DICT,
         get_isea3h_children_cells_within_bbox,
     )
-    from vgrid.conversion.dggscompact.dggscompact import isea3h_compact
+    from vgrid.conversion.dggscompact.isea3hcompact import isea3h_compact
     from vgrid.utils.geometry import geodesic_dggs_to_geoseries, isea3h_cell_to_polygon
 
     isea3h_dggs = Eaggr(Model.ISEA3H)

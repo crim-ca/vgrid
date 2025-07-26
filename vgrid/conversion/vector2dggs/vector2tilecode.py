@@ -23,8 +23,8 @@ import pandas as pd
 import geopandas as gpd
 from vgrid.dggs import tilecode
 from vgrid.dggs import mercantile
-from vgrid.utils.geometry import graticule_dggs_to_feature, graticule_dggs_to_geoseries
-from vgrid.conversion.dggscompact.dggscompact import tilecodecompact
+from vgrid.utils.geometry import graticule_dggs_to_geoseries
+from vgrid.conversion.dggscompact.tilecodecompact import tilecodecompact
 from vgrid.utils.geometry import (
     check_predicate,
     shortest_point_distance,
@@ -47,7 +47,6 @@ def point2tilecode(
     topology=False,
     include_properties=True,
     all_points=None,
-    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert a point geometry to a Tilecode grid cell.
@@ -63,7 +62,7 @@ def point2tilecode(
         all_points (list, optional): List of points for topology preservation
 
     Returns:
-        list: List of GeoJSON feature dictionaries representing Tilecode cells containing the point
+        list: List of GeoDataFrame format dictionaries representing Tilecode cells containing the point
     """
     if topology:
         if all_points is None:
@@ -93,18 +92,10 @@ def point2tilecode(
                 [min_lon, min_lat],
             ]
         )
-        if as_geoseries:
-            tilecode_feature = graticule_dggs_to_geoseries("tilecode", tilecode_id, resolution, cell_polygon)
-            if include_properties and feature_properties:
-                tilecode_feature.update(feature_properties)
-            tilecode_features.append(tilecode_feature)
-        else:
-            tilecode_feature = graticule_dggs_to_feature(
-                "tilecode", tilecode_id, resolution, cell_polygon
-            )
-            if include_properties and feature_properties:
-                tilecode_feature["properties"].update(feature_properties)
-            tilecode_features.append(tilecode_feature)
+        tilecode_feature = graticule_dggs_to_geoseries("tilecode", tilecode_id, resolution, cell_polygon)
+        if include_properties and feature_properties:
+            tilecode_feature.update(feature_properties)
+        tilecode_features.append(tilecode_feature)
     return tilecode_features
 
 
@@ -117,7 +108,6 @@ def polyline2tilecode(
     topology=False,
     include_properties=True,
     all_polylines=None,
-    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert line geometries (LineString, MultiLineString) to Tilecode grid cells.
@@ -133,7 +123,7 @@ def polyline2tilecode(
         all_polylines (list, optional): List of polylines for topology preservation
 
     Returns:
-        list: List of GeoJSON feature dictionaries representing Tilecode cells intersecting the line
+        list: List of GeoDataFrame format dictionaries representing Tilecode cells intersecting the line
     """
     if topology:
         if all_polylines is None:
@@ -185,21 +175,16 @@ def polyline2tilecode(
                     ]
                 )
                 if cell_polygon.intersects(polyline):
-                    if as_geoseries:
-                        tilecode_feature = graticule_dggs_to_geoseries("tilecode", tilecode_id, cell_resolution, cell_polygon)
-                        if feature_properties:
-                            tilecode_feature.update(feature_properties)
-                        tilecode_features.append(tilecode_feature)
-                    else:
-                        tilecode_feature = graticule_dggs_to_feature(
-                            "tilecode", tilecode_id, cell_resolution, cell_polygon
-                        )
-                        if feature_properties:
-                            tilecode_feature["properties"].update(feature_properties)
-                        tilecode_features.append(tilecode_feature)
-    if compact and not as_geoseries:
-        tilecode_geojson = {"type": "FeatureCollection", "features": tilecode_features}
-        return tilecodecompact(tilecode_geojson)["features"]
+                    tilecode_feature = graticule_dggs_to_geoseries("tilecode", tilecode_id, cell_resolution, cell_polygon)
+                    if feature_properties:
+                        tilecode_feature.update(feature_properties)
+                    tilecode_features.append(tilecode_feature)
+    if compact:
+        # Convert to GeoDataFrame for compact processing
+        gdf = gpd.GeoDataFrame(tilecode_features, geometry="geometry", crs="EPSG:4326")
+        compact_gdf = tilecodecompact(gdf)
+        # Convert back to list of dictionaries
+        tilecode_features = compact_gdf.to_dict(orient="records")
     return tilecode_features
 
 
@@ -212,7 +197,6 @@ def polygon2tilecode(
     topology=False,
     include_properties=True,
     all_polygons=None,
-    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert polygon geometries (Polygon, MultiPolygon) to Tilecode grid cells.
@@ -228,7 +212,7 @@ def polygon2tilecode(
         all_polygons (list, optional): List of polygons for topology preservation
 
     Returns:
-        list: List of GeoJSON feature dictionaries representing Tilecode cells based on predicate
+        list: List of GeoDataFrame format dictionaries representing Tilecode cells based on predicate
     """
     if topology:
         if all_polygons is None:
@@ -280,21 +264,16 @@ def polygon2tilecode(
                     ]
                 )
                 if check_predicate(cell_polygon, polygon, predicate):
-                    if as_geoseries:
-                        tilecode_feature = graticule_dggs_to_geoseries("tilecode", tilecode_id, cell_resolution, cell_polygon)
-                        if include_properties and feature_properties:
-                            tilecode_feature.update(feature_properties)
-                        tilecode_features.append(tilecode_feature)
-                    else:
-                        tilecode_feature = graticule_dggs_to_feature(
-                            "tilecode", tilecode_id, cell_resolution, cell_polygon
-                        )
-                        if include_properties and feature_properties:
-                            tilecode_feature["properties"].update(feature_properties)
-                        tilecode_features.append(tilecode_feature)
-    if compact and not as_geoseries:
-        tilecode_geojson = {"type": "FeatureCollection", "features": tilecode_features}
-        return tilecodecompact(tilecode_geojson)["features"]
+                    tilecode_feature = graticule_dggs_to_geoseries("tilecode", tilecode_id, cell_resolution, cell_polygon)
+                    if include_properties and feature_properties:
+                        tilecode_feature.update(feature_properties)
+                    tilecode_features.append(tilecode_feature)
+    if compact:
+        # Convert to GeoDataFrame for compact processing
+        gdf = gpd.GeoDataFrame(tilecode_features, geometry="geometry", crs="EPSG:4326")
+        compact_gdf = tilecodecompact(gdf)
+        # Convert back to list of dictionaries
+        tilecode_features = compact_gdf.to_dict(orient="records")
     return tilecode_features
 
 
@@ -306,7 +285,6 @@ def geometry2tilecode(
     compact=False,
     topology=False,
     include_properties=True,
-    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert a list of geometries to Tilecode grid cells.
@@ -321,7 +299,7 @@ def geometry2tilecode(
         include_properties (bool, optional): Whether to include properties in output
 
     Returns:
-        dict: GeoJSON FeatureCollection with Tilecode grid cells
+        geopandas.GeoDataFrame: GeoDataFrame with Tilecode grid cells
     """
     resolution = validate_tilecode_resolution(resolution)
 
@@ -383,7 +361,6 @@ def geometry2tilecode(
                     topology,
                     include_properties,
                     all_points,  # Pass all points for topology preservation
-                    as_geoseries=as_geoseries,
                 )
             )
         elif geom.geom_type == "MultiPoint":
@@ -398,7 +375,6 @@ def geometry2tilecode(
                         topology,
                         include_properties,
                         all_points,  # Pass all points for topology preservation
-                        as_geoseries=as_geoseries,
                     )
                 )
         elif geom.geom_type in ("LineString", "MultiLineString"):
@@ -412,7 +388,6 @@ def geometry2tilecode(
                     topology,
                     include_properties,
                     all_polylines,  # Pass all polylines for topology preservation
-                    as_geoseries=as_geoseries,
                 )
             )
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
@@ -426,13 +401,10 @@ def geometry2tilecode(
                     topology,
                     include_properties,
                     all_polygons=all_polygons,  # Pass all polygons for topology preservation
-                    as_geoseries=as_geoseries,
                 )
             )
-    if as_geoseries:
-        import geopandas as gpd
-        return gpd.GeoDataFrame(tilecode_features, geometry="geometry", crs="EPSG:4326")
-    return {"type": "FeatureCollection", "features": tilecode_features}
+    # Convert to GeoDataFrame
+    return gpd.GeoDataFrame(tilecode_features, geometry="geometry", crs="EPSG:4326")
 
 
 def dataframe2tilecode(
@@ -455,7 +427,7 @@ def dataframe2tilecode(
         include_properties (bool, optional): Whether to include properties in output
 
     Returns:
-        dict: GeoJSON FeatureCollection with Tilecode grid cells
+        geopandas.GeoDataFrame: GeoDataFrame with Tilecode grid cells
     """
     geometries = []
     properties_list = []
@@ -498,7 +470,7 @@ def geodataframe2tilecode(
         include_properties (bool, optional): Whether to include properties in output
 
     Returns:
-        dict: GeoJSON FeatureCollection with Tilecode grid cells
+        geopandas.GeoDataFrame: GeoDataFrame with Tilecode grid cells
     """
     geometries = []
     properties_list = []
@@ -536,12 +508,12 @@ def vector2tilecode(
     If output_format is a file-based format (csv, geojson, shapefile, gpkg, parquet, geoparquet),
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
+    The internal processing always uses GeoDataFrame format for consistency.
     """
     import os
     gdf = process_input_data_vector(data, **kwargs)
     geometries = list(gdf.geometry)
     properties_list = [row.drop(labels=["geometry"]).to_dict() for idx, row in gdf.iterrows()]
-    as_geoseries = output_format in ["gpd", "geopandas"]
     result = geometry2tilecode(
         geometries,
         resolution,
@@ -550,7 +522,6 @@ def vector2tilecode(
         compact,
         topology,
         include_properties,
-        as_geoseries=as_geoseries,
     )
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
@@ -625,7 +596,7 @@ def vector2tilecode_cli():
             "geopandas",
             None,
         ],
-        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts, 'gpd' or 'geopandas' for GeoDataFrame.",
+        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for GeoDataFrame, 'gpd' or 'geopandas' for GeoDataFrame.",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
@@ -670,7 +641,9 @@ def vector2tilecode_cli():
         elif args.output_format == "geojson_dict":
             print(f"GeoJSON dict generated with {len(result['features'])} features.")
         elif args.output_format is None:
-            print(f"List of {len(result)} Tilecode cell dicts returned.")
+            print(f"GeoDataFrame with {len(result)} Tilecode cells returned.")
+        elif args.output_format in ["gpd", "geopandas"]:
+            print(f"GeoDataFrame with {len(result)} Tilecode cells returned.")
         elif output_name:
             print(f"Output saved to {output_name}")
     except Exception as e:

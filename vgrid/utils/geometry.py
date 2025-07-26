@@ -3,6 +3,7 @@ from pyproj import Geod
 from shapely.geometry import LineString, Point, Polygon,mapping
 from shapely.wkt import loads
 from vgrid.dggs.rhealpixdggs.utils import my_round
+import shapely
 
 import platform
 if platform.system() == "Windows":

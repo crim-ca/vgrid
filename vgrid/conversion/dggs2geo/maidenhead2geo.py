@@ -72,24 +72,12 @@ def maidenhead2geojson(maidenhead_ids):
     maidenhead_features = []
     for maidenhead_id in maidenhead_ids:
         try:
-            _, _, min_lat, min_lon, max_lat, max_lon, _ = maidenhead.maidenGrid(
-                maidenhead_id
+            cell_polygon = maidenhead2geo(maidenhead_id)
+            resolution = int(len(maidenhead_id) / 2)
+            maidenhead_feature = graticule_dggs_to_feature(
+                "maidenhead", maidenhead_id, resolution, cell_polygon
             )
-            if min_lat:
-                resolution = int(len(maidenhead_id) / 2)
-                cell_polygon = Polygon(
-                    [
-                        [min_lon, min_lat],
-                        [max_lon, min_lat],
-                        [max_lon, max_lat],
-                        [min_lon, max_lat],
-                        [min_lon, min_lat],
-                    ]
-                )
-                maidenhead_feature = graticule_dggs_to_feature(
-                    "maidenhead", maidenhead_id, resolution, cell_polygon
-                )
-                maidenhead_features.append(maidenhead_feature)
+            maidenhead_features.append(maidenhead_feature)
         except Exception:
             continue
     return {"type": "FeatureCollection", "features": maidenhead_features}

@@ -15,10 +15,10 @@ import pandas as pd
 from tqdm import tqdm
 from vgrid.generator.settings import MAX_CELLS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
-from shapely.geometry import shape, Polygon
+from shapely.geometry import  Polygon
 from vgrid.stats.maidenheadstats import maidenhead_metrics
 from vgrid.utils.io import convert_to_output_format
-
+from vgrid.conversion.dggs2geo.maidenhead2geo import maidenhead2geo
 
 def generate_grid(resolution):
     if resolution == 1:
@@ -50,15 +50,7 @@ def generate_grid(resolution):
                 cell_center_lat = (cell_min_lat + cell_max_lat) / 2
                 cell_center_lon = (cell_min_lon + cell_max_lon) / 2
                 maidenhead_id = maidenhead.toMaiden(cell_center_lat, cell_center_lon, resolution)
-                _, _, min_lat_maiden, min_lon_maiden, max_lat_maiden, max_lon_maiden, _ = maidenhead.maidenGrid(maidenhead_id)
-                # Define the polygon based on the bounding box
-                cell_polygon = Polygon([
-                    [min_lon_maiden, min_lat_maiden],  # Bottom-left corner
-                    [max_lon_maiden, min_lat_maiden],  # Bottom-right corner
-                    [max_lon_maiden, max_lat_maiden],  # Top-right corner
-                    [min_lon_maiden, max_lat_maiden],  # Top-left corner
-                    [min_lon_maiden, min_lat_maiden]   # Closing the polygon (same as the first point)
-                ])
+                cell_polygon = maidenhead2geo(maidenhead_id)
                 maidenhead_record = graticule_dggs_to_geoseries('maidenhead',maidenhead_id,resolution,cell_polygon)
                 maidenhead_records.append(maidenhead_record)
                 pbar.update(1)
@@ -109,15 +101,7 @@ def generate_grid_within_bbox(resolution, bbox):
                     cell_center_lon = (cell_min_lon + cell_max_lon) / 2
                     
                     maidenhead_id = maidenhead.toMaiden(cell_center_lat, cell_center_lon, resolution)
-                    _, _, min_lat_maiden, min_lon_maiden, max_lat_maiden, max_lon_maiden, _ = maidenhead.maidenGrid(maidenhead_id)
-                    # Define the polygon based on the bounding box
-                    cell_polygon = Polygon([
-                        [min_lon_maiden, min_lat_maiden],  # Bottom-left corner
-                        [max_lon_maiden, min_lat_maiden],  # Bottom-right corner
-                        [max_lon_maiden, max_lat_maiden],  # Top-right corner
-                        [min_lon_maiden, max_lat_maiden],  # Top-left corner
-                        [min_lon_maiden, min_lat_maiden]   # Closing the polygon (same as the first point)
-                    ])
+                    cell_polygon = maidenhead2geo(maidenhead_id)
                     
                     maidenhead_record = graticule_dggs_to_geoseries('maidenhead',maidenhead_id,resolution,cell_polygon)
                  

@@ -21,7 +21,7 @@ import h3
 from vgrid.generator.h3grid import fix_h3_antimeridian_cells
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format, validate_h3_resolution
-
+from vgrid.conversion.dggs2geo.h32geo import h32geo     
 
 def h3compact(
     input_data,
@@ -49,12 +49,9 @@ def h3compact(
         return None
     # Build output GeoDataFrame
     rows = []
-    for h3_id_compact in h3_ids_compact:
-        cell_boundary = h3.cell_to_boundary(h3_id_compact)
+    for h3_id_compact in h3_ids_compact:        
         try:
-            filtered_boundary = fix_h3_antimeridian_cells(cell_boundary)
-            reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
-            cell_polygon = Polygon(reversed_boundary)
+            cell_polygon = h32geo(h3_id_compact)
             cell_resolution = h3.get_resolution(h3_id_compact)
             num_edges = 6
             if h3.is_pentagon(h3_id_compact):
@@ -173,11 +170,8 @@ def h3expand(
     # Build output GeoDataFrame
     rows = []
     for h3_id_expand in h3_ids_expand:
-        cell_boundary = h3.cell_to_boundary(h3_id_expand)
         try:
-            filtered_boundary = fix_h3_antimeridian_cells(cell_boundary)
-            reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
-            cell_polygon = Polygon(reversed_boundary)
+            cell_polygon = h32geo(h3_id_expand)
             cell_resolution = h3.get_resolution(h3_id_expand)
             num_edges = 6
             if h3.is_pentagon(h3_id_expand):

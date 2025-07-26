@@ -78,24 +78,12 @@ def geohash2geojson(geohash_ids):
     geohash_features = []
     for geohash_id in geohash_ids:
         try:
-            bbox = geohash.bbox(geohash_id)
-            if bbox:
-                min_lat, min_lon = bbox["s"], bbox["w"]
-                max_lat, max_lon = bbox["n"], bbox["e"]
-                resolution = len(geohash_id)
-                cell_polygon = Polygon(
-                    [
-                        [min_lon, min_lat],
-                        [max_lon, min_lat],
-                        [max_lon, max_lat],
-                        [min_lon, max_lat],
-                        [min_lon, min_lat],
-                    ]
-                )
-                geohash_feature = graticule_dggs_to_feature(
-                    "geohash", geohash_id, resolution, cell_polygon
-                )
-                geohash_features.append(geohash_feature)
+            cell_polygon = geohash2geo(geohash_id)
+            resolution = len(geohash_id)
+            geohash_feature = graticule_dggs_to_feature(
+                "geohash", geohash_id, resolution, cell_polygon
+            )
+            geohash_features.append(geohash_feature)
         except Exception:
             continue
     return {"type": "FeatureCollection", "features": geohash_features}

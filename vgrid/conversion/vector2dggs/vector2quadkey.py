@@ -11,7 +11,7 @@ import geopandas as gpd
 from vgrid.dggs import tilecode
 from vgrid.dggs import mercantile
 from vgrid.utils.geometry import graticule_dggs_to_feature, graticule_dggs_to_geoseries
-from vgrid.conversion.dggscompact.dggscompact import quadkeycompact
+from vgrid.conversion.dggscompact.quadkeycompact import quadkeycompact
 from vgrid.utils.geometry import (
     check_predicate,
     shortest_point_distance,

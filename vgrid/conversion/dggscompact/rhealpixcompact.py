@@ -20,12 +20,67 @@ from shapely.geometry import Polygon
 import geopandas as gpd
 import pandas as pd
 from vgrid.dggs.rhealpixdggs.dggs import WGS84_003 as rhealpix_dggs
-from vgrid.dggs.rhealpixdggs.cell import Cell
-from vgrid.dggs.rhealpixdggs.rhp_wrappers import rhp_to_geo_boundary
-from vgrid.conversion.vector2dggs.vector2rhealpix import rhealpix_cell_to_polygon
-from vgrid.utils.geometry import geodesic_dggs_to_geoseries
-from vgrid.conversion.dggscompact.dggscompact import rhealpix_compact, rhealpix_expand
+from vgrid.utils.geometry import geodesic_dggs_to_geoseries, rhealpix_cell_to_polygon
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format,validate_rhealpix_resolution
+from collections import defaultdict
+
+def rhealpix_compact(rhealpix_ids):
+    rhealpix_ids = set(rhealpix_ids)  # Remove duplicates
+
+    # Main loop for compaction
+    while True:
+        grouped_rhealpix_ids = defaultdict(set)
+
+        # Group cells by their parent
+        for rhealpix_id in rhealpix_ids:
+            if len(rhealpix_id) > 1:  # Ensure there's a valid parent
+                parent = rhealpix_id[:-1]
+                grouped_rhealpix_ids[parent].add(rhealpix_id)
+
+        new_rhealpix_ids = set(rhealpix_ids)
+        changed = False
+
+        # Check if we can replace children with parent
+        for parent, children in grouped_rhealpix_ids.items():
+            parent_uids = (parent[0],) + tuple(
+                map(int, parent[1:])
+            )  # Assuming parent is a string like 'A0'
+            parent_cell = rhealpix_dggs.cell(
+                parent_uids
+            )  # Retrieve the parent cell object
+
+            # Generate the subcells for the parent at the next resolution
+            subcells_at_next_res = set(
+                str(subcell) for subcell in parent_cell.subcells()
+            )  # Collect subcells as strings
+
+            # Check if the current children match the subcells at the next resolution
+            if children == subcells_at_next_res:
+                new_rhealpix_ids.difference_update(children)  # Remove children
+                new_rhealpix_ids.add(parent)  # Add the parent
+                changed = True  # A change occurred
+
+        if not changed:
+            break  # Stop if no more compaction is possible
+        rhealpix_ids = new_rhealpix_ids  # Continue compacting
+
+    return sorted(rhealpix_ids)  # Sorted for consistency
+
+def rhealpix_expand(rhealpix_ids, resolution):
+    expand_cells = []
+    for rhealpix_id in rhealpix_ids:
+        rhealpix_uids = (rhealpix_id[0],) + tuple(map(int, rhealpix_id[1:]))
+        rhealpix_cell = rhealpix_dggs.cell(rhealpix_uids)
+        cell_resolution = rhealpix_cell.resolution
+
+        if cell_resolution >= resolution:
+            expand_cells.append(rhealpix_cell)
+        else:
+            expand_cells.extend(
+                rhealpix_cell.subcells(resolution)
+            )  # Expand to the target level
+    return expand_cells
+
 
 def get_rhealpix_resolution(rhealpix_id):
     try:

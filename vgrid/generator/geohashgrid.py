@@ -14,28 +14,7 @@ from vgrid.utils.geometry import graticule_dggs_to_geoseries
 import geopandas as gpd
 from vgrid.dggs import geohash
 from vgrid.utils.io import convert_to_output_format
-
-def geohash_to_polygon(gh):
-    """Convert geohash to a Shapely Polygon."""
-    lat, lon = geohash.decode(gh)
-    lat_err, lon_err = geohash.decode_exactly(gh)[2:]
-
-    bbox = {
-        "w": max(lon - lon_err, -180),
-        "e": min(lon + lon_err, 180),
-        "s": max(lat - lat_err, -85.051129),
-        "n": min(lat + lat_err, 85.051129),
-    }
-
-    return Polygon(
-        [
-            (bbox["w"], bbox["s"]),
-            (bbox["w"], bbox["n"]),
-            (bbox["e"], bbox["n"]),
-            (bbox["e"], bbox["s"]),
-            (bbox["w"], bbox["s"]),
-        ]
-    )
+from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
 
 
 def expand_geohash(gh, target_length, geohashes):
@@ -55,7 +34,7 @@ def generate_grid(resolution):
 
     geohash_records = []
     for gh in tqdm(geohashes, desc="Generating Geohash DGGS", unit=" cells"):
-        cell_polygon = geohash_to_polygon(gh)
+        cell_polygon = geohash2geo(gh)
         geohash_record = graticule_dggs_to_geoseries(
             "geohash", gh, resolution, cell_polygon
         )
@@ -65,7 +44,7 @@ def generate_grid(resolution):
 
 def expand_geohash_bbox(gh, target_length, geohashes, bbox_polygon):
     """Expand geohash only if it intersects the bounding box."""
-    polygon = geohash_to_polygon(gh)
+    polygon = geohash2geo(gh)
     if not polygon.intersects(bbox_polygon):
         return
 
@@ -84,13 +63,13 @@ def generate_grid_within_bbox(resolution, bbox):
     intersected_geohashes = {
         gh
         for gh in INITIAL_GEOHASHES
-        if geohash_to_polygon(gh).intersects(bbox_polygon)
+        if geohash2geo(gh).intersects(bbox_polygon)
     }
     geohashes_bbox = set()
     for gh in intersected_geohashes:
         expand_geohash_bbox(gh, resolution, geohashes_bbox, bbox_polygon)
     for gh in tqdm(geohashes_bbox, desc="Generating Geohash DGGS", unit=" cells"):
-        geohash_record = graticule_dggs_to_geoseries("geohash", gh, resolution, geohash_to_polygon(gh))
+        geohash_record = graticule_dggs_to_geoseries("geohash", gh, resolution, geohash2geo(gh))
         geohash_records.append(geohash_record)
     return gpd.GeoDataFrame(geohash_records, geometry="geometry", crs="EPSG:4326")
 
@@ -105,13 +84,13 @@ def generate_grid_resample(resolution, geojson_features):
     intersected_geohashes = {
         gh
         for gh in INITIAL_GEOHASHES
-        if geohash_to_polygon(gh).intersects(unified_geom)
+        if geohash2geo(gh).intersects(unified_geom)
     }
     geohashes_geom = set()
     for gh in intersected_geohashes:
         expand_geohash_bbox(gh, resolution, geohashes_geom, unified_geom)
     for gh in tqdm(geohashes_geom, desc="Generating Geohash DGGS", unit="cells"):
-        geohash_record = graticule_dggs_to_geoseries("geohash", gh, resolution, geohash_to_polygon(gh))
+        geohash_record = graticule_dggs_to_geoseries("geohash", gh, resolution, geohash2geo(gh))
         geohash_records.append(geohash_record)
     return gpd.GeoDataFrame(geohash_records, geometry="geometry", crs="EPSG:4326")
 

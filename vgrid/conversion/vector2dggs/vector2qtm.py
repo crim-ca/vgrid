@@ -9,7 +9,7 @@ from shapely.geometry import Polygon, MultiPoint, MultiLineString, MultiPolygon
 import pandas as pd
 import geopandas as gpd
 from vgrid.dggs import qtm
-from vgrid.conversion.dggscompact.dggscompact import qtmcompact
+from vgrid.conversion.dggscompact.qtmcompact import qtmcompact
 from vgrid.utils.geometry import (
     check_predicate,
     shortest_point_distance,
@@ -570,6 +570,20 @@ def vector2qtm(
     result = geodataframe2qtm(
         gdf, resolution, predicate, compact, topology, include_properties
     )
+    
+    # Apply compaction if requested
+    if compact:
+        # If compact is True, we need to handle the output format differently
+        # because qtmcompact returns a list when output_format=None
+        if output_format == "geojson_dict":
+            # For geojson_dict output, we need to get the compacted GeoDataFrame first
+            result = qtmcompact(result, qtm_id="qtm", output_format="gpd")
+        else:
+            result = qtmcompact(result, qtm_id="qtm", output_format=output_format)
+            # If qtmcompact already handled the output format, return the result directly
+            if output_format in ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]:
+                return result
+    
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
     if output_format in file_formats:

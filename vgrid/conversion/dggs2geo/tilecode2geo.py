@@ -90,6 +90,7 @@ def tilecode2geojson(tilecode_ids):
             x = int(match.group(2))
             y = int(match.group(3))
             bounds = mercantile.bounds(x, y, z)
+            cell_polygon = tilecode2geo(tilecode_id)
             if bounds:
                 min_lat, min_lon = bounds.south, bounds.west
                 max_lat, max_lon = bounds.north, bounds.east

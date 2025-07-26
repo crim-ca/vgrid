@@ -10,10 +10,8 @@ import pandas as pd
 import geopandas as gpd
 from tqdm import tqdm
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
-from vgrid.dggs.rhealpixdggs.utils import my_round
-from vgrid.utils.geometry import fix_rhealpix_antimeridian_cells
-from vgrid.utils.geometry import geodesic_dggs_to_geoseries
-from vgrid.conversion.dggscompact.dggscompact import rhealpix_compact
+from vgrid.utils.geometry import geodesic_dggs_to_geoseries, rhealpix_cell_to_polygon
+from vgrid.conversion.dggscompact.rhealpixcompact import rhealpix_compact
 from vgrid.utils.geometry import check_predicate
 from vgrid.stats.rhealpixstats import rhealpix_metrics
 from vgrid.utils.geometry import (
@@ -23,25 +21,6 @@ from vgrid.utils.geometry import (
 )
 from vgrid.utils.io import validate_rhealpix_resolution
 from vgrid.utils.io import process_input_data_vector, convert_to_output_format
-
-
-def rhealpix_cell_to_polygon(cell):
-    """Convert rHEALPix cell to Shapely polygon.
-    
-    Args:
-        cell: rHEALPix cell object
-        
-    Returns:
-        Polygon: Shapely polygon representation of the cell
-    """
-    vertices = [
-        tuple(my_round(coord, 14) for coord in vertex)
-        for vertex in cell.vertices(plane=False)
-    ]
-    if vertices[0] != vertices[-1]:
-        vertices.append(vertices[0])
-    vertices = fix_rhealpix_antimeridian_cells(vertices)
-    return Polygon(vertices)
 
 
 def point2rhealpix(
@@ -195,7 +174,7 @@ def polyline2rhealpix(
                         queue.append(neighbor)
             # Compact mode: just pass covered_cells (not rhealpix_dggs)
             if compact:
-                from vgrid.conversion.dggscompact.dggscompact import rhealpix_compact
+                from vgrid.conversion.dggscompact.rhealpixcompact import rhealpix_compact
                 covered_cells = rhealpix_compact(covered_cells)
             for cell_id in covered_cells:
                 rhealpix_uids = (cell_id[0],) + tuple(map(int, cell_id[1:]))
@@ -307,7 +286,7 @@ def polygon2rhealpix(
                         queue.append(neighbor)
             # Compact mode: just pass covered_cells (not rhealpix_dggs)
             if compact:
-                from vgrid.conversion.dggscompact.dggscompact import rhealpix_compact
+                from vgrid.conversion.dggscompact.rhealpixcompact import rhealpix_compact
                 covered_cells = rhealpix_compact(covered_cells)
             for cell_id in covered_cells:
                 rhealpix_uids = (cell_id[0],) + tuple(map(int, cell_id[1:]))

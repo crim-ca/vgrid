@@ -7,8 +7,6 @@ import pandas as pd
 import geopandas as gpd
 from vgrid.dggs import olc
 from vgrid.generator.olcgrid import generate_grid, refine_cell
-from vgrid.utils.geometry import graticule_dggs_to_feature
-from vgrid.conversion.dggscompact.dggscompact import olccompact
 from vgrid.utils.geometry import (
     check_predicate,
     shortest_point_distance,
@@ -384,7 +382,20 @@ def geometry2olc(
             raise ValueError(f"Unsupported geometry type: {geom.geom_type}")
 
     import geopandas as gpd
-    return gpd.GeoDataFrame(olc_features, geometry="geometry", crs="EPSG:4326")
+    result_gdf = gpd.GeoDataFrame(olc_features, geometry="geometry", crs="EPSG:4326")
+    
+    # Apply compact if requested
+    if compact and not result_gdf.empty:
+        try:
+            from vgrid.conversion.dggscompact.olccompact import olccompact
+            # Compact the OLC cells
+            compacted_result = olccompact(result_gdf, olc_id="olc", output_format="gpd")
+            if compacted_result is not None:
+                return compacted_result
+        except Exception as e:
+            print(f"Warning: Compact operation failed: {e}. Returning uncompacted result.")
+    
+    return result_gdf
 
 
 def dataframe2olc(
@@ -502,6 +513,17 @@ def vector2olc(
         topology,
         include_properties,
     )
+    # Apply compact if requested and result is a GeoDataFrame
+    if compact and hasattr(result, 'empty') and not result.empty:
+        try:
+            from vgrid.conversion.dggscompact.olccompact import olccompact
+            # Compact the OLC cells
+            compacted_result = olccompact(result, olc_id="olc", output_format="gpd")
+            if compacted_result is not None:
+                result = compacted_result
+        except Exception as e:
+            print(f"Warning: Compact operation failed: {e}. Returning uncompacted result.")
+    
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
     if output_format in file_formats:

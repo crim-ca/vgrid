@@ -3,15 +3,14 @@ import os
 import json
 import statistics
 from collections import defaultdict, Counter
-from shapely.geometry import Point, Polygon
+from shapely.geometry import Polygon
 from tqdm import tqdm
 from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_value
-from vgrid.utils.geometry import graticule_dggs_to_feature
 from vgrid.conversion.latlon2dggs import latlon2geohash
 from vgrid.dggs import geohash
-import pandas as pd
 import geopandas as gpd
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format
+from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
 
 def geohash_bin(data, resolution, stats, category=None, numeric_field=None, lat_col="lat", lon_col="lon", **kwargs):
     gdf = process_input_data_bin(data, lat_col=lat_col, lon_col=lon_col, **kwargs)
@@ -30,18 +29,7 @@ def geohash_bin(data, resolution, stats, category=None, numeric_field=None, lat_
                 append_stats_value(geohash_bins, geohash_id, props, stats, category, numeric_field)
     records = []
     for geohash_id, categories in geohash_bins.items():
-        geohash_bbox = geohash.bbox(geohash_id)
-        min_lat, min_lon = geohash_bbox["s"], geohash_bbox["w"]
-        max_lat, max_lon = geohash_bbox["n"], geohash_bbox["e"]
-        cell_polygon = Polygon(
-            [
-                [min_lon, min_lat],
-                [max_lon, min_lat],
-                [max_lon, max_lat],
-                [min_lon, max_lat],
-                [min_lon, min_lat],
-            ]
-        )
+        cell_polygon = geohash2geo(geohash_id)
         if not cell_polygon.is_valid:
             continue
         row_data = {

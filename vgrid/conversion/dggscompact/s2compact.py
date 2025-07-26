@@ -21,7 +21,7 @@ from vgrid.dggs import s2
 from vgrid.utils.antimeridian import fix_polygon
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format, validate_s2_resolution
-
+from vgrid.conversion.dggs2geo.s22geo import s22geo     
 
 def s2compact(
     input_data,
@@ -58,18 +58,8 @@ def s2compact(
     rows = []
     for s2_token_compact in s2_tokens_compact:
         try:
-            s2_id_compact = s2.CellId.from_token(s2_token_compact)
-            s2_cell = s2.Cell(s2_id_compact)
-            vertices = [s2_cell.get_vertex(i) for i in range(4)]
-            shapely_vertices = []
-            for vertex in vertices:
-                lat_lng = s2.LatLng.from_point(vertex)
-                longitude = lat_lng.lng().degrees
-                latitude = lat_lng.lat().degrees
-                shapely_vertices.append((longitude, latitude))
-            shapely_vertices.append(shapely_vertices[0])
-            cell_polygon = fix_polygon(Polygon(shapely_vertices))
-            cell_resolution = s2_id_compact.level()
+            cell_polygon = s22geo(s2_token_compact)
+            cell_resolution = s2.CellId.from_token(s2_token_compact).level()
             num_edges = 4
             row = geodesic_dggs_to_geoseries(
                 "s2", s2_token_compact, cell_resolution, cell_polygon, num_edges
@@ -198,17 +188,7 @@ def s2expand(
     rows = []
     for s2_token_expand in s2_tokens_expand:
         try:
-            s2_id_expand = s2.CellId.from_token(s2_token_expand)
-            s2_cell = s2.Cell(s2_id_expand)
-            vertices = [s2_cell.get_vertex(i) for i in range(4)]
-            shapely_vertices = []
-            for vertex in vertices:
-                lat_lng = s2.LatLng.from_point(vertex)
-                longitude = lat_lng.lng().degrees
-                latitude = lat_lng.lat().degrees
-                shapely_vertices.append((longitude, latitude))
-            shapely_vertices.append(shapely_vertices[0])
-            cell_polygon = fix_polygon(Polygon(shapely_vertices))
+            cell_polygon = s22geo(s2_token_expand)
             cell_resolution = resolution
             num_edges = 4
             row = geodesic_dggs_to_geoseries(

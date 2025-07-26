@@ -69,7 +69,6 @@ def olc2geo_cli():
 
 
 def olc2geojson(olc_ids):
-    # Decode the Open Location Code into a CodeArea object
     if isinstance(olc_ids, str):
         olc_ids = [olc_ids]
     olc_features = []
