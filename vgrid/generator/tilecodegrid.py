@@ -8,11 +8,13 @@ from shapely.geometry import shape, Polygon
 from tqdm import tqdm
 from shapely.ops import unary_union
 from vgrid.dggs import mercantile
-from vgrid.generator.settings import MAX_CELLS, graticule_dggs_to_feature
+from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.geometry import graticule_dggs_to_geoseries
+from vgrid.utils.io import convert_to_output_format
 
 
 def generate_grid(resolution, bbox):
-    tilecode_features = []
+    tilecode_records = []
     min_lon, min_lat, max_lon, max_lat = (
         bbox  # or [-180.0, -85.05112878,180.0,85.05112878]
     )
@@ -36,16 +38,17 @@ def generate_grid(resolution, bbox):
                     [min_lon, min_lat],  # Closing the polygon (same as the first point)
                 ]
             )
-            tilecode_feature = graticule_dggs_to_feature(
+            tilecode_record = graticule_dggs_to_geoseries(
                 "tilecode", tilecode_id, resolution, cell_polygon
             )
-            tilecode_features.append(tilecode_feature)
+            tilecode_records.append(tilecode_record)
 
-    return {"type": "FeatureCollection", "features": tilecode_features}
+    import geopandas as gpd
+    return gpd.GeoDataFrame(tilecode_records, geometry="geometry", crs="EPSG:4326")
 
 
 def generate_grid_resample(resolution, geojson_features):
-    tilecode_features = []
+    tilecode_records = []
 
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
@@ -75,66 +78,12 @@ def generate_grid_resample(resolution, geojson_features):
 
         # Check if tile polygon intersects the input geometry
         if tile_polygon.intersects(unified_geom):
-            tilecode_feature = graticule_dggs_to_feature(
+            tilecode_record = graticule_dggs_to_geoseries(
                 "tilecode", tilecode_id, resolution, tile_polygon
             )
-            tilecode_features.append(tilecode_feature)
+            tilecode_records.append(tilecode_record)
 
-    return {"type": "FeatureCollection", "features": tilecode_features}
-
-
-def convert_tilecodegrid_output_format(tilecode_features, output_format=None, output_path=None, resolution=None):
-    if not tilecode_features:
-        return []
-    def default_path(ext):
-        return f"tilecode_grid_{resolution}.{ext}" if resolution is not None else f"tilecode_grid.{ext}"
-    import geopandas as gpd
-    import pandas as pd
-    from shapely.geometry import shape
-    if output_format is None:
-        return [f["properties"]["tilecode"] for f in tilecode_features["features"]]
-    elif output_format == "geo":
-        return [shape(f["geometry"]) for f in tilecode_features["features"]]
-    elif output_format == "gpd":
-        gdf = gpd.GeoDataFrame.from_features(tilecode_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        return gdf
-    elif output_format == "csv":
-        gdf = gpd.GeoDataFrame.from_features(tilecode_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("csv")
-        gdf.to_csv(output_path, index=False)
-        return output_path
-    elif output_format == "geojson":
-        if output_path is None:
-            output_path = default_path("geojson")
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(tilecode_features, f)
-        return output_path
-    elif output_format == "shapefile":
-        gdf = gpd.GeoDataFrame.from_features(tilecode_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("shp")
-        gdf.to_file(output_path, driver="ESRI Shapefile")
-        return output_path
-    elif output_format == "gpkg":
-        gdf = gpd.GeoDataFrame.from_features(tilecode_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("gpkg")
-        gdf.to_file(output_path, driver="GPKG")
-        return output_path
-    elif output_format == "parquet":
-        gdf = gpd.GeoDataFrame.from_features(tilecode_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("parquet")
-        gdf.to_parquet(output_path, index=False)
-        return output_path
-    else:
-        raise ValueError(f"Unsupported output_format: {output_format}")
+    return gpd.GeoDataFrame(tilecode_records, geometry="geometry", crs="EPSG:4326")
 
 
 def tilecodegrid(resolution, bbox=None, output_format=None, output_path=None):
@@ -160,11 +109,11 @@ def tilecodegrid(resolution, bbox=None, output_format=None, output_path=None):
             raise ValueError(
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-        tilecode_features = generate_grid(resolution, bbox)
+        gdf = generate_grid(resolution, bbox)
     else:
-        tilecode_features = generate_grid(resolution, bbox)
+        gdf = generate_grid(resolution, bbox)
 
-    return convert_tilecodegrid_output_format(tilecode_features, output_format, output_path, resolution)
+    return convert_to_output_format(gdf, output_format, output_path)
 
 
 def tilecodegrid_cli():
@@ -205,9 +154,9 @@ def tilecodegrid_cli():
                   f"which exceeds the limit of {MAX_CELLS}.")
             print("Please select a smaller resolution and try again.")
             return
-    tilecode_features = generate_grid(resolution, bbox)
+    gdf = generate_grid(resolution, bbox)
     try:
-        result = convert_tilecodegrid_output_format(tilecode_features, args.output_format, args.output, resolution)
+        result = convert_to_output_format(gdf, args.output_format, args.output)
         if result is None:
             return
         if args.output_format is None:

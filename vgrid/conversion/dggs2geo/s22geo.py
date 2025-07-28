@@ -21,15 +21,16 @@ Key Functions:
 import json
 import argparse
 from shapely.geometry import Polygon
-from vgrid.generator.settings import  geodesic_dggs_to_feature, fix_polygon
+from vgrid.utils.geometry import geodesic_dggs_to_feature
 from vgrid.dggs import s2
+from vgrid.utils.antimeridian import fix_polygon
 
 def s22geo(s2_tokens):
     """
     Convert a list of S2 cell tokens to Shapely geometry objects.
     Accepts a single s2_token (string) or a list of s2_tokens.
     Skips invalid or error-prone cells.
-    Returns a list of Shapely Polygon objects.
+    Returns a list of Shapely Polygon objects, or a single Polygon if only one input.
     """
     if isinstance(s2_tokens, str):
         s2_tokens = [s2_tokens]
@@ -51,6 +52,8 @@ def s22geo(s2_tokens):
                 s2_polygons.append(cell_polygon)
         except Exception:
             continue
+    if len(s2_polygons) == 1:
+        return s2_polygons[0]
     return s2_polygons
 
 
@@ -80,23 +83,13 @@ def s22geojson(s2_tokens):
     for s2_token in s2_tokens:
         try:
             cell_id = s2.CellId.from_token(s2_token)
-            cell = s2.Cell(cell_id)
-            if cell:
-                vertices = [cell.get_vertex(i) for i in range(4)]
-                shapely_vertices = []
-                for vertex in vertices:
-                    lat_lng = s2.LatLng.from_point(vertex)
-                    longitude = lat_lng.lng().degrees
-                    latitude = lat_lng.lat().degrees
-                    shapely_vertices.append((longitude, latitude))
-                shapely_vertices.append(shapely_vertices[0])
-                cell_polygon = fix_polygon(Polygon(shapely_vertices))
-                resolution = cell_id.level()
-                num_edges = 4
-                s2_feature = geodesic_dggs_to_feature(
-                    "s2", s2_token, resolution, cell_polygon, num_edges
-                )
-                s2_features.append(s2_feature)
+            cell_polygon = s22geo(s2_token)
+            resolution = cell_id.level()
+            num_edges = 4
+            s2_feature = geodesic_dggs_to_feature(
+                "s2", s2_token, resolution, cell_polygon, num_edges
+            )
+            s2_features.append(s2_feature)
         except Exception:
             continue
     return {"type": "FeatureCollection", "features": s2_features}

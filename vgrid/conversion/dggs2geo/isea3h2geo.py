@@ -1,18 +1,16 @@
 import platform, json, argparse
-from shapely.geometry import Polygon, mapping
+from shapely.geometry import mapping
 
 if platform.system() == "Windows":
     from vgrid.dggs.eaggr.eaggr import Eaggr
     from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.dggs.eaggr.enums.model import Model
+    from vgrid.generator.settings import ISEA3H_ACCURACY_RES_DICT
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
 
-from vgrid.generator.settings import (
-    geodesic_dggs_to_feature,
-    isea3h_accuracy_res_dict,
-    isea3h_cell_to_polygon
-)
+
+from vgrid.utils.geometry import isea3h_cell_to_polygon
 from pyproj import Geod
 geod = Geod(ellps="WGS84")
 
@@ -22,7 +20,7 @@ def isea3h2geo(isea3h_ids):
     Convert a list of ISEA3H cell IDs to Shapely geometry objects.
     Accepts a single isea3h_id (string) or a list of isea3h_ids.
     Skips invalid or error-prone cells.
-    Returns a list of Shapely Polygon objects.
+    Returns a list of Shapely Polygon objects, or a single Polygon if only one input.
     """
     if isinstance(isea3h_ids, str):
         isea3h_ids = [isea3h_ids]
@@ -35,6 +33,8 @@ def isea3h2geo(isea3h_ids):
                 isea3h_polygons.append(cell_polygon)
             except Exception:
                 continue
+    if len(isea3h_polygons) == 1:
+        return isea3h_polygons[0]
     return isea3h_polygons
 
 
@@ -72,7 +72,7 @@ def isea3h2geojson(isea3h_ids):
                 isea3h2point = isea3h_dggs.convert_dggs_cell_to_point(isea3h_cell)
                 cell_accuracy = isea3h2point._accuracy
                 avg_edge_len = cell_perimeter / 6
-                cell_resolution = isea3h_accuracy_res_dict.get(cell_accuracy)
+                cell_resolution = ISEA3H_ACCURACY_RES_DICT.get(cell_accuracy)
                 if cell_resolution == 0:
                     avg_edge_len = cell_perimeter / 3
                 if cell_accuracy == 0.0:

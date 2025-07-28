@@ -4,16 +4,12 @@ Vector to rHEALPix DGGS Grid Conversion Module
 
 import sys
 import argparse
-import math
-from shapely.geometry import Polygon, box, MultiPoint, MultiLineString, MultiPolygon
-import pandas as pd
+from shapely.geometry import box, MultiPoint, MultiLineString, MultiPolygon
 import geopandas as gpd
 from tqdm import tqdm
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
-from vgrid.dggs.rhealpixdggs.utils import my_round
-from vgrid.generator.rhealpixgrid import fix_rhealpix_antimeridian_cells
-from vgrid.generator.settings import geodesic_dggs_to_feature
-from vgrid.conversion.dggscompact import rhealpix_compact
+from vgrid.utils.geometry import geodesic_dggs_to_geoseries, rhealpix_cell_to_polygon
+from vgrid.conversion.dggscompact.rhealpixcompact import rhealpix_compact
 from vgrid.utils.geometry import check_predicate
 from vgrid.stats.rhealpixstats import rhealpix_metrics
 from vgrid.utils.geometry import (
@@ -21,51 +17,9 @@ from vgrid.utils.geometry import (
     shortest_polyline_distance,
     shortest_polygon_distance,
 )
-
-
-def validate_rhealpix_resolution(resolution):
-    """
-    Validate that rHEALPix resolution is in the valid range [0..15].
-
-    Args:
-        resolution: Resolution value to validate
-
-    Returns:
-        int: Validated resolution value
-
-    Raises:
-        ValueError: If resolution is not in range [0..15]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-
-    if resolution < 0 or resolution > 15:
-        raise ValueError(f"Resolution must be in range [0..15], got {resolution}")
-
-    return resolution
-
-
-def rhealpix_cell_to_polygon(cell):
-    """Convert rHEALPix cell to Shapely polygon.
-    
-    Args:
-        cell: rHEALPix cell object
-        
-    Returns:
-        Polygon: Shapely polygon representation of the cell
-    """
-    vertices = [
-        tuple(my_round(coord, 14) for coord in vertex)
-        for vertex in cell.vertices(plane=False)
-    ]
-    if vertices[0] != vertices[-1]:
-        vertices.append(vertices[0])
-    vertices = fix_rhealpix_antimeridian_cells(vertices)
-    return Polygon(vertices)
-
+from vgrid.utils.io import validate_rhealpix_resolution
+from vgrid.utils.io import process_input_data_vector, convert_to_output_format
+rhealpix_dggs = RHEALPixDGGS()
 
 def point2rhealpix(
     rhealpix_dggs,
@@ -110,7 +64,7 @@ def point2rhealpix(
             else:
                 resolution = 15
     
-    rhealpix_features = []
+    rhealpix_rows = []
     seed_cell = rhealpix_dggs.cell_from_point(
         resolution, (point.x, point.y), plane=False
     )
@@ -121,13 +75,13 @@ def point2rhealpix(
         num_edges = 4
         if seed_cell.ellipsoidal_shape() == "dart":
             num_edges = 3
-        rhealpix_feature = geodesic_dggs_to_feature(
+        row = geodesic_dggs_to_geoseries(
             "rhealpix", seed_cell_id, resolution, seed_cell_polygon, num_edges
         )
-        if feature_properties:
-            rhealpix_feature["properties"].update(feature_properties)
-        rhealpix_features.append(rhealpix_feature)
-    return rhealpix_features
+        if include_properties and feature_properties:
+            row.update(feature_properties)
+        rhealpix_rows.append(row)
+    return rhealpix_rows
 
 
 def polyline2rhealpix(
@@ -171,7 +125,7 @@ def polyline2rhealpix(
                     break
             else:
                 resolution = 15
-    rhealpix_features = []
+    rhealpix_rows = []
     polylines = []
     if feature.geom_type in ("LineString"):
         polylines = [feature]
@@ -192,13 +146,13 @@ def polyline2rhealpix(
             if seed_cell.ellipsoidal_shape() == "dart":
                 num_edges = 3
             cell_resolution = resolution
-            rhealpix_feature = geodesic_dggs_to_feature(
+            row = geodesic_dggs_to_geoseries(
                 "rhealpix", seed_cell_id, cell_resolution, seed_cell_polygon, num_edges
             )
-            if feature_properties:
-                rhealpix_feature["properties"].update(feature_properties)
-            rhealpix_features.append(rhealpix_feature)
-            return rhealpix_features
+            if include_properties and feature_properties:
+                row.update(feature_properties)
+            rhealpix_rows.append(row)
+            return rhealpix_rows
         else:
             covered_cells = set()
             queue = [seed_cell]
@@ -216,8 +170,7 @@ def polyline2rhealpix(
                     neighbor_id = str(neighbor)
                     if neighbor_id not in covered_cells:
                         queue.append(neighbor)
-            if compact:
-                covered_cells = rhealpix_compact(rhealpix_dggs, covered_cells)
+
             for cell_id in covered_cells:
                 rhealpix_uids = (cell_id[0],) + tuple(map(int, cell_id[1:]))
                 rhelpix_cell = rhealpix_dggs.cell(rhealpix_uids)
@@ -228,16 +181,16 @@ def polyline2rhealpix(
                 num_edges = 4
                 if seed_cell.ellipsoidal_shape() == "dart":
                     num_edges = 3
-                rhealpix_feature = geodesic_dggs_to_feature(
+                row = geodesic_dggs_to_geoseries(
                     "rhealpix", str(cell_id), cell_resolution, cell_polygon, num_edges
                 )
-                if feature_properties:
-                    rhealpix_feature["properties"].update(feature_properties)
-                rhealpix_features.append(rhealpix_feature)
+                if include_properties and feature_properties:
+                    row.update(feature_properties)
+                rhealpix_rows.append(row)
 
  
 
-    return rhealpix_features
+    return rhealpix_rows
 
 
 def polygon2rhealpix(
@@ -281,7 +234,7 @@ def polygon2rhealpix(
                     break
             else:
                 resolution = 15
-    rhealpix_features = []
+    rhealpix_rows = []
     polygons = []
     if feature.geom_type in ("Polygon"):
         polygons = [feature]
@@ -302,13 +255,13 @@ def polygon2rhealpix(
             if seed_cell.ellipsoidal_shape() == "dart":
                 num_edges = 3
             cell_resolution = resolution
-            rhealpix_feature = geodesic_dggs_to_feature(
+            row = geodesic_dggs_to_geoseries(
                 "rhealpix", seed_cell_id, cell_resolution, seed_cell_polygon, num_edges
             )
-            if feature_properties:
-                rhealpix_feature["properties"].update(feature_properties)
-            rhealpix_features.append(rhealpix_feature)
-            return rhealpix_features
+            if include_properties and feature_properties:
+                row.update(feature_properties)
+            rhealpix_rows.append(row)
+            return rhealpix_rows
         else:
             covered_cells = set()
             queue = [seed_cell]
@@ -326,8 +279,9 @@ def polygon2rhealpix(
                     neighbor_id = str(neighbor)
                     if neighbor_id not in covered_cells:
                         queue.append(neighbor)
-            if compact:
-                covered_cells = rhealpix_compact(rhealpix_dggs, covered_cells)
+            # Compact mode: just pass covered_cells (not rhealpix_dggs)
+            if compact:                
+                covered_cells = rhealpix_compact(covered_cells)
             for cell_id in covered_cells:
                 rhealpix_uids = (cell_id[0],) + tuple(map(int, cell_id[1:]))
                 rhelpix_cell = rhealpix_dggs.cell(rhealpix_uids)
@@ -338,14 +292,14 @@ def polygon2rhealpix(
                 num_edges = 4
                 if seed_cell.ellipsoidal_shape() == "dart":
                     num_edges = 3
-                rhealpix_feature = geodesic_dggs_to_feature(
+                row = geodesic_dggs_to_geoseries(
                     "rhealpix", str(cell_id), cell_resolution, cell_polygon, num_edges
                 )
-                if feature_properties:
-                    rhealpix_feature["properties"].update(feature_properties)
-                rhealpix_features.append(rhealpix_feature)
+                if include_properties and feature_properties:
+                    row.update(feature_properties)
+                rhealpix_rows.append(row)
 
-    return rhealpix_features
+    return rhealpix_rows
 
 
 def geometry2rhealpix(
@@ -382,8 +336,8 @@ def geometry2rhealpix(
     elif not isinstance(properties_list, list):
         properties_list = [properties_list for _ in geometries]
 
-    rhealpix_dggs = RHEALPixDGGS()
-    rhealpix_features = []
+    
+    rhealpix_rows = []
 
     # Collect all points, polylines, and polygons for topology preservation if needed
     all_points = None
@@ -426,7 +380,7 @@ def geometry2rhealpix(
         if not include_properties:
             props = {}
         if geom.geom_type == "Point":
-            rhealpix_features.extend(
+            rhealpix_rows.extend(
                 point2rhealpix(
                     rhealpix_dggs,
                     resolution,
@@ -441,7 +395,7 @@ def geometry2rhealpix(
             )
         elif geom.geom_type == "MultiPoint":
             for pt in geom.geoms:
-                rhealpix_features.extend(
+                rhealpix_rows.extend(
                     point2rhealpix(
                         rhealpix_dggs,
                         resolution,
@@ -455,7 +409,7 @@ def geometry2rhealpix(
                     )
                 )
         elif geom.geom_type in ("LineString", "MultiLineString"):
-            rhealpix_features.extend(
+            rhealpix_rows.extend(
                 polyline2rhealpix(
                     rhealpix_dggs,
                     resolution,
@@ -469,7 +423,7 @@ def geometry2rhealpix(
                 )
             )
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
-            rhealpix_features.extend(
+            rhealpix_rows.extend(
                 polygon2rhealpix(
                     rhealpix_dggs,
                     resolution,
@@ -482,7 +436,7 @@ def geometry2rhealpix(
                     all_polygons,
                 )
             )
-    return {"type": "FeatureCollection", "features": rhealpix_features}
+    return gpd.GeoDataFrame(rhealpix_rows, geometry="geometry", crs="EPSG:4326")
 
 
 def dataframe2rhealpix(
@@ -575,167 +529,45 @@ def vector2rhealpix(
     predicate=None,
     compact=False,
     topology=False,
-    output_format="geojson",
-    output_path=None,
+    output_format=None,
     include_properties=True,
     **kwargs,
 ):
-    """Convert vector data to rHEALPix grid cells.
-    
-    Args:
-        data: Input data (GeoDataFrame, DataFrame, geometry, GeoJSON dict, or file path)
-        resolution: rHEALPix resolution level
-        predicate: Spatial predicate for filtering
-        compact: Enable compact mode
-        topology: Enable topology preserving mode
-        output_format: Output output_format (geojson, gpkg, parquet, csv, shapefile)
-        output_path: Output file path
-        include_properties: Whether to include properties
-        **kwargs: Additional arguments for file reading
-        
-    Returns:
-        str or dict: Output file path or GeoJSON FeatureCollection
     """
-    if hasattr(data, "geometry") and hasattr(data, "columns"):
-        result = geodataframe2rhealpix(
-            data, resolution, predicate, compact, topology, include_properties
-        )
-    elif isinstance(data, pd.DataFrame):
-        result = dataframe2rhealpix(
-            data, resolution, predicate, compact, topology, include_properties
-        )
-    elif hasattr(data, "geom_type") or (
-        isinstance(data, list) and len(data) > 0 and hasattr(data[0], "geom_type")
-    ):
-        result = geometry2rhealpix(
-            data, resolution, None, predicate, compact, topology, include_properties
-        )
-    elif isinstance(data, dict) and "type" in data:
-        try:
-            gdf = gpd.GeoDataFrame.from_features(data["features"])
-            result = geodataframe2rhealpix(
-                gdf, resolution, predicate, compact, topology, include_properties
-            )
-        except Exception as e:
-            raise ValueError(f"Failed to convert GeoJSON to GeoDataFrame: {str(e)}")
-    elif isinstance(data, str):
-        try:
-            gdf = gpd.read_file(data, **kwargs)
-            result = geodataframe2rhealpix(
-                gdf, resolution, predicate, compact, topology, include_properties
-            )
-        except Exception as e:
-            raise ValueError(f"Failed to read file/URL {data}: {str(e)}")
-    else:
-        raise ValueError(f"Unsupported input type: {type(data)}")
-    return convert_to_output_format(result, output_format, output_path)
-
-
-def convert_to_output_format(result, output_format, output_path=None):
+    Convert vector data to rHEALPix grid cells from various input formats.
+    If output_format is a file-based format (csv, geojson, shapefile, gpkg, parquet, geoparquet),
+    the output will be saved to a file in the current directory with a default name based on the input.
+    Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    Convert rHEALPix result to specified output output_format.
-
-    Args:
-        result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output output_format
-        output_path (str): Output file path (optional)
-
-    Returns:
-        dict or str: Output in the specified output_format
-    """
-    # Check if result has features
-    if not result or "features" not in result or not result["features"]:
-        print("Warning: No features found in result. This may happen when:")
-        print("  - Using 'within' predicate with coarse resolution (cells too large)")
-        print("  - Using 'largest_overlap' predicate with no cells having >50% overlap")
-        print("  - Input geometry is invalid or empty")
-        print("Suggestions:")
-        print("  - Try a finer resolution (higher number)")
-        print("  - Use 'intersect' or 'centroid_within' predicate instead")
-        print("  - Check that input geometry is valid")
-        raise ValueError("No features found in result")
-    
-    # First convert GeoJSON result to GeoDataFrame
-    try:
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
-
-        # Set CRS to WGS84 (EPSG:4326) since rHEALPix uses WGS84 coordinates
-        gdf.set_crs(epsg=4326, inplace=True)
-        
-        # Ensure the geometry column is set as the active geometry column
-        if 'geometry' in gdf.columns:
-            gdf.set_geometry('geometry', inplace=True)
+    import os
+    gdf = process_input_data_vector(data, **kwargs)
+    result = geodataframe2rhealpix(
+        gdf, resolution, predicate, compact, topology, include_properties
+    )
+    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
+    output_name = None
+    if output_format in file_formats:
+        ext_map = {
+            "csv": ".csv",
+            "geojson": ".geojson",
+            "shapefile": ".shp",
+            "gpkg": ".gpkg",
+            "parquet": ".parquet",
+            "geoparquet": ".parquet",
+        }
+        ext = ext_map.get(output_format, "")
+        if isinstance(data, str):
+            base = os.path.splitext(os.path.basename(data))[0]
+            output_name = f"{base}2rhealpix_{resolution}{ext}"
         else:
-            # If no geometry column found, try to identify it
-            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
-            if geom_cols:
-                gdf.set_geometry(geom_cols[0], inplace=True)
-            else:
-                raise ValueError("No geometry column found in GeoDataFrame")
-        
-        # Verify the GeoDataFrame has valid geometry
-        if gdf.empty:
-            raise ValueError("GeoDataFrame is empty")
-        
-        if not gdf.geometry.is_valid.all():
-            print("Warning: Some geometries are invalid")
-    
-    except Exception as e:
-        print(f"Error creating GeoDataFrame: {str(e)}")
-        print(f"Result features count: {len(result['features']) if 'features' in result else 0}")
-        if 'features' in result and result['features']:
-            print(f"First feature: {result['features'][0]}")
-        raise
-
-    if output_format.lower() == "geojson":
-        if output_path:
-            import json
-
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return output_path
-        else:
-            return result  # Already in GeoJSON output_format
-
-    elif output_format.lower() == "gpkg":
-        if output_path:
-            gdf.to_file(output_path, driver="GPKG")
-            return output_path
-        else:
-            gdf.to_file("vector2rhealpix.gpkg", driver="GPKG")
-            return "vector2rhealpix.gpkg"
-
-    elif output_format.lower() == "parquet":
-        if output_path:
-            gdf.to_parquet(output_path, index=False)
-            return output_path
-        else:
-            gdf.to_parquet("vector2rhealpix.parquet", index=False)
-            return "vector2rhealpix.parquet"
-
-    elif output_format.lower() == "csv":
-        if output_path:
-            gdf.to_csv(output_path, index=False)
-            return output_path
-        else:
-            return gdf.to_csv(index=False)
-
-    elif output_format.lower() == "shapefile":
-        if output_path:
-            gdf.to_file(output_path, driver="ESRI Shapefile")
-            return output_path
-        else:
-            gdf.to_file("vector2rhealpix.shp", driver="ESRI Shapefile")
-            return "vector2rhealpix.shp"
-
-    else:
-        raise ValueError(
-            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
-        )
+            output_name = f"rhealpix_{resolution}{ext}"
+    return convert_to_output_format(result, output_format, output_name)
 
 
 def vector2rhealpix_cli():
-    """Command-line interface for vector2rhealpix conversion."""
+    """
+    Command-line interface for vector2rhealpix conversion.
+    """
     parser = argparse.ArgumentParser(
         description="Convert vector data to rHEALPix grid cells"
     )
@@ -774,8 +606,8 @@ def vector2rhealpix_cli():
         "-f",
         "--output_format",
         default="geojson",
-        choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output output_format (default: geojson)",
+        choices=["geojson", "geojson_dict", "gpkg", "parquet", "csv", "shapefile", None],
+        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
@@ -785,10 +617,9 @@ def vector2rhealpix_cli():
         except (ValueError, TypeError) as e:
             print(f"Error: {e}", file=sys.stderr)
             sys.exit(1)
-
     data = args.input
-    output_path = args.output
-    if not output_path and args.output_format in [
+    output_name = args.output
+    if not output_name and args.output_format in [
         "geojson",
         "gpkg",
         "parquet",
@@ -802,20 +633,26 @@ def vector2rhealpix_cli():
             "csv": ".csv",
             "shapefile": ".shp",
         }
-        output_path = f"vector2rhealpix{extensions.get(args.output_format, '')}"
+        output_name = f"vector2rhealpix{extensions.get(args.output_format, '')}"
     try:
-        vector2rhealpix(
+        result = vector2rhealpix(
             data,
             args.resolution,
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
             output_format=args.output_format,
-            output_path=output_path,
+            output_name=output_name,
             include_properties=args.include_properties,
         )
-        if output_path:
-            print(f"Output saved to {output_path}")
+        if args.output_format == "geojson":
+            print(f"Output saved to {result}")
+        elif args.output_format == "geojson_dict":
+            print(f"GeoJSON dict generated with {len(result)} features.")
+        elif args.output_format is None:
+            print(f"GeoDataFrame with {len(result)} rHEALPix cell rows returned.")
+        elif output_name:
+            print(f"Output saved to {output_name}")
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)
         sys.exit(1)

@@ -3,8 +3,11 @@ import argparse
 from vgrid.dggs import olc
 from tqdm import tqdm
 from shapely.geometry import shape, box, Polygon
-from vgrid.generator.settings import MAX_CELLS, graticule_dggs_to_feature
+from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from shapely.ops import unary_union
+from vgrid.utils.io import convert_to_output_format
+import geopandas as gpd
 
 
 def calculate_total_cells(resolution, bbox):
@@ -36,7 +39,7 @@ def generate_grid(resolution, verbose=True):
     lat_step = area.latitudeHi - area.latitudeLo
     lng_step = area.longitudeHi - area.longitudeLo
 
-    olc_features = []
+    olc_records = []
 
     # Calculate the total number of steps for progress tracking
     total_lat_steps = int((ne_lat - sw_lat) / lat_step)
@@ -67,16 +70,16 @@ def generate_grid(resolution, verbose=True):
                         [lng, lat],  # Close the polygon
                     ]
                 )
-                olc_feature = graticule_dggs_to_feature(
+                olc_record = graticule_dggs_to_geoseries(
                     "olc", olc_id, resolution, cell_polygon
                 )
-                olc_features.append(olc_feature)
+                olc_records.append(olc_record)
                 lng += lng_step
                 pbar.update(1)  # Update progress bar
             lat += lat_step
 
     # Return the feature collection
-    return {"type": "FeatureCollection", "features": olc_features}
+    return gpd.GeoDataFrame(olc_records, geometry="geometry", crs="EPSG:4326")
 
 
 def generate_grid_within_bbox(resolution, bbox):
@@ -88,48 +91,37 @@ def generate_grid_within_bbox(resolution, bbox):
 
     # Step 1: Generate base cells at the lowest resolution (e.g., resolution 2)
     base_resolution = 2
-    base_cells = generate_grid(base_resolution, verbose=False)
+    base_gdf = generate_grid(base_resolution, verbose=False)
 
     # Step 2: Identify seed cells that intersect with the bounding box
     seed_cells = []
-    for base_cell in base_cells["features"]:
-        base_cell_poly = Polygon(base_cell["geometry"]["coordinates"][0])
+    for idx, base_cell in base_gdf.iterrows():
+        base_cell_poly = base_cell["geometry"]
         if bbox_poly.intersects(base_cell_poly):
             seed_cells.append(base_cell)
 
-    refined_features = []
+    refined_records = []
 
     # Step 3: Iterate over seed cells and refine to the output resolution
     for seed_cell in seed_cells:
-        seed_cell_poly = Polygon(seed_cell["geometry"]["coordinates"][0])
+        seed_cell_poly = seed_cell["geometry"]
 
         if seed_cell_poly.contains(bbox_poly) and resolution == base_resolution:
             # Append the seed cell directly if fully contained and resolution matches
-            refined_features.append(seed_cell)
+            refined_records.append(seed_cell)
         else:
             # Refine the seed cell to the output resolution and add it to the output
-            refined_features.extend(
+            refined_records.extend(
                 refine_cell(
                     seed_cell_poly.bounds, base_resolution, resolution, bbox_poly
                 )
             )
 
-    resolution_features = [
-        feature
-        for feature in refined_features
-        if feature["properties"]["resolution"] == resolution
-    ]
+    gdf = gpd.GeoDataFrame(refined_records, geometry="geometry", crs="EPSG:4326")
+    gdf = gdf[gdf["resolution"] == resolution]
+    gdf = gdf.drop_duplicates(subset=["olc"])
 
-    final_features = []
-    seen_olc_ids = set()  # Reset the set for final feature filtering
-
-    for feature in resolution_features:
-        olc_id = feature["properties"]["olc"]
-        if olc_id not in seen_olc_ids:  # Check if OLC code is already in the set
-            final_features.append(feature)
-            seen_olc_ids.add(olc_id)
-
-    return {"type": "FeatureCollection", "features": final_features}
+    return gdf
 
 
 def refine_cell(bounds, current_resolution, target_resolution, bbox_poly):
@@ -146,7 +138,7 @@ def refine_cell(bounds, current_resolution, target_resolution, bbox_poly):
     lat_step = area.latitudeHi - area.latitudeLo
     lng_step = area.longitudeHi - area.longitudeLo
 
-    olc_features = []
+    olc_records = []
     lat = min_lat
     while lat < max_lat:
         lng = min_lon
@@ -172,14 +164,14 @@ def refine_cell(bounds, current_resolution, target_resolution, bbox_poly):
                     ]
                 )
 
-                olc_feature = graticule_dggs_to_feature(
+                olc_record = graticule_dggs_to_geoseries(
                     "olc", olc_id, resolution, cell_polygon
                 )
-                olc_features.append(olc_feature)
+                olc_records.append(olc_record)
 
                 # Recursively refine the cell if not at target resolution
                 if valid_resolution < target_resolution:
-                    olc_features.extend(
+                    olc_records.extend(
                         refine_cell(
                             finer_cell_bounds,
                             valid_resolution,
@@ -192,7 +184,7 @@ def refine_cell(bounds, current_resolution, target_resolution, bbox_poly):
             # pbar.update(1)
         lat += lat_step
 
-    return olc_features
+    return olc_records
 
 
 def generate_grid_resample(resolution, geojson_features):
@@ -207,103 +199,39 @@ def generate_grid_resample(resolution, geojson_features):
 
     # Step 2: Generate base cells at the lowest resolution (e.g., resolution 2)
     base_resolution = 2
-    base_cells = generate_grid(base_resolution, verbose=True)
+    base_gdf = generate_grid(base_resolution, verbose=True)
 
     # Step 3: Identify seed cells that intersect with the unified geometry
     seed_cells = []
-    for base_cell in base_cells["features"]:
-        base_cell_poly = Polygon(base_cell["geometry"]["coordinates"][0])
+    for idx, base_cell in base_gdf.iterrows():
+        base_cell_poly = base_cell["geometry"]
         if unified_geom.intersects(base_cell_poly):
             seed_cells.append(base_cell)
 
-    refined_features = []
+    refined_records = []
 
     # Step 4: Refine seed cells to the desired resolution
     for seed_cell in seed_cells:
-        seed_cell_poly = Polygon(seed_cell["geometry"]["coordinates"][0])
+        seed_cell_poly = seed_cell["geometry"]
 
         if seed_cell_poly.contains(unified_geom) and resolution == base_resolution:
-            refined_features.append(seed_cell)
+            refined_records.append(seed_cell)
         else:
-            refined_features.extend(
+            refined_records.extend(
                 refine_cell(
                     seed_cell_poly.bounds, base_resolution, resolution, unified_geom
                 )
             )
 
     # Step 5: Filter features to keep only those at the desired resolution and remove duplicates
-    resolution_features = [
-        feature
-        for feature in refined_features
-        if feature["properties"]["resolution"] == resolution
-    ]
+    gdf = gpd.GeoDataFrame(refined_records, geometry="geometry", crs="EPSG:4326")
+    gdf = gdf[gdf["resolution"] == resolution]
+    gdf = gdf.drop_duplicates(subset=["olc"])
 
-    final_features = []
-    seen_olc_ids = set()
-
-    for feature in resolution_features:
-        olc_id = feature["properties"]["olc"]
-        if olc_id not in seen_olc_ids:
-            final_features.append(feature)
-            seen_olc_ids.add(olc_id)
-
-    return {"type": "FeatureCollection", "features": final_features}
+    return gdf
 
 
-def convert_olcgrid_output_format(olc_features, output_format=None, output_path=None, resolution=None):
-    if not olc_features:
-        return []
-    def default_path(ext):
-        return f"olc_grid_{resolution}.{ext}" if resolution is not None else f"olc_grid.{ext}"
-    import geopandas as gpd
-    import pandas as pd
-    from shapely.geometry import shape
-    if output_format is None:
-        return [f["properties"]["olc"] for f in olc_features["features"]]
-    elif output_format == "geo":
-        return [shape(f["geometry"]) for f in olc_features["features"]]
-    elif output_format == "gpd":
-        gdf = gpd.GeoDataFrame.from_features(olc_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        return gdf
-    elif output_format == "csv":
-        gdf = gpd.GeoDataFrame.from_features(olc_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("csv")
-        gdf.to_csv(output_path, index=False)
-        return output_path
-    elif output_format == "geojson":
-        if output_path is None:
-            output_path = default_path("geojson")
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(olc_features, f)
-        return output_path
-    elif output_format == "shapefile":
-        gdf = gpd.GeoDataFrame.from_features(olc_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("shp")
-        gdf.to_file(output_path, driver="ESRI Shapefile")
-        return output_path
-    elif output_format == "gpkg":
-        gdf = gpd.GeoDataFrame.from_features(olc_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("gpkg")
-        gdf.to_file(output_path, driver="GPKG")
-        return output_path
-    elif output_format == "parquet":
-        gdf = gpd.GeoDataFrame.from_features(olc_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("parquet")
-        gdf.to_parquet(output_path, index=False)
-        return output_path
-    else:
-        raise ValueError(f"Unsupported output_format: {output_format}")
-
-def olcgrid(resolution, bbox=None, output_format=None, output_path=None):
+def olcgrid(resolution, bbox=None, output_format=None):
     """
     Generate OLC grid for pure Python usage.
 
@@ -311,7 +239,6 @@ def olcgrid(resolution, bbox=None, output_format=None, output_path=None):
         resolution (int): OLC resolution [2..15]
         bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
         output_format (str, optional): Output format ('geojson', 'csv', 'geo', 'gpd', 'shapefile', 'gpkg', 'parquet', or None for list of OLC IDs).
-        output_path (str, optional): Output file path. Defaults to None.
 
     Returns:
         dict, list, or str: Output in the requested format or file path.
@@ -321,11 +248,39 @@ def olcgrid(resolution, bbox=None, output_format=None, output_path=None):
 
     if bbox is None:
         bbox = [-180, -90, 180, 90]
-        olc_features = generate_grid(resolution)
+        gdf = generate_grid(resolution)
     else:
-        olc_features = generate_grid_within_bbox(resolution, bbox)
+        gdf = generate_grid_within_bbox(resolution, bbox)
 
-    return convert_olcgrid_output_format(olc_features, output_format, output_path, resolution)
+    base_name = f"olc_grid_{resolution}"
+    if output_format is None:
+        return gdf.to_dict(orient="records")
+    elif output_format in ["gpd", "geo"]:
+        return gdf
+    elif output_format == "geojson_dict":
+        return gdf.__geo_interface__
+    elif output_format == "geojson":
+        output_name = base_name + ".geojson"
+        geojson = gdf.__geo_interface__
+        with open(output_name, "w", encoding="utf-8") as f:
+            json.dump(geojson, f, indent=2)
+        print(f"Output file saved as: {output_name}")
+        return output_name
+    elif output_format == "csv":
+        output_name = base_name + ".csv"
+        return convert_to_output_format(gdf, output_format, output_name=output_name)
+    elif output_format == "shapefile":
+        output_name = base_name + ".shp"
+        return convert_to_output_format(gdf, output_format, output_name=output_name)
+    elif output_format == "gpkg":
+        output_name = base_name + ".gpkg"
+        return convert_to_output_format(gdf, output_format, output_name=output_name)
+    elif output_format in ["geoparquet", "parquet"]:
+        output_name = base_name + ".parquet"
+        return convert_to_output_format(gdf, output_format, output_name=output_name)
+    else:
+        return convert_to_output_format(gdf, output_format)
+
 
 def olcgrid_cli():
     parser = argparse.ArgumentParser(description="Generate OLC DGGS.")
@@ -347,9 +302,6 @@ def olcgrid_cli():
         default=None,
         help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of OLC IDs)",
     )
-    parser.add_argument(
-        "-o", "--output", type=str, help="Output file path (optional)", default=None
-    )
     args = parser.parse_args()
     if args.output_format == "None":
         args.output_format = None
@@ -358,9 +310,8 @@ def olcgrid_cli():
     if resolution < 2 or resolution > 15:
         print("Please select a resolution in [2..15] range and try again ")
         return
-    olc_features = generate_grid(resolution)
     try:
-        result = convert_olcgrid_output_format(olc_features, args.output_format, args.output, resolution)
+        result = olcgrid(resolution, bbox, args.output_format)
         if result is None:
             return
         if args.output_format is None:
@@ -372,7 +323,7 @@ def olcgrid_cli():
         elif args.output_format == "geojson" and isinstance(result, dict):
             print(json.dumps(result, indent=2))
         else:
-            print(f"Output saved as {args.output}")
+            print(f"Output saved in current directory.")
     except ValueError as e:
         print(f"Error: {str(e)}")
         return

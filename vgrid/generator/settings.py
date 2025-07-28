@@ -25,7 +25,43 @@ geod = Geod(ellps="WGS84")
 MAX_CELLS = 10_000_000
 CHUNK_SIZE = 100_000
 
-isea4t_base_cells = [
+INITIAL_GEOHASHES = [
+    "b",
+    "c",
+    "f",
+    "g",
+    "u",
+    "v",
+    "y",
+    "z",
+    "8",
+    "9",
+    "d",
+    "e",
+    "s",
+    "t",
+    "w",
+    "x",
+    "0",
+    "1",
+    "2",
+    "3",
+    "p",
+    "q",
+    "r",
+    "k",
+    "m",
+    "n",
+    "h",
+    "j",
+    "4",
+    "5",
+    "6",
+    "7",
+]
+
+
+ISEA4T_BASE_CELLS = [
     "00",
     "01",
     "02",
@@ -48,8 +84,7 @@ isea4t_base_cells = [
     "19",
 ]
 
-
-isea3h_base_cells = [
+ISEA3H_BASE_CELLS = [
     "00000,0",
     "01000,0",
     "02000,0",
@@ -72,166 +107,14 @@ isea3h_base_cells = [
     "19000,0",
 ]
 
-def fix_h3_antimeridian_cells(hex_boundary, threshold=-128):
-    if any(lon < threshold for _, lon in hex_boundary):
-        # Adjust all longitudes accordingly
-        return [(lat, lon - 360 if lon > 0 else lon) for lat, lon in hex_boundary]
-    return hex_boundary
-
-
-# Function to filter cells crossing the antimeridian
-def fix_rhealpix_antimeridian_cells(boundary, threshold=-128):
-    if any(lon < threshold for lon, _ in boundary):
-        return [(lon - 360 if lon > 0 else lon, lat) for lon, lat in boundary]
-    return boundary
-
-def rhealpix_cell_to_polygon(cell):
-    vertices = [
-        tuple(my_round(coord, 14) for coord in vertex)
-        for vertex in cell.vertices(plane=False)
-    ]
-    if vertices[0] != vertices[-1]:
-        vertices.append(vertices[0])
-    vertices = fix_rhealpix_antimeridian_cells(vertices)
-    return Polygon(vertices)
-
-
-def fix_isea4t_wkt(isea4t_wkt):
-    # Extract the coordinate section
-    coords_section = isea4t_wkt[isea4t_wkt.index("((") + 2 : isea4t_wkt.index("))")]
-    coords = coords_section.split(",")
-    # Append the first point to the end if not already closed
-    if coords[0] != coords[-1]:
-        coords.append(coords[0])
-    fixed_coords = ", ".join(coords)
-    return f"POLYGON (({fixed_coords}))"
-
-
-def fix_isea4t_antimeridian_cells(isea4t_boundary, threshold=-100):
-    """
-    Adjusts polygon coordinates to handle antimeridian crossings.
-    """
-    lon_lat = [(float(lon), float(lat)) for lon, lat in isea4t_boundary.exterior.coords]
-
-    if any(lon < threshold for lon, _ in lon_lat):
-        adjusted_coords = [(lon - 360 if lon > 0 else lon, lat) for lon, lat in lon_lat]
-    else:
-        adjusted_coords = lon_lat
-
-    return Polygon(adjusted_coords)
-
-def isea4t_cell_to_polygon(isea4t_cell):
-    cell_to_shp = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
-        isea4t_cell, ShapeStringFormat.WKT
-    )
-    cell_to_shp_fixed = fix_isea4t_wkt(cell_to_shp)
-    cell_polygon = loads(cell_to_shp_fixed)
-    return cell_polygon
-
-
-def isea3h_cell_to_polygon(isea3h_id):
-    if platform.system() == "Windows":
-        cell_to_shape = isea3h_dggs.convert_dggs_cell_outline_to_shape_string(
-            isea3h_id, ShapeStringFormat.WKT
-        )
-        if cell_to_shape:
-            coordinates_part = cell_to_shape.replace("POLYGON ((", "").replace("))", "")
-            coordinates = []
-            for coord_pair in coordinates_part.split(","):
-                lon, lat = map(float, coord_pair.strip().split())
-                coordinates.append([lon, lat])
-
-            # Ensure the polygon is closed (first and last point must be the same)
-            if coordinates[0] != coordinates[-1]:
-                coordinates.append(coordinates[0])
-
-        cell_polygon = Polygon(coordinates)
-        fixed_polygon = fix_polygon(cell_polygon)
-        return fixed_polygon
-
-def fix_eaggr_wkt(eaggr_wkt):
-    # Extract the coordinate section
-    coords_section = eaggr_wkt[eaggr_wkt.index("((") + 2 : eaggr_wkt.index("))")]
-    coords = coords_section.split(",")
-    # Append the first point to the end if not already closed
-    if coords[0] != coords[-1]:
-        coords.append(coords[0])
-    fixed_coords = ", ".join(coords)
-    return f"POLYGON (({fixed_coords}))"
-
-def graticule_dggs_metrics(cell_polygon):
-    min_lon, min_lat, max_lon, max_lat = cell_polygon.bounds
-    center_lat = round((min_lat + max_lat) / 2, 7)
-    center_lon = round((min_lon + max_lon) / 2, 7)
-    cell_width = round(geod.line_length([min_lon, max_lon], [min_lat, min_lat]), 3)
-    cell_height = round(geod.line_length([min_lon, min_lon], [min_lat, max_lat]), 3)
-    cell_area = round(
-        abs(geod.geometry_area_perimeter(cell_polygon)[0]), 3
-    )  # Area in square meters
-    return center_lat, center_lon, cell_width, cell_height, cell_area
-
-
-def geodesic_dggs_metrics(cell_polygon, num_edges):
-    cell_centroid = cell_polygon.centroid
-    center_lat = round(cell_centroid.y, 7)
-    center_lon = round(cell_centroid.x, 7)
-    cell_area = round(
-        abs(geod.geometry_area_perimeter(cell_polygon)[0]), 3
-    )  # Area in square meters
-    cell_perimeter = abs(geod.geometry_area_perimeter(cell_polygon)[1])
-    avg_edge_len = round(cell_perimeter / num_edges, 3)
-    return center_lat, center_lon, avg_edge_len, cell_area
-
-
-# Convert Graticule DGGS cell to GeoJSON feature
-def graticule_dggs_to_feature(dggs_name, cell_id, resolution, cell_polygon):
-    center_lat, center_lon, cell_width, cell_height, cell_area = graticule_dggs_metrics(
-        cell_polygon
-    )
-    feature = {
-        "type": "Feature",
-        "geometry": mapping(cell_polygon),
-        "properties": {
-            f"{dggs_name}": str(cell_id),
-            "resolution": resolution,
-            "center_lat": center_lat,
-            "center_lon": center_lon,
-            "cell_width": cell_width,
-            "cell_height": cell_height,
-            "cell_area": cell_area,
-        },
-    }
-    return feature
-
-# Convert Geodesic DGGS cell to GeoJSON feature
-def geodesic_dggs_to_feature(dggs_name, cell_id, resolution, cell_polygon, num_edges):
-    center_lat, center_lon, avg_edge_len, cell_area = geodesic_dggs_metrics(
-        cell_polygon, num_edges
-    )
-    feature = {
-        "type": "Feature",
-        "geometry": mapping(cell_polygon),
-        "properties": {
-            f"{dggs_name}": str(cell_id),
-            "resolution": resolution,
-            "center_lat": center_lat,
-            "center_lon": center_lon,
-            "avg_edge_len": avg_edge_len,
-            "cell_area": cell_area,
-        },
-    }
-    return feature
-
-
-mgrs_gzd_lon_dict = {
+MGRS_GZD_LON_DICT = {
     "01": 1,
     "02": 2,
 }
 
-mgrs_gzd_lat_dict = {"C": 1, "D": 2, "E": 3, "F": 4, "G": 5, "H": 6}
+MGRS_GZD_LAT_DICT = {"C": 1, "D": 2, "E": 3, "F": 4, "G": 5, "H": 6}
 
-
-isea4t_res_accuracy_dict = {
+ISEA4T_RES_ACCURACY_DICT = {
     0: 25_503_281_086_204.43,
     1: 6_375_820_271_551.114,
     2: 1_593_955_067_887.7715,
@@ -274,7 +157,7 @@ isea4t_res_accuracy_dict = {
     39: 7.90 * 10**-10,  # accuracy returns 0.0, avg_edge_len = 10**(-5)
 }
 
-isea3h_res_accuracy_dict = {
+ISEA3H_RES_ACCURACY_DICT = {
     0: 25_503_281_086_204.43,
     1: 17_002_187_390_802.953,
     2: 5_667_395_796_934.327,
@@ -318,7 +201,7 @@ isea3h_res_accuracy_dict = {
     40: 0.0000043155509996024,
 }
 
-isea3h_accuracy_res_dict = {
+ISEA3H_ACCURACY_RES_DICT = {
     25_503_281_086_204.43: 0,
     17_002_187_390_802.953: 1,
     5_667_395_796_934.327: 2,

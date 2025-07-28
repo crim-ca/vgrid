@@ -3,49 +3,48 @@ Quadkey DGGS Grid Generator Module
 """
 
 import argparse
+import geopandas as gpd
 import json
 from shapely.geometry import shape, Polygon
 from shapely.ops import unary_union
 from tqdm import tqdm
 from vgrid.dggs import mercantile
-from vgrid.generator.settings import MAX_CELLS, graticule_dggs_to_feature
+from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.geometry import graticule_dggs_to_geoseries
+from vgrid.utils.io import convert_to_output_format
 from pyproj import Geod
 geod = Geod(ellps="WGS84")
 
 
 def generate_grid(resolution, bbox):
-    quadkey_features = []
+    quadkey_records = []
     min_lon, min_lat, max_lon, max_lat = bbox
     tiles = mercantile.tiles(min_lon, min_lat, max_lon, max_lat, resolution)
     for tile in tqdm(tiles, desc="Generating Quadkey DGGS", unit=" cells"):
         z, x, y = tile.z, tile.x, tile.y
         bounds = mercantile.bounds(x, y, z)
         if bounds:
-            # Create the bounding box coordinates for the polygon
             min_lat, min_lon = bounds.south, bounds.west
             max_lat, max_lon = bounds.north, bounds.east
-
             quadkey_id = mercantile.quadkey(tile)
-
             cell_polygon = Polygon(
                 [
-                    [min_lon, min_lat],  # Bottom-left corner
-                    [max_lon, min_lat],  # Bottom-right corner
-                    [max_lon, max_lat],  # Top-right corner
-                    [min_lon, max_lat],  # Top-left corner
-                    [min_lon, min_lat],  # Closing the polygon (same as the first point)
+                    [min_lon, min_lat],
+                    [max_lon, min_lat],
+                    [max_lon, max_lat],
+                    [min_lon, max_lat],
+                    [min_lon, min_lat],
                 ]
             )
-            quadkey_feature = graticule_dggs_to_feature(
+            quadkey_record = graticule_dggs_to_geoseries(
                 "quadkey", quadkey_id, resolution, cell_polygon
             )
-            quadkey_features.append(quadkey_feature)
-
-    return {"type": "FeatureCollection", "features": quadkey_features}
+            quadkey_records.append(quadkey_record)
+    return gpd.GeoDataFrame(quadkey_records, geometry="geometry", crs="EPSG:4326")
 
 
 def generate_grid_resample(resolution, geojson_features):
-    quadkey_features = []
+    quadkey_records = []
 
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
@@ -73,66 +72,12 @@ def generate_grid_resample(resolution, geojson_features):
 
         if tile_polygon.intersects(unified_geom):
             quadkey_id = mercantile.quadkey(tile)
-            quadkey_feature = graticule_dggs_to_feature(
+            quadkey_record = graticule_dggs_to_geoseries(
                 "quadkey", quadkey_id, resolution, tile_polygon
             )
-            quadkey_features.append(quadkey_feature)
-
-    return {"type": "FeatureCollection", "features": quadkey_features}
-
-
-def convert_quadkeygrid_output_format(quadkey_features, output_format=None, output_path=None, resolution=None):
-    if not quadkey_features:
-        return []
-    def default_path(ext):
-        return f"quadkey_grid_{resolution}.{ext}" if resolution is not None else f"quadkey_grid.{ext}"
+            quadkey_records.append(quadkey_record)
     import geopandas as gpd
-    import pandas as pd
-    from shapely.geometry import shape
-    if output_format is None:
-        return [f["properties"]["quadkey"] for f in quadkey_features["features"]]
-    elif output_format == "geo":
-        return [shape(f["geometry"]) for f in quadkey_features["features"]]
-    elif output_format == "gpd":
-        gdf = gpd.GeoDataFrame.from_features(quadkey_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        return gdf
-    elif output_format == "csv":
-        gdf = gpd.GeoDataFrame.from_features(quadkey_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("csv")
-        gdf.to_csv(output_path, index=False)
-        return output_path
-    elif output_format == "geojson":
-        if output_path is None:
-            output_path = default_path("geojson")
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(quadkey_features, f)
-        return output_path
-    elif output_format == "shapefile":
-        gdf = gpd.GeoDataFrame.from_features(quadkey_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("shp")
-        gdf.to_file(output_path, driver="ESRI Shapefile")
-        return output_path
-    elif output_format == "gpkg":
-        gdf = gpd.GeoDataFrame.from_features(quadkey_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("gpkg")
-        gdf.to_file(output_path, driver="GPKG")
-        return output_path
-    elif output_format == "parquet":
-        gdf = gpd.GeoDataFrame.from_features(quadkey_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("parquet")
-        gdf.to_parquet(output_path, index=False)
-        return output_path
-    else:
-        raise ValueError(f"Unsupported output_format: {output_format}")
+    return gpd.GeoDataFrame(quadkey_records, geometry="geometry", crs="EPSG:4326")
 
 
 def quadkeygrid(resolution, bbox=None, output_format=None, output_path=None):
@@ -158,11 +103,11 @@ def quadkeygrid(resolution, bbox=None, output_format=None, output_path=None):
             raise ValueError(
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-        quadkey_features = generate_grid(resolution, bbox)
+        gdf = generate_grid(resolution, bbox)
     else:
-        quadkey_features = generate_grid(resolution, bbox)
+        gdf = generate_grid(resolution, bbox)
 
-    return convert_quadkeygrid_output_format(quadkey_features, output_format, output_path, resolution)
+    return convert_to_output_format(gdf, output_format, output_path)
 
 
 def quadkeygrid_cli():
@@ -203,9 +148,9 @@ def quadkeygrid_cli():
                   f"which exceeds the limit of {MAX_CELLS}.")
             print("Please select a smaller resolution and try again.")
             return
-    quadkey_features = generate_grid(resolution, bbox)
+    gdf = generate_grid(resolution, bbox)
     try:
-        result = convert_quadkeygrid_output_format(quadkey_features, args.output_format, args.output, resolution)
+        result = convert_to_output_format(gdf, args.output_format, args.output)
         if result is None:
             return
         if args.output_format is None:

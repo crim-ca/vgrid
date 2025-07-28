@@ -8,12 +8,6 @@ import platform
 if platform.system() == "Linux":
     from vgrid.dggs.dggrid4py import DGGRIDv7, dggs_types
 
-from shapely.wkt import loads
-from shapely.geometry import shape, Polygon, mapping
-
-from vgrid.utils.antimeridian import fix_polygon
-
-from vgrid.generator.settings import geodesic_dggs_to_feature
 
 def dggrid2geojson(dggrid_id, dggs_type, resolution):
     if platform.system() == "Linux":

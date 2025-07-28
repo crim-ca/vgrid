@@ -9,7 +9,7 @@ import platform
 
 # Main grid generation functions
 from .h3grid import h3grid, generate_grid as h3_generate_grid, generate_grid_within_bbox as h3_generate_grid_within_bbox, generate_grid_resample as h3_generate_grid_resample
-from .s2grid import s2grid, generate_grid as s2_generate_grid, generate_grid_resample as s2_generate_grid_resample, s2_cell_to_polygon
+from .s2grid import s2grid, generate_grid as s2_generate_grid, generate_grid_resample as s2_generate_grid_resample
 from .rhealpixgrid import rhealpixgrid, generate_grid as rhealpix_generate_grid, generate_grid_within_bbox as rhealpix_generate_grid_within_bbox, generate_grid_resample as rhealpix_generate_grid_resample
 # if platform.system() == "Windows":
 #     from .isea4tgrid import generate_grid as isea4t_generate_grid, generate_grid_within_bbox as isea4t_generate_grid_within_bbox, generate_grid_resample as isea4t_generate_grid_resample
@@ -25,6 +25,11 @@ from .tilecodegrid import tilecodegrid, generate_grid as tilecode_generate_grid
 from .quadkeygrid import quadkeygrid, generate_grid as quadkey_generate_grid
 from .maidenheadgrid import maidenheadgrid, generate_grid as maidenhead_generate_grid, generate_grid_within_bbox as maidenhead_generate_grid_within_bbox
 from .garsgrid import garsgrid, generate_grid as gars_generate_grid, generate_grid_within_bbox as gars_generate_grid_within_bbox
+from .settings import (
+    MAX_CELLS, CHUNK_SIZE, ISEA4T_BASE_CELLS, ISEA3H_BASE_CELLS,
+    ISEA4T_RES_ACCURACY_DICT, ISEA3H_RES_ACCURACY_DICT, ISEA3H_ACCURACY_RES_DICT,
+    MGRS_GZD_LON_DICT, MGRS_GZD_LAT_DICT
+)
 
 __all__ = [
     # Main grid functions
@@ -33,7 +38,7 @@ __all__ = [
     'tilecodegrid', 'quadkeygrid', 'maidenheadgrid', 'garsgrid',
     # Grid generation with specific parameters
     'h3_generate_grid', 'h3_generate_grid_within_bbox', 'h3_generate_grid_resample',
-    's2_generate_grid', 's2_generate_grid_resample', 's2_cell_to_polygon',
+    's2_generate_grid', 's2_generate_grid_resample', 
     'rhealpix_generate_grid', 'rhealpix_generate_grid_within_bbox', 'rhealpix_generate_grid_resample',
     # 'isea4t_generate_grid', 'isea4t_generate_grid_within_bbox', 'isea4t_generate_grid_resample',
     # 'isea3h_generate_grid', 'isea3h_generate_grid_within_bbox', 
@@ -47,4 +52,9 @@ __all__ = [
     'quadkey_generate_grid', 
     'maidenhead_generate_grid', 'maidenhead_generate_grid_within_bbox',
     'gars_generate_grid', 'gars_generate_grid_within_bbox',   
+]
+__all__ += [
+    'MAX_CELLS', 'CHUNK_SIZE', 'ISEA4T_BASE_CELLS', 'ISEA3H_BASE_CELLS',
+    'ISEA4T_RES_ACCURACY_DICT', 'ISEA3H_RES_ACCURACY_DICT', 'ISEA3H_ACCURACY_RES_DICT',
+    'MGRS_GZD_LON_DICT', 'MGRS_GZD_LAT_DICT'
 ]

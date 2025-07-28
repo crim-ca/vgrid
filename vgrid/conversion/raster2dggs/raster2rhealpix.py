@@ -23,17 +23,25 @@ making it suitable for global raster data analysis and visualization.
 
 import os
 import argparse
-import json
 from tqdm import tqdm
 import rasterio
 import numpy as np
 import csv
 from vgrid.stats.rhealpixstats import rhealpix_metrics
-from vgrid.generator.settings import geodesic_dggs_metrics, geodesic_dggs_to_feature
+from vgrid.utils.geometry import geodesic_dggs_metrics, rhealpix_cell_to_polygon
+from vgrid.utils.io import convert_to_output_format
 from math import cos, radians
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
-from vgrid.generator.settings import rhealpix_cell_to_polygon
+E = WGS84_ELLIPSOID
+rhealpix_dggs = RHEALPixDGGS(ellipsoid=E, north_square=1, south_square=3, N_side=3)
+
+# Optional imports for additional output formats
+try:
+    import geopandas as gpd
+    GEOPANDAS_AVAILABLE = True
+except ImportError:
+    GEOPANDAS_AVAILABLE = False
 
 def get_nearest_rhealpix_resolution(raster_path):
     """
@@ -84,7 +92,7 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2rhealpix(rhealpix_dggs, raster_path, resolution=None, output_format="geojson"):
+def raster2rhealpix(raster_path, resolution=None, output_format=None):
     """
     Convert raster data to rHEALPix DGGS.
     """
@@ -101,7 +109,6 @@ def raster2rhealpix(rhealpix_dggs, raster_path, resolution=None, output_format="
         band_count = src.count  # Number of bands in the raster
 
     rhealpix_ids = set()
-
     for row in range(height):
         for col in range(width):
             lon, lat = transform * (col, row)
@@ -111,10 +118,9 @@ def raster2rhealpix(rhealpix_dggs, raster_path, resolution=None, output_format="
             )
             rhealpix_ids.add(str(rhealpix_cell))
 
-    # Sample the raster values at the centroids of the rhealpix hexagons
-    rhealpix_data = []
-
-    for rhealpix_id in tqdm(rhealpix_ids, desc="Resampling", unit=" cells"):
+    # Build GeoDataFrame as the base
+    properties = []
+    for rhealpix_id in tqdm(rhealpix_ids, desc="Building GeoDataFrame", unit=" cells"):
         rhealpix_uids = (rhealpix_id[0],) + tuple(map(int, rhealpix_id[1:]))
         rhealpix_cell = rhealpix_dggs.cell(rhealpix_uids)
         cell_polygon = rhealpix_cell_to_polygon(rhealpix_cell)
@@ -124,51 +130,42 @@ def raster2rhealpix(rhealpix_dggs, raster_path, resolution=None, output_format="
         centroid_lat, centroid_lon, avg_edge_len, cell_area = geodesic_dggs_metrics(
             cell_polygon, num_edges
         )
-
         col, row = ~transform * (centroid_lon, centroid_lat)
-
         if 0 <= col < width and 0 <= row < height:
-            # Get the values for all bands at this centroid
             values = raster_data[:, int(row), int(col)]
-            rhealpix_data.append(
-                {
-                    "rhealpix": rhealpix_id,
-                    **{
-                        f"band_{i + 1}": values[i] for i in range(band_count)
-                    },  # Create separate columns for each band
-                }
-            )
-
-    if output_format.lower() == "csv":
-        import io
-
-        output = io.StringIO()
-        if rhealpix_data:
-            writer = csv.DictWriter(output, fieldnames=rhealpix_data[0].keys())
-            writer.writeheader()
-            writer.writerows(rhealpix_data)
-        return output.getvalue()
-
-    # Create the GeoJSON-like structure
-    rhealpix_features = []
-    for data in tqdm(rhealpix_data, desc="Converting to GeoJSON", unit=" cells"):
-        rhealpix_uids = (data["rhealpix"][0],) + tuple(map(int, data["rhealpix"][1:]))
-        rhealpix_cell = rhealpix_dggs.cell(rhealpix_uids)
-        if rhealpix_cell:
-            cell_polygon = rhealpix_cell_to_polygon(rhealpix_cell)
-            num_edges = 4
-            if rhealpix_cell.ellipsoidal_shape() == "dart":
-                num_edges = 3
-            rhealpix_feature = geodesic_dggs_to_feature(
-                "rhealpix", str(rhealpix_cell), resolution, cell_polygon, num_edges
-            )
-            band_properties = {
-                f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)
+            base_props = {
+                "rhealpix": rhealpix_id,
+                "resolution": resolution,
+                "center_lat": centroid_lat,
+                "center_lon": centroid_lon,
+                "avg_edge_len": avg_edge_len,
+                "cell_area": cell_area,
+                "geometry": cell_polygon,
             }
-            rhealpix_feature["properties"].update(convert_numpy_types(band_properties))
-            rhealpix_features.append(rhealpix_feature)
+            band_properties = {f"band_{i + 1}": values[i] for i in range(band_count)}
+            base_props.update(convert_numpy_types(band_properties))
+            properties.append(base_props)
+    if not GEOPANDAS_AVAILABLE:
+        if output_format is None or output_format.lower() == "gpd":
+            raise ImportError("geopandas is required for GeoDataFrame output")
+    gdf = gpd.GeoDataFrame(properties, geometry="geometry", crs="EPSG:4326")
 
-    return {"type": "FeatureCollection", "features": rhealpix_features}
+    # Use centralized output utility
+    base_name = os.path.splitext(os.path.basename(raster_path))[0]
+    output_name = None
+    if output_format is not None:
+        ext_map = {
+            "csv": f"{base_name}2rhealpix.csv",
+            "parquet": f"{base_name}2rhealpix.parquet",
+            "shapefile": f"{base_name}2rhealpix.shp",
+            "shp": f"{base_name}2rhealpix.shp",
+            "gpkg": f"{base_name}2rhealpix.gpkg",
+            "geopackage": f"{base_name}2rhealpix.gpkg",
+            "geojson": f"{base_name}2rhealpix.geojson",
+        }
+        fmt = output_format.lower()
+        output_name = ext_map.get(fmt)
+    return convert_to_output_format(gdf, output_format, output_name)
 
 
 def raster2rhealpix_cli():
@@ -190,15 +187,18 @@ def raster2rhealpix_cli():
         "--output_format",
         type=str,
         required=False,
-        default="geojson",
-        choices=["geojson", "csv"],
-        help="Output output_format (geojson or csv)",
+        default=None,
+        choices=["geojson", "geojson_dict", "csv", "parquet", "shapefile", "shp", "gpkg", "geopackage"],
+        help="Output format: geojson (file), geojson_dict (Python dict), csv, parquet, shapefile/shp, gpkg/geopackage. Default is csv.",
     )
 
     args = parser.parse_args()
 
-    E = WGS84_ELLIPSOID
-    rhealpix_dggs = RHEALPixDGGS(ellipsoid=E, north_square=1, south_square=3, N_side=3)
+
+    # Set default output format to csv if none specified
+    output_format = args.output_format
+    if output_format is None:
+        output_format = "csv"
 
     if not os.path.exists(args.raster):
         raise FileNotFoundError(f"The file {args.raster} does not exist.")
@@ -206,18 +206,26 @@ def raster2rhealpix_cli():
     if args.resolution is not None and (args.resolution < 0 or args.resolution > 15):
         raise ValueError("Resolution must be in range [0..15]")
 
-    result = raster2rhealpix(rhealpix_dggs, args.raster, args.resolution, args.output_format)
-
-    # Generate output filename
+    result = raster2rhealpix(args.raster, args.resolution, output_format)
     base_name = os.path.splitext(os.path.basename(args.raster))[0]
 
-    if args.output_format.lower() == "csv":
-        output_path = f"{base_name}2rhealpix.csv"
-        with open(output_path, "w", newline="") as f:
-            f.write(result)
-    else:
-        output_path = f"{base_name}2rhealpix.geojson"
-        with open(output_path, "w") as f:
-            json.dump(result, f)
+    # Handle different output formats for file saving
+    if output_format.lower() == "csv":
+        output_name = f"{base_name}2rhealpix.csv"
+        if result and len(result) > 0:
+            fieldnames = list(result[0].keys())
+            with open(output_name, "w", newline="utf-8") as f:
+                writer = csv.DictWriter(f, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerows(result)
+        print(f"Output saved as {output_name}")
+    elif output_format.lower() in ["geojson", "parquet", "shapefile", "shp", "gpkg", "geopackage"]:
+        pass
+    elif output_format.lower() == "geojson_dict":
+        if isinstance(result, dict) and "features" in result:
+            print(f"GeoJSON dict generated with {len(result['features'])} features.")
+        else:
+            print("GeoJSON dict generated.")
 
-    print(f"Output saved as {output_path}")
+if __name__ == "__main__":
+    raster2rhealpix_cli()

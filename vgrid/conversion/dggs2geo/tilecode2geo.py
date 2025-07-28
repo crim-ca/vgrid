@@ -20,15 +20,15 @@ import re
 import argparse
 from shapely.geometry import Polygon
 from vgrid.dggs import mercantile
-from vgrid.generator.settings import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_feature
 
 
 def tilecode2geo(tilecode_ids):
     """
-    Convert a list of Tilecodes to Shapely geometry objects.
+    Convert a list of Tilecode cell IDs to Shapely geometry objects.
     Accepts a single tilecode_id (string) or a list of tilecode_ids.
     Skips invalid or error-prone cells.
-    Returns a list of Shapely Polygon objects.
+    Returns a list of Shapely Polygon objects, or a single Polygon if only one input.
     """
     if isinstance(tilecode_ids, str):
         tilecode_ids = [tilecode_ids]
@@ -57,6 +57,8 @@ def tilecode2geo(tilecode_ids):
                 tilecode_polygons.append(cell_polygon)
         except Exception:
             continue
+    if len(tilecode_polygons) == 1:
+        return tilecode_polygons[0]
     return tilecode_polygons
 
 
@@ -88,6 +90,7 @@ def tilecode2geojson(tilecode_ids):
             x = int(match.group(2))
             y = int(match.group(3))
             bounds = mercantile.bounds(x, y, z)
+            cell_polygon = tilecode2geo(tilecode_id)
             if bounds:
                 min_lat, min_lon = bounds.south, bounds.west
                 max_lat, max_lon = bounds.north, bounds.east

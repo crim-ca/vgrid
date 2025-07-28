@@ -18,14 +18,14 @@ invalid or error-prone cells during conversion.
 import json
 import argparse
 from vgrid.dggs.qtm import constructGeometry, qtm_id_to_facet
-from vgrid.generator.settings import geodesic_dggs_to_feature
+from vgrid.utils.geometry import geodesic_dggs_to_feature
 
 def qtm2geo(qtm_ids):
     """
     Convert a list of QTM cell IDs to Shapely geometry objects.
     Accepts a single qtm_id (string) or a list of qtm_ids.
     Skips invalid or error-prone cells.
-    Returns a list of Shapely Polygon objects.
+    Returns a list of Shapely Polygon objects, or a single Polygon if only one input.
     """
     if isinstance(qtm_ids, str):
         qtm_ids = [qtm_ids]
@@ -37,6 +37,8 @@ def qtm2geo(qtm_ids):
             qtm_polygons.append(cell_polygon)
         except Exception:
             continue
+    if len(qtm_polygons) == 1:
+        return qtm_polygons[0]
     return qtm_polygons
 
 
@@ -68,8 +70,7 @@ def qtm2geojson(qtm_ids):
     qtm_features = []
     for qtm_id in qtm_ids:
         try:
-            facet = qtm_id_to_facet(qtm_id)
-            cell_polygon = constructGeometry(facet)
+            cell_polygon = qtm2geo(qtm_id)
             resolution = len(qtm_id)
             num_edges = 3
             qtm_feature = geodesic_dggs_to_feature(

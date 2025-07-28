@@ -6,18 +6,19 @@ import sys
 import argparse
 from tqdm import tqdm
 from shapely.geometry import Polygon, MultiPoint, MultiLineString, MultiPolygon
-import pandas as pd
 import geopandas as gpd
 from vgrid.dggs import qtm
-from vgrid.generator.settings import geodesic_dggs_to_feature
-from vgrid.conversion.dggscompact import qtmcompact
+from vgrid.conversion.dggscompact.qtmcompact import qtmcompact
+from vgrid.conversion.dggs2geo.qtm2geo import qtm2geo
 from vgrid.utils.geometry import (
     check_predicate,
     shortest_point_distance,
     shortest_polyline_distance,
     shortest_polygon_distance,
+    geodesic_dggs_to_geoseries,
 )
 from vgrid.stats.qtmstats import qtm_metrics
+from vgrid.utils.io import validate_qtm_resolution, process_input_data_vector, convert_to_output_format
 
 # QTM facet points
 p90_n180, p90_n90, p90_p0, p90_p90, p90_p180 = (
@@ -41,31 +42,6 @@ n90_n180, n90_n90, n90_p0, n90_p90, n90_p180 = (
     (-90.0, 90.0),
     (-90.0, 180.0),
 )
-
-
-def validate_qtm_resolution(resolution):
-    """
-    Validate that QTM resolution is in the valid range [1..24].
-
-    Args:
-        resolution (int): Resolution value to validate
-
-    Returns:
-        int: Validated resolution value
-
-    Raises:
-        ValueError: If resolution is not in range [1..24]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-
-    if resolution < 1 or resolution > 24:
-        raise ValueError(f"Resolution must be in range [1..24], got {resolution}")
-
-    return resolution
 
 
 def point2qtm(
@@ -119,21 +95,20 @@ def point2qtm(
             # Single point or no distance, use provided resolution
             pass
 
-    qtm_features = []
+    qtm_rows = []
     latitude = point.y
     longitude = point.x
     qtm_id = qtm.latlon_to_qtm_id(latitude, longitude, resolution)
-    facet = qtm.qtm_id_to_facet(qtm_id)
-    cell_polygon = qtm.constructGeometry(facet)
+    cell_polygon = qtm2geo(qtm_id)
     if cell_polygon:
         num_edges = 3
-        qtm_feature = geodesic_dggs_to_feature(
+        row = geodesic_dggs_to_geoseries(
             "qtm", qtm_id, resolution, cell_polygon, num_edges
         )
         if include_properties and feature_properties:
-            qtm_feature["properties"].update(feature_properties)
-        qtm_features.append(qtm_feature)
-    return qtm_features
+            row.update(feature_properties)
+        qtm_rows.append(row)
+    return qtm_rows
 
 
 def polyline2qtm(
@@ -186,7 +161,7 @@ def polyline2qtm(
         else:
             # Single polyline or no distance, use provided resolution
             pass
-    qtm_features = []
+    qtm_rows = []
     if feature.geom_type in ("LineString"):
         polylines = [feature]
     elif feature.geom_type in ("MultiLineString"):
@@ -217,13 +192,13 @@ def polyline2qtm(
                     if Polygon(facet_geom).intersects(polyline) and resolution == 1:
                         qtm_id = QTMID[0][i]
                         num_edges = 3
-                        qtm_feature = geodesic_dggs_to_feature(
+                        row = geodesic_dggs_to_geoseries(
                             "qtm", qtm_id, resolution, facet_geom, num_edges
                         )
                         if include_properties and feature_properties:
-                            qtm_feature["properties"].update(feature_properties)
-                        qtm_features.append(qtm_feature)
-                        return qtm_features
+                            row.update(feature_properties)
+                        qtm_rows.append(row)
+                        return qtm_rows
             else:
                 for i, pf in enumerate(levelFacets[lvl - 1]):
                     subdivided_facets = qtm.divideFacet(pf)
@@ -235,17 +210,13 @@ def polyline2qtm(
                             levelFacets[lvl].append(subfacet)
                             if lvl == resolution - 1:
                                 num_edges = 3
-                                qtm_feature = geodesic_dggs_to_feature(
+                                row = geodesic_dggs_to_geoseries(
                                     "qtm", new_id, resolution, subfacet_geom, num_edges
                                 )
                                 if include_properties and feature_properties:
-                                    qtm_feature["properties"].update(feature_properties)
-                                qtm_features.append(qtm_feature)
-    if compact:
-        qtm_geojson = {"type": "FeatureCollection", "features": qtm_features}
-        return qtmcompact(qtm_geojson)["features"]
-
-    return qtm_features
+                                    row.update(feature_properties)
+                                qtm_rows.append(row)
+    return qtm_rows
 
 
 def polygon2qtm(
@@ -298,7 +269,7 @@ def polygon2qtm(
         else:
             # Single polygon or no distance, use provided resolution
             pass
-    qtm_features = []
+    qtm_rows = []
     if feature.geom_type in ("Polygon"):
         polygons = [feature]
     elif feature.geom_type in ("MultiPolygon"):
@@ -329,13 +300,13 @@ def polygon2qtm(
                     if Polygon(facet_geom).intersects(polygon) and resolution == 1:
                         qtm_id = QTMID[0][i]
                         num_edges = 3
-                        qtm_feature = geodesic_dggs_to_feature(
+                        row = geodesic_dggs_to_geoseries(
                             "qtm", qtm_id, resolution, facet_geom, num_edges
                         )
                         if include_properties and feature_properties:
-                            qtm_feature["properties"].update(feature_properties)
-                        qtm_features.append(qtm_feature)
-                        return qtm_features
+                            row.update(feature_properties)
+                        qtm_rows.append(row)
+                        return qtm_rows
             else:
                 for i, pf in enumerate(levelFacets[lvl - 1]):
                     subdivided_facets = qtm.divideFacet(pf)
@@ -351,16 +322,13 @@ def polygon2qtm(
                                 ):
                                     continue
                                 num_edges = 3
-                                qtm_feature = geodesic_dggs_to_feature(
+                                row = geodesic_dggs_to_geoseries(
                                     "qtm", new_id, resolution, subfacet_geom, num_edges
                                 )
                                 if include_properties and feature_properties:
-                                    qtm_feature["properties"].update(feature_properties)
-                                qtm_features.append(qtm_feature)
-    if compact:
-        qtm_geojson = {"type": "FeatureCollection", "features": qtm_features}
-        return qtmcompact(qtm_geojson)["features"]
-    return qtm_features
+                                    row.update(feature_properties)
+                                qtm_rows.append(row)
+    return qtm_rows
 
 
 def geometry2qtm(
@@ -429,7 +397,7 @@ def geometry2qtm(
         if polygons_list:
             all_polygons = MultiPolygon(polygons_list)
 
-    qtm_features = []
+    qtm_rows = []
     for idx, geom in enumerate(tqdm(geometries, desc="Processing features")):
         props = (
             properties_list[idx]
@@ -439,7 +407,7 @@ def geometry2qtm(
         if not include_properties:
             props = {}
         if geom.geom_type == "Point":
-            qtm_features.extend(
+            qtm_rows.extend(
                 point2qtm(
                     resolution,
                     geom,
@@ -453,7 +421,7 @@ def geometry2qtm(
             )
         elif geom.geom_type == "MultiPoint":
             for pt in geom.geoms:
-                qtm_features.extend(
+                qtm_rows.extend(
                     point2qtm(
                         resolution,
                         pt,
@@ -466,7 +434,7 @@ def geometry2qtm(
                     )
                 )
         elif geom.geom_type in ("LineString", "MultiLineString"):
-            qtm_features.extend(
+            qtm_rows.extend(
                 polyline2qtm(
                     resolution,
                     geom,
@@ -479,7 +447,7 @@ def geometry2qtm(
                 )
             )
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
-            qtm_features.extend(
+            qtm_rows.extend(
                 polygon2qtm(
                     resolution,
                     geom,
@@ -491,7 +459,7 @@ def geometry2qtm(
                     all_polygons=all_polygons,  # Pass all polygons for topology preservation
                 )
             )
-    return {"type": "FeatureCollection", "features": qtm_features}
+    return gpd.GeoDataFrame(qtm_rows, geometry="geometry", crs="EPSG:4326")
 
 
 def dataframe2qtm(
@@ -586,179 +554,49 @@ def vector2qtm(
     predicate=None,
     compact=False,
     topology=False,
-    output_format="geojson",
-    output_path=None,
+    output_format=None,
     include_properties=True,
     **kwargs,
 ):
     """
     Convert vector data to QTM grid cells from various input formats.
-
-    Args:
-        data: File path, URL, DataFrame, GeoJSON dict, or Shapely geometry
-        resolution (int): QTM resolution [1..24]
-        compact (bool): Enable QTM compact mode for polygons (default: False)
-        output_format (str): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
-        output_path (str): Output file path (optional)
-        include_properties (bool): If False, do not include original feature properties. (default: True)
-        **kwargs: Additional arguments passed to geopandas read functions
-    Returns:
-        dict or str: Output in the specified output_format
+    If output_format is a file-based format (csv, geojson, shapefile, gpkg, parquet, geoparquet),
+    the output will be saved to a file in the current directory with a default name based on the input.
+    Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    if hasattr(data, "geometry") and hasattr(data, "columns"):
-        result = geodataframe2qtm(
-            data, resolution, predicate, compact, topology, include_properties
-        )
-    elif isinstance(data, pd.DataFrame):
-        result = dataframe2qtm(
-            data, resolution, predicate, compact, topology, include_properties
-        )
-    elif hasattr(data, "geom_type") or (
-        isinstance(data, list) and len(data) > 0 and hasattr(data[0], "geom_type")
-    ):
-        result = geometry2qtm(
-            data, resolution, None, predicate, compact, topology, include_properties
-        )
-    elif isinstance(data, dict) and "type" in data:
-        try:
-            gdf = gpd.GeoDataFrame.from_features(data["features"])
-            result = geodataframe2qtm(
-                gdf, resolution, predicate, compact, topology, include_properties
-            )
-        except Exception as e:
-            raise ValueError(f"Failed to convert GeoJSON to GeoDataFrame: {str(e)}")
-    elif isinstance(data, str):
-        try:
-            gdf = gpd.read_file(data, **kwargs)
-            result = geodataframe2qtm(
-                gdf, resolution, predicate, compact, topology, include_properties
-            )
-        except Exception as e:
-            raise ValueError(f"Failed to read file/URL {data}: {str(e)}")
-    else:
-        raise ValueError(f"Unsupported input type: {type(data)}")
-    return convert_to_output_format(result, output_format, output_path)
-
-
-def convert_to_output_format(result, output_format, output_path=None):
-    """
-    Convert QTM result to specified output output_format.
-
-    Args:
-        result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output output_format
-        output_path (str): Output file path (optional)
-
-    Returns:
-        dict or str: Output in the specified output_format
-    """
-    # Check if result has features
-    if not result or "features" not in result or not result["features"]:
-        print("Warning: No features found in result. This may happen when:")
-        print("  - Using 'within' predicate with coarse resolution (cells too large)")
-        print("  - Using 'largest_overlap' predicate with no cells having >50% overlap")
-        print("  - Input geometry is invalid or empty")
-        print("Suggestions:")
-        print("  - Try a finer resolution (higher number)")
-        print("  - Use 'intersect' or 'centroid_within' predicate instead")
-        print("  - Check that input geometry is valid")
-        raise ValueError("No features found in result")
+    import os
+    gdf = process_input_data_vector(data, **kwargs)
+    result = geodataframe2qtm(
+        gdf, resolution, predicate, compact, topology, include_properties
+    )
     
-    # First convert GeoJSON result to GeoDataFrame
-    try:
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
+    # Apply compaction if requested
+    if compact:
+        result = qtmcompact(result, qtm_id="qtm", output_format="gpd")
 
-        # Set CRS to WGS84 (EPSG:4326) since QTM uses WGS84 coordinates
-        gdf.set_crs(epsg=4326, inplace=True)
-        
-        # Ensure the geometry column is set as the active geometry column
-        if 'geometry' in gdf.columns:
-            gdf.set_geometry('geometry', inplace=True)
+    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
+    output_name = None
+    if output_format in file_formats:
+        ext_map = {
+            "csv": ".csv",
+            "geojson": ".geojson",
+            "shapefile": ".shp",
+            "gpkg": ".gpkg",
+            "parquet": ".parquet",
+            "geoparquet": ".parquet",
+        }
+        ext = ext_map.get(output_format, "")
+        if isinstance(data, str):
+            base = os.path.splitext(os.path.basename(data))[0]
+            output_name = f"{base}2qtm_{resolution}{ext}"
         else:
-            # If no geometry column found, try to identify it
-            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
-            if geom_cols:
-                gdf.set_geometry(geom_cols[0], inplace=True)
-            else:
-                raise ValueError("No geometry column found in GeoDataFrame")
-        
-        # Verify the GeoDataFrame has valid geometry
-        if gdf.empty:
-            raise ValueError("GeoDataFrame is empty")
-        
-        if not gdf.geometry.is_valid.all():
-            print("Warning: Some geometries are invalid")
-    
-    except Exception as e:
-        print(f"Error creating GeoDataFrame: {str(e)}")
-        print(f"Result features count: {len(result['features']) if 'features' in result else 0}")
-        if 'features' in result and result['features']:
-            print(f"First feature: {result['features'][0]}")
-        raise
-
-    if output_format.lower() == "geojson":
-        if output_path:
-            import json
-
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return output_path
-        else:
-            return result  # Already in GeoJSON output_format
-
-    elif output_format.lower() == "gpkg":
-        if output_path:
-            gdf.to_file(output_path, driver="GPKG")
-            return output_path
-        else:
-            gdf.to_file("vector2qtm.gpkg", driver="GPKG")
-            return "vector2qtm.gpkg"
-
-    elif output_format.lower() == "parquet":
-        if output_path:
-            gdf.to_parquet(output_path, index=False)
-            return output_path
-        else:
-            gdf.to_parquet("vector2qtm.parquet", index=False)
-            return "vector2qtm.parquet"
-
-    elif output_format.lower() == "csv":
-        if output_path:
-            gdf.to_csv(output_path, index=False)
-            return output_path
-        else:
-            return gdf.to_csv(index=False)
-
-    elif output_format.lower() == "shapefile":
-        if output_path:
-            gdf.to_file(output_path, driver="ESRI Shapefile")
-            return output_path
-        else:
-            gdf.to_file("vector2qtm.shp", driver="ESRI Shapefile")
-            return "vector2qtm.shp"
-
-    else:
-        raise ValueError(
-            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
-        )
+            output_name = f"qtm_{resolution}{ext}"
+    return convert_to_output_format(result, output_format, output_name)
 
 
 def vector2qtm_cli():
     """
     Command-line interface for vector2qtm conversion.
-
-    Usage:
-        python vector2qtm.py -i input.shp -r 10 -c -f geojson -o output.geojson
-
-    Arguments:
-        -i, --input: Input file path or URL
-        -r, --resolution: QTM resolution [1..24]
-        -c, --compact: Enable QTM compact mode
-        -p, --predicate: Spatial predicate (intersect, within, centroid_within, largest_overlap)
-        -t, --topology: Enable topology preserving mode
-        -np, --no-props: Do not include original feature properties
-        -f, --output_format: Output output_format (geojson, gpkg, parquet, csv, shapefile)
-        -o, --output: Output file path
     """
     parser = argparse.ArgumentParser(
         description="Convert vector data to QTM grid cells"
@@ -773,16 +611,16 @@ def vector2qtm_cli():
         help="QTM resolution [1..24] (1=coarsest, 24=finest)",
     )
     parser.add_argument(
-        "-c",
-        "--compact",
-        action="store_true",
-        help="Enable QTM compact mode for polygons",
-    )
-    parser.add_argument(
         "-p",
         "--predicate",
         choices=["intersect", "within", "centroid_within", "largest_overlap"],
         help="Spatial predicate: intersect, within, centroid_within, largest_overlap for polygons",
+    )
+    parser.add_argument(
+        "-c",
+        "--compact",
+        action="store_true",
+        help="Enable QTM compact mode for polygons",
     )
     parser.add_argument(
         "-t", "--topology", action="store_true", help="Enable topology preserving mode"
@@ -798,8 +636,8 @@ def vector2qtm_cli():
         "-f",
         "--output_format",
         default="geojson",
-        choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output output_format (default: geojson)",
+        choices=["geojson", "geojson_dict", "gpkg", "parquet", "csv", "shapefile", None],
+        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
@@ -809,10 +647,9 @@ def vector2qtm_cli():
         except (ValueError, TypeError) as e:
             print(f"Error: {e}", file=sys.stderr)
             sys.exit(1)
-
     data = args.input
-    output_path = args.output
-    if not output_path and args.output_format in [
+    output_name = args.output
+    if not output_name and args.output_format in [
         "geojson",
         "gpkg",
         "parquet",
@@ -826,20 +663,26 @@ def vector2qtm_cli():
             "csv": ".csv",
             "shapefile": ".shp",
         }
-        output_path = f"vector2qtm{extensions.get(args.output_format, '')}"
+        output_name = f"vector2qtm{extensions.get(args.output_format, '')}"
     try:
-        vector2qtm(
+        result = vector2qtm(
             data,
             args.resolution,
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
             output_format=args.output_format,
-            output_path=output_path,
+            output_name=output_name,
             include_properties=args.include_properties,
         )
-        if output_path:
-            print(f"Output saved to {output_path}")
+        if args.output_format == "geojson":
+            print(f"Output saved to {result}")
+        elif args.output_format == "geojson_dict":
+            print(f"GeoJSON dict generated with {len(result['features'])} features.")
+        elif args.output_format is None:
+            print(f"List of {len(result)} QTM cell dicts returned.")
+        elif output_name:
+            print(f"Output saved to {output_name}")
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)
         sys.exit(1)

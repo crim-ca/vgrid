@@ -25,7 +25,7 @@ import json
 import argparse
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
-from vgrid.generator.settings import geodesic_dggs_to_feature, rhealpix_cell_to_polygon
+from vgrid.utils.geometry import geodesic_dggs_to_feature, rhealpix_cell_to_polygon
 from pyproj import Geod
 
 geod = Geod(ellps="WGS84")
@@ -67,14 +67,15 @@ def rhealpix2geo(rhealpix_ids):
     rhealpix_polygons = []
     for rhealpix_id in rhealpix_ids:
         try:
-            rhealpix_uids = (rhealpix_id[0],) + tuple(map(int, rhealpix_id[1:]))
-            
+            rhealpix_uids = (rhealpix_id[0],) + tuple(map(int, rhealpix_id[1:]))            
             rhealpix_cell = rhealpix_dggs.cell(rhealpix_uids)
             if rhealpix_cell:
                 cell_polygon = rhealpix_cell_to_polygon(rhealpix_cell)
                 rhealpix_polygons.append(cell_polygon)
         except Exception:
             continue
+    if len(rhealpix_polygons) == 1:
+        return rhealpix_polygons[0]
     return rhealpix_polygons
 
 
@@ -161,22 +162,18 @@ def rhealpix2geojson(rhealpix_ids):
         rhealpix_ids = [rhealpix_ids]
     rhealpix_features = []
     for rhealpix_id in rhealpix_ids:
-        try:
+        try:            
             rhealpix_uids = (rhealpix_id[0],) + tuple(map(int, rhealpix_id[1:]))
-            rhealpix_dggs = RHEALPixDGGS(
-                ellipsoid=E, north_square=1, south_square=3, N_side=3
-            )
             rhealpix_cell = rhealpix_dggs.cell(rhealpix_uids)
-            if rhealpix_cell:
-                resolution = rhealpix_cell.resolution
-                cell_polygon = rhealpix_cell_to_polygon(rhealpix_cell)
-                num_edges = 4
-                if rhealpix_cell.ellipsoidal_shape() == "dart":
-                    num_edges = 3
-                rhealpix_feature = geodesic_dggs_to_feature(
-                    "rhealpix", rhealpix_id, resolution, cell_polygon, num_edges
-                )
-                rhealpix_features.append(rhealpix_feature)
+            resolution = rhealpix_cell.resolution
+            cell_polygon = rhealpix_cell_to_polygon(rhealpix_cell)
+            num_edges = 4
+            if rhealpix_cell.ellipsoidal_shape() == "dart":
+                num_edges = 3
+            rhealpix_feature = geodesic_dggs_to_feature(
+                "rhealpix", rhealpix_id, resolution, cell_polygon, num_edges
+            )
+            rhealpix_features.append(rhealpix_feature)
         except Exception:
             continue
     return {"type": "FeatureCollection", "features": rhealpix_features}

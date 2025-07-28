@@ -22,17 +22,23 @@ Functions:
 
 import os
 import argparse
-import json
 import csv
 from math import cos, radians
 import numpy as np
 from tqdm import tqdm
 import rasterio
-from shapely.geometry import Polygon
 from vgrid.stats.geohashstats import geohash_metrics
-from vgrid.generator.settings import graticule_dggs_to_feature
 from vgrid.conversion.latlon2dggs import latlon2geohash
 from vgrid.dggs import geohash
+from vgrid.utils.io import convert_to_output_format
+from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
+
+# Optional imports for additional output formats
+try:
+    import geopandas as gpd
+    GEOPANDAS_AVAILABLE = True
+except ImportError:
+    GEOPANDAS_AVAILABLE = False
 
 
 def get_nearest_geohash_resolution(raster_path):
@@ -81,7 +87,7 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2geohash(raster_path, resolution=None, output_format="geojson"):
+def raster2geohash(raster_path, resolution=None, output_format=None):
     # Step 1: Determine the nearest geohash resolution if none is provided
     if resolution is None:
         resolution = get_nearest_geohash_resolution(raster_path)
@@ -106,7 +112,7 @@ def raster2geohash(raster_path, resolution=None, output_format="geojson"):
             geohash_id = latlon2geohash(lat, lon, resolution)
             geohash_ids.add(geohash_id)
 
-    # Sample the raster values at the centroids of the geohash hexagons
+    # Sample the raster values at the centroids of the geohash cells
     geohash_data = []
 
     for geohash_id in tqdm(geohash_ids, desc="Resampling", unit=" cells"):
@@ -123,52 +129,40 @@ def raster2geohash(raster_path, resolution=None, output_format="geojson"):
                     "geohash": geohash_id,
                     **{
                         f"band_{i + 1}": values[i] for i in range(band_count)
-                    },  # Create separate columns for each band
+                    },
                 }
             )
 
-    if output_format.lower() == "csv":
-        import io
-
-        output = io.StringIO()
-        if geohash_data:
-            writer = csv.DictWriter(output, fieldnames=geohash_data[0].keys())
-            writer.writeheader()
-            writer.writerows(geohash_data)
-        return output.getvalue()
-
-    # Create the GeoJSON-like structure
-    geohash_features = []
-    for data in tqdm(geohash_data, desc="Converting to GeoJSON", unit=" cells"):
+    # Always convert to GeoDataFrame for output
+    if not GEOPANDAS_AVAILABLE and (output_format is None or output_format.lower() in ["gpd", "parquet", "shapefile", "shp", "gpkg", "geopackage", "geojson"]):
+        raise ImportError("geopandas is required for this output format")
+    geometries = []
+    properties = []
+    for data in tqdm(geohash_data, desc="Converting to GeoDataFrame", unit=" cells"):
         geohash_id = data["geohash"]
-        geohash_bbox = geohash.bbox(geohash_id)
-        if geohash_bbox:
-            min_lat, min_lon = geohash_bbox["s"], geohash_bbox["w"]  # Southwest corner
-            max_lat, max_lon = geohash_bbox["n"], geohash_bbox["e"]  # Northeast corner
-            cell_resolution = len(geohash_id)
-            # Define the polygon based on the bounding box
-            cell_polygon = Polygon(
-                [
-                    [min_lon, min_lat],  # Bottom-left corner
-                    [max_lon, min_lat],  # Bottom-right corner
-                    [max_lon, max_lat],  # Top-right corner
-                    [min_lon, max_lat],  # Top-left corner
-                    [min_lon, min_lat],  # Closing the polygon (same as the first point)
-                ]
-            )
-            geohash_feature = graticule_dggs_to_feature(
-                "geohash", geohash_id, cell_resolution, cell_polygon
-            )
-            band_properties = {
-                f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)
-            }
-            geohash_feature["properties"].update(convert_numpy_types(band_properties))
-            geohash_features.append(geohash_feature)
+        cell_polygon = geohash2geo(geohash_id)
+        geometries.append(cell_polygon)
+        props = {"geohash": geohash_id}
+        props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+        properties.append(convert_numpy_types(props))
+    gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
 
-    return {
-        "type": "FeatureCollection",
-        "features": geohash_features,
-    }
+    # Use centralized output utility
+    base_name = os.path.splitext(os.path.basename(raster_path))[0]
+    output_name = None
+    if output_format is not None:
+        ext_map = {
+            "csv": f"{base_name}2geohash.csv",
+            "parquet": f"{base_name}2geohash.parquet",
+            "shapefile": f"{base_name}2geohash.shp",
+            "shp": f"{base_name}2geohash.shp",
+            "gpkg": f"{base_name}2geohash.gpkg",
+            "geopackage": f"{base_name}2geohash.gpkg",
+            "geojson": f"{base_name}2geohash.geojson",
+        }
+        fmt = output_format.lower()
+        output_name = ext_map.get(fmt)
+    return convert_to_output_format(gdf, output_format, output_name)
 
 
 def raster2geohash_cli():
@@ -184,8 +178,6 @@ def raster2geohash_cli():
         required=False,
         default=None,
         help="Resolution [1..10]",
-        min=1,
-        max=10,
     )
 
     parser.add_argument(
@@ -193,9 +185,9 @@ def raster2geohash_cli():
         "--output_format",
         type=str,
         required=False,
-        default="geojson",
-        choices=["geojson", "csv"],
-        help="Output output_format (geojson or csv)",
+        default=None,
+        choices=["geojson", "geojson_dict", "csv", "parquet", "shapefile", "shp", "gpkg", "geopackage"],
+        help="Output format: geojson (file), geojson_dict (Python dict), csv, parquet, shapefile/shp, gpkg/geopackage. Default is csv.",
     )
 
     args = parser.parse_args()
@@ -203,24 +195,39 @@ def raster2geohash_cli():
     resolution = args.resolution
     output_format = args.output_format
 
+    # Set default output format to csv if none specified
+    if output_format is None:
+        output_format = "csv"
+
     if not os.path.exists(raster):
         print(f"Error: The file {raster} does not exist.")
         return
 
+    if resolution is not None:
+        if resolution < 1 or resolution > 10:
+            print("Please select a resolution in [1..10] range and try again ")
+            return
+
     result = raster2geohash(raster, resolution, output_format)
     base_name = os.path.splitext(os.path.basename(raster))[0]
 
+    # Handle different output formats for file saving
     if output_format.lower() == "csv":
-        output_path = f"{base_name}2geohash.csv"
-        # Get all possible field names from the first row
-        fieldnames = list(result[0].keys())
-        with open(output_path, "w", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(result)
-    else:
-        output_path = f"{base_name}2geohash.geojson"
-        with open(output_path, "w") as f:
-            json.dump(result, f)
+        output_name = f"{base_name}2geohash.csv"
+        if result and len(result) > 0:
+            fieldnames = list(result[0].keys())
+            with open(output_name, "w", newline="utf-8") as f:
+                writer = csv.DictWriter(f, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerows(result)
+        print(f"Output saved as {output_name}")
+    elif output_format.lower() in ["geojson", "parquet", "shapefile", "shp", "gpkg", "geopackage"]:
+        pass
+    elif output_format.lower() == "geojson_dict":
+        if isinstance(result, dict) and "features" in result:
+            print(f"GeoJSON dict generated with {len(result['features'])} features.")
+        else:
+            print("GeoJSON dict generated.")
 
-    print(f"Output saved as {output_path}")
+if __name__ == "__main__":
+    raster2geohash_cli()

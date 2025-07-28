@@ -13,7 +13,7 @@ Functions:
 import json
 import argparse
 from shapely.geometry import Polygon
-from vgrid.generator.settings import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_feature
 from vgrid.dggs import maidenhead
 
 def maidenhead2geo(maidenhead_ids):
@@ -21,7 +21,7 @@ def maidenhead2geo(maidenhead_ids):
     Convert a list of Maidenhead cell IDs to Shapely geometry objects.
     Accepts a single maidenhead_id (string) or a list of maidenhead_ids.
     Skips invalid or error-prone cells.
-    Returns a list of Shapely Polygon objects.
+    Returns a list of Shapely Polygon objects, or a single Polygon if only one input.
     """
     if isinstance(maidenhead_ids, str):
         maidenhead_ids = [maidenhead_ids]
@@ -44,6 +44,8 @@ def maidenhead2geo(maidenhead_ids):
                 maidenhead_polygons.append(cell_polygon)
         except Exception:
             continue
+    if len(maidenhead_polygons) == 1:
+        return maidenhead_polygons[0]
     return maidenhead_polygons
 
 
@@ -70,24 +72,12 @@ def maidenhead2geojson(maidenhead_ids):
     maidenhead_features = []
     for maidenhead_id in maidenhead_ids:
         try:
-            _, _, min_lat, min_lon, max_lat, max_lon, _ = maidenhead.maidenGrid(
-                maidenhead_id
+            cell_polygon = maidenhead2geo(maidenhead_id)
+            resolution = int(len(maidenhead_id) / 2)
+            maidenhead_feature = graticule_dggs_to_feature(
+                "maidenhead", maidenhead_id, resolution, cell_polygon
             )
-            if min_lat:
-                resolution = int(len(maidenhead_id) / 2)
-                cell_polygon = Polygon(
-                    [
-                        [min_lon, min_lat],
-                        [max_lon, min_lat],
-                        [max_lon, max_lat],
-                        [min_lon, max_lat],
-                        [min_lon, min_lat],
-                    ]
-                )
-                maidenhead_feature = graticule_dggs_to_feature(
-                    "maidenhead", maidenhead_id, resolution, cell_polygon
-                )
-                maidenhead_features.append(maidenhead_feature)
+            maidenhead_features.append(maidenhead_feature)
         except Exception:
             continue
     return {"type": "FeatureCollection", "features": maidenhead_features}

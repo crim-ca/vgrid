@@ -1,6 +1,5 @@
 import sys
 import argparse
-import json
 from tqdm import tqdm
 import pandas as pd
 import geopandas as gpd
@@ -13,31 +12,7 @@ from vgrid.utils.geometry import (
     shortest_polygon_distance,
 )
 from math import sqrt
-
-
-def validate_mgrs_resolution(resolution):
-    """
-    Validate that MGRS resolution is in the valid range [0..5] (0=coarsest, 5=finest).
-
-    Args:
-        resolution: Resolution value to validate
-
-    Returns:
-        int: Validated resolution value
-
-    Raises:
-        ValueError: If resolution is not in range [0..5]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-
-    if resolution < 0 or resolution > 5:
-        raise ValueError(f"Resolution must be in range [0..5], got {resolution}")
-
-    return resolution
+from vgrid.utils.io import validate_mgrs_resolution
 
 
 def point2mgrs(
@@ -296,11 +271,17 @@ def vector2mgrs(
     predicate=None,
     compact=False,
     topology=False,
-    output_format="geojson",
-    output_path=None,
+    output_format=None,
     include_properties=True,
     **kwargs,
 ):
+    """
+    Convert vector data to MGRS grid cells from various input formats.
+    If output_format is a file-based format (csv, geojson, shapefile, gpkg, parquet, geoparquet),
+    the output will be saved to a file in the current directory with a default name based on the input.
+    Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
+    """
+    import os
     if hasattr(data, "geometry") and hasattr(data, "columns"):
         result = geodataframe2mgrs(
             data, resolution, predicate, compact, topology, include_properties
@@ -333,113 +314,30 @@ def vector2mgrs(
             raise ValueError(f"Failed to read file/URL {data}: {str(e)}")
     else:
         raise ValueError(f"Unsupported input type: {type(data)}")
-    return convert_to_output_format(result, output_format, output_path)
-
-
-def convert_to_output_format(result, output_format, output_path=None):
-    """
-    Convert MGRS result to specified output output_format.
-
-    Args:
-        result (dict): GeoJSON FeatureCollection result
-        output_format (str): Desired output output_format
-        output_path (str): Output file path (optional)
-
-    Returns:
-        dict or str: Output in the specified output_format
-    """
-    # Check if result has features
-    if not result or "features" not in result or not result["features"]:
-        print("Warning: No features found in result. This may happen when:")
-        print("  - Using 'within' predicate with coarse resolution (cells too large)")
-        print("  - Using 'largest_overlap' predicate with no cells having >50% overlap")
-        print("  - Input geometry is invalid or empty")
-        print("Suggestions:")
-        print("  - Try a finer resolution (higher number)")
-        print("  - Use 'intersect' or 'centroid_within' predicate instead")
-        print("  - Check that input geometry is valid")
-        raise ValueError("No features found in result")
-    
-    # First convert GeoJSON result to GeoDataFrame
-    try:
-        gdf = gpd.GeoDataFrame.from_features(result["features"])
-
-        # Set CRS to WGS84 (EPSG:4326) since MGRS uses WGS84 coordinates
-        gdf.set_crs(epsg=4326, inplace=True)
-        
-        # Ensure the geometry column is set as the active geometry column
-        if 'geometry' in gdf.columns:
-            gdf.set_geometry('geometry', inplace=True)
+    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
+    output_name = None
+    if output_format in file_formats:
+        ext_map = {
+            "csv": ".csv",
+            "geojson": ".geojson",
+            "shapefile": ".shp",
+            "gpkg": ".gpkg",
+            "parquet": ".parquet",
+            "geoparquet": ".parquet",
+        }
+        ext = ext_map.get(output_format, "")
+        if isinstance(data, str):
+            base = os.path.splitext(os.path.basename(data))[0]
+            output_name = f"{base}2mgrs_{resolution}{ext}"
         else:
-            # If no geometry column found, try to identify it
-            geom_cols = [col for col in gdf.columns if hasattr(gdf[col].iloc[0], 'geom_type')]
-            if geom_cols:
-                gdf.set_geometry(geom_cols[0], inplace=True)
-            else:
-                raise ValueError("No geometry column found in GeoDataFrame")
-        
-        # Verify the GeoDataFrame has valid geometry
-        if gdf.empty:
-            raise ValueError("GeoDataFrame is empty")
-        
-        if not gdf.geometry.is_valid.all():
-            print("Warning: Some geometries are invalid")
-    
-    except Exception as e:
-        print(f"Error creating GeoDataFrame: {str(e)}")
-        print(f"Result features count: {len(result['features']) if 'features' in result else 0}")
-        if 'features' in result and result['features']:
-            print(f"First feature: {result['features'][0]}")
-        raise
-
-    if output_format.lower() == "geojson":
-        if output_path:
-            import json
-
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(result, f)
-            return output_path
-        else:
-            return result  # Already in GeoJSON output_format
-
-    elif output_format.lower() == "gpkg":
-        if output_path:
-            gdf.to_file(output_path, driver="GPKG")
-            return output_path
-        else:
-            gdf.to_file("vector2mgrs.gpkg", driver="GPKG")
-            return "vector2mgrs.gpkg"
-
-    elif output_format.lower() == "parquet":
-        if output_path:
-            gdf.to_parquet(output_path, index=False)
-            return output_path
-        else:
-            gdf.to_parquet("vector2mgrs.parquet", index=False)
-            return "vector2mgrs.parquet"
-
-    elif output_format.lower() == "csv":
-        if output_path:
-            gdf.to_csv(output_path, index=False)
-            return output_path
-        else:
-            return gdf.to_csv(index=False)
-
-    elif output_format.lower() == "shapefile":
-        if output_path:
-            gdf.to_file(output_path, driver="ESRI Shapefile")
-            return output_path
-        else:
-            gdf.to_file("vector2mgrs.shp", driver="ESRI Shapefile")
-            return "vector2mgrs.shp"
-
-    else:
-        raise ValueError(
-            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
-        )
+            output_name = f"mgrs_{resolution}{ext}"
+    return convert_to_output_format(result, output_format, output_name)
 
 
 def vector2mgrs_cli():
+    """
+    Command-line interface for vector2mgrs conversion.
+    """
     parser = argparse.ArgumentParser(description="Convert vector data to MGRS cells")
     parser.add_argument("-i", "--input", help="Input file path, URL")
     parser.add_argument(
@@ -457,13 +355,13 @@ def vector2mgrs_cli():
         help="Spatial predicate: intersect, within, centroid_within, largest_overlap for polygons",
     )
     parser.add_argument(
-        "-t", "--topology", action="store_true", help="Enable topology preserving mode"
-    )
-    parser.add_argument(
         "-c",
         "--compact",
         action="store_true",
         help="Enable MGRS compact mode for polygons",
+    )
+    parser.add_argument(
+        "-t", "--topology", action="store_true", help="Enable topology preserving mode"
     )
     parser.add_argument(
         "-np",
@@ -476,8 +374,8 @@ def vector2mgrs_cli():
         "-f",
         "--output_format",
         default="geojson",
-        choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output output_format (default: geojson)",
+        choices=["geojson", "geojson_dict", "gpkg", "parquet", "csv", "shapefile", None],
+        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
@@ -487,10 +385,9 @@ def vector2mgrs_cli():
         except (ValueError, TypeError) as e:
             print(f"Error: {e}", file=sys.stderr)
             sys.exit(1)
-
     data = args.input
-    output_path = args.output
-    if not output_path and args.output_format in [
+    output_name = args.output
+    if not output_name and args.output_format in [
         "geojson",
         "gpkg",
         "parquet",
@@ -504,20 +401,26 @@ def vector2mgrs_cli():
             "csv": ".csv",
             "shapefile": ".shp",
         }
-        output_path = f"vector2mgrs{extensions.get(args.output_format, '')}"
+        output_name = f"vector2mgrs{extensions.get(args.output_format, '')}"
     try:
-        vector2mgrs(
+        result = vector2mgrs(
             data,
             args.resolution,
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
             output_format=args.output_format,
-            output_path=output_path,
+            output_name=output_name,
             include_properties=args.include_properties,
         )
-        if output_path:
-            print(f"Output saved to {output_path}")
+        if args.output_format == "geojson":
+            print(f"Output saved to {result}")
+        elif args.output_format == "geojson_dict":
+            print(f"GeoJSON dict generated with {len(result['features'])} features.")
+        elif args.output_format is None:
+            print(f"List of {len(result)} MGRS cell dicts returned.")
+        elif output_name:
+            print(f"Output saved to {output_name}")
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)
         sys.exit(1)

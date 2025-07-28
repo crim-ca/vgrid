@@ -1,25 +1,10 @@
-from vgrid.dggs import s2, olc, geohash, georef, mgrs, mercantile, maidenhead
 from vgrid.dggs.gars import garsgrid
-from vgrid.dggs.qtm import constructGeometry, qtm_id_to_facet
-
-from shapely.wkt import loads
-from shapely.geometry import shape, Polygon, mapping
-
+from shapely.geometry import Polygon
 import json
-import re
-import os
 import argparse
-
-from vgrid.generator.settings import (
-    graticule_dggs_to_feature,
-    geodesic_dggs_to_feature
-)
-
+from vgrid.utils.geometry import graticule_dggs_to_feature
 from pyproj import Geod
-
 geod = Geod(ellps="WGS84")
-
-
 
 
 def gars2geo(gars_ids):
@@ -27,7 +12,7 @@ def gars2geo(gars_ids):
     Convert a list of GARS cell IDs to Shapely geometry objects.
     Accepts a single gars_id (string) or a list of gars_ids.
     Skips invalid or error-prone cells.
-    Returns a list of Shapely Polygon objects.
+    Returns a list of Shapely Polygon objects, or a single Polygon if only one input.
     """
     if isinstance(gars_ids, str):
         gars_ids = [gars_ids]
@@ -36,11 +21,12 @@ def gars2geo(gars_ids):
         try:
             gars_grid = garsgrid.GARSGrid(gars_id)
             wkt_polygon = gars_grid.polygon
-            if wkt_polygon:
-                cell_polygon = Polygon(list(wkt_polygon.exterior.coords))
-                gars_polygons.append(cell_polygon)
+            cell_polygon = Polygon(list(wkt_polygon.exterior.coords))
+            gars_polygons.append(cell_polygon)
         except Exception:
             continue
+    if len(gars_polygons) == 1:
+        return gars_polygons[0]
     return gars_polygons
 
 
@@ -68,22 +54,21 @@ def gars2geojson(gars_ids):
         try:
             gars_grid = garsgrid.GARSGrid(gars_id)
             wkt_polygon = gars_grid.polygon
-            if wkt_polygon:
-                resolution_minute = gars_grid.resolution
+            resolution_minute = gars_grid.resolution
+            resolution = 1
+            if resolution_minute == 30:
                 resolution = 1
-                if resolution_minute == 30:
-                    resolution = 1
-                elif resolution_minute == 15:
-                    resolution = 2
-                elif resolution_minute == 5:
-                    resolution = 3
-                elif resolution_minute == 1:
-                    resolution = 4
-                cell_polygon = Polygon(list(wkt_polygon.exterior.coords))
-                gars_feature = graticule_dggs_to_feature(
-                    "gars", gars_id, resolution, cell_polygon
-                )
-                gars_features.append(gars_feature)
+            elif resolution_minute == 15:
+                resolution = 2
+            elif resolution_minute == 5:
+                resolution = 3
+            elif resolution_minute == 1:
+                resolution = 4
+            cell_polygon = Polygon(list(wkt_polygon.exterior.coords))
+            gars_feature = graticule_dggs_to_feature(
+                "gars", gars_id, resolution, cell_polygon
+            )
+            gars_features.append(gars_feature)
         except Exception:
             continue
     return {"type": "FeatureCollection", "features": gars_features}

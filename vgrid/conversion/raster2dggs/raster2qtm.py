@@ -20,16 +20,22 @@ Functions:
 
 import os
 import argparse
-import json
 import csv
 import rasterio
 import numpy as np
 from math import cos, radians
 from tqdm import tqdm
 from vgrid.stats.qtmstats import qtm_metrics
-from vgrid.generator.settings import geodesic_dggs_to_feature
 from vgrid.conversion.latlon2dggs import latlon2qtm
-from vgrid.dggs.qtm import constructGeometry, qtm_id_to_facet
+from vgrid.conversion.dggs2geo.qtm2geo import qtm2geo
+from vgrid.utils.io import convert_to_output_format
+
+# Optional imports for additional output formats
+try:
+    import geopandas as gpd
+    GEOPANDAS_AVAILABLE = True
+except ImportError:
+    GEOPANDAS_AVAILABLE = False
 
 
 def get_nearest_qtm_resolution(raster_path):
@@ -78,17 +84,17 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2qtm(raster_path, resolution=None, output_format="geojson"):
+def raster2qtm(raster_path, resolution=None, output_format=None):
     """
     Convert raster data to QTM DGGS output_format.
 
     Args:
         raster_path (str): Path to the raster file
         resolution (int, optional): QTM resolution level. If None, will be determined automatically.
-        output_format (str): Output output_format, either 'geojson' or 'csv'
+        output_format (str): Output output_format, see supported formats
 
     Returns:
-        dict or str: A dictionary containing the QTM data in GeoJSON output_format, or a CSV string if output_format is 'csv'
+        Various formats based on output_format parameter
     """
     # Step 1: Determine the nearest qtm resolution if none is provided
     if resolution is None:
@@ -110,13 +116,12 @@ def raster2qtm(raster_path, resolution=None, output_format="geojson"):
             qtm_id = latlon2qtm(lat, lon, resolution)
             qtm_ids.add(qtm_id)
 
-    # Sample the raster values at the centroids of the qtm hexagons
+    # Sample the raster values at the centroids of the qtm cells
     qtm_data = []
 
     for qtm_id in tqdm(qtm_ids, desc="Resampling", unit=" cells"):
         # Get the centroid of the qtm cell
-        facet = qtm_id_to_facet(qtm_id)
-        cell_polygon = constructGeometry(facet)
+        cell_polygon = qtm2geo(qtm_id)
         centroid = cell_polygon.centroid
         centroid_lon, centroid_lat = centroid.x, centroid.y
 
@@ -133,34 +138,36 @@ def raster2qtm(raster_path, resolution=None, output_format="geojson"):
                 }
             )
 
-    if output_format.lower() == "csv":
-        import io
-
-        output = io.StringIO()
-        if qtm_data:
-            writer = csv.DictWriter(output, fieldnames=qtm_data[0].keys())
-            writer.writeheader()
-            writer.writerows(qtm_data)
-        return output.getvalue()
-
-    # Create the GeoJSON-like structure
-    qtm_features = []
-    for data in tqdm(qtm_data, desc="Converting to GeoJSON", unit=" cells"):
+    # Always convert to GeoDataFrame for output
+    if not GEOPANDAS_AVAILABLE and (output_format is None or output_format.lower() in ["gpd", "parquet", "shapefile", "shp", "gpkg", "geopackage", "geojson"]):
+        raise ImportError("geopandas is required for this output format")
+    geometries = []
+    properties = []
+    for data in tqdm(qtm_data, desc="Converting to GeoDataFrame", unit=" cells"):
         qtm_id = data["qtm"]
-        facet = qtm_id_to_facet(qtm_id)
-        cell_polygon = constructGeometry(facet)
-        cell_resolution = len(qtm_id)
-        num_edges = 3
-        qtm_feature = geodesic_dggs_to_feature(
-            "qtm", qtm_id, cell_resolution, cell_polygon, num_edges
-        )
-        band_properties = {
-            f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)
-        }
-        qtm_feature["properties"].update(convert_numpy_types(band_properties))
-        qtm_features.append(qtm_feature)
+        cell_polygon = qtm2geo(qtm_id)
+        geometries.append(cell_polygon)
+        props = {"qtm": qtm_id}
+        props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
+        properties.append(convert_numpy_types(props))
+    gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
 
-    return {"type": "FeatureCollection", "features": qtm_features}
+    # Use centralized output utility
+    base_name = os.path.splitext(os.path.basename(raster_path))[0]
+    output_name = None
+    if output_format is not None:
+        ext_map = {
+            "csv": f"{base_name}2qtm.csv",
+            "parquet": f"{base_name}2qtm.parquet",
+            "shapefile": f"{base_name}2qtm.shp",
+            "shp": f"{base_name}2qtm.shp",
+            "gpkg": f"{base_name}2qtm.gpkg",
+            "geopackage": f"{base_name}2qtm.gpkg",
+            "geojson": f"{base_name}2qtm.geojson",
+        }
+        fmt = output_format.lower()
+        output_name = ext_map.get(fmt)
+    return convert_to_output_format(gdf, output_format, output_name)
 
 
 def raster2qtm_cli():
@@ -182,15 +189,19 @@ def raster2qtm_cli():
         "--output_format",
         type=str,
         required=False,
-        default="geojson",
-        choices=["geojson", "csv"],
-        help="Output output_format (geojson or csv)",
+        default=None,
+        choices=["geojson", "geojson_dict", "csv", "parquet", "shapefile", "shp", "gpkg", "geopackage"],
+        help="Output format: geojson (file), geojson_dict (Python dict), csv, parquet, shapefile/shp, gpkg/geopackage. Default is csv.",
     )
 
     args = parser.parse_args()
     raster = args.raster
     resolution = args.resolution
     output_format = args.output_format
+
+    # Set default output format to csv if none specified
+    if output_format is None:
+        output_format = "csv"
 
     if not os.path.exists(raster):
         print(f"Error: The file {raster} does not exist.")
@@ -200,19 +211,26 @@ def raster2qtm_cli():
             print("Please select a resolution in [1..24] range and try again ")
             return
 
-    # Process the raster
     result = raster2qtm(raster, resolution, output_format)
-
-    # Generate output filename
     base_name = os.path.splitext(os.path.basename(raster))[0]
-    output_path = f"{base_name}2qtm.{output_format}"
 
-    # Save the output
-    if output_format.lower() == "geojson":
-        with open(output_path, "w") as f:
-            json.dump(result, f)
-    else:  # csv
-        with open(output_path, "w", newline="") as f:
-            f.write(result)
+    # Handle different output formats for file saving
+    if output_format.lower() == "csv":
+        output_name = f"{base_name}2qtm.csv"
+        if result and len(result) > 0:
+            fieldnames = list(result[0].keys())
+            with open(output_name, "w", newline="utf-8") as f:
+                writer = csv.DictWriter(f, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerows(result)
+        print(f"Output saved as {output_name}")
+    elif output_format.lower() in ["geojson", "parquet", "shapefile", "shp", "gpkg", "geopackage"]:
+        pass
+    elif output_format.lower() == "geojson_dict":
+        if isinstance(result, dict) and "features" in result:
+            print(f"GeoJSON dict generated with {len(result['features'])} features.")
+        else:
+            print("GeoJSON dict generated.")
 
-    print(f"Output saved as {output_path}")
+if __name__ == "__main__":
+    raster2qtm_cli()

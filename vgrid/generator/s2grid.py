@@ -18,29 +18,11 @@ from shapely.ops import unary_union
 import geopandas as gpd
 from tqdm import tqdm
 from vgrid.utils.antimeridian import fix_polygon
-from vgrid.generator.settings import geodesic_dggs_to_feature
-from vgrid.dggs import s2
 from vgrid.generator.settings import MAX_CELLS
-
-
-def s2_cell_to_polygon(s2_id):
-    """ 
-    Convert an S2 cell ID to a Shapely Polygon.
-    """
-    cell = s2.Cell(s2_id)
-    vertices = []
-    for i in range(4):
-        vertex = s2.LatLng.from_point(cell.get_vertex(i))
-        vertices.append((vertex.lng().degrees, vertex.lat().degrees))
-
-    vertices.append(vertices[0])  # Close the polygon
-
-    # Create a Shapely Polygon
-    polygon = Polygon(vertices)
-    #  Fix Antimerididan:
-    fixed_polygon = fix_polygon(polygon)
-    return fixed_polygon
-
+from vgrid.utils.geometry import geodesic_dggs_to_geoseries
+from vgrid.dggs import s2
+from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.geometry import s2_cell_to_polygon
 
 def generate_grid(resolution, bbox):
     """
@@ -71,19 +53,19 @@ def generate_grid(resolution, bbox):
     for cell_id in covering:
         cell_ids.append(cell_id)
 
-    s2_features = []
+    s2_rows = []
     num_edges = 4
 
     for cell_id in tqdm(cell_ids, desc="Generating S2 DGGS", unit=" cells"):
         # Generate a Shapely Polygon
         cell_polygon = s2_cell_to_polygon(cell_id)
         s2_token = cell_id.to_token()
-        s2_feature = geodesic_dggs_to_feature(
+        row = geodesic_dggs_to_geoseries(
             "s2", s2_token, resolution, cell_polygon, num_edges
         )
-        s2_features.append(s2_feature)
+        s2_rows.append(row)
 
-    return {"type": "FeatureCollection", "features": s2_features}
+    return gpd.GeoDataFrame(s2_rows, geometry="geometry", crs="EPSG:4326")
 
 
 def generate_grid_resample(resolution, geojson_features):
@@ -113,7 +95,7 @@ def generate_grid_resample(resolution, geojson_features):
     # Step 5: Get the covering cells
     covering = coverer.get_covering(region)
 
-    s2_features = []
+    s2_rows = []
     for cell_id in tqdm(covering, desc="Generating S2 DGGS", unit=" cells"):
         # Convert S2 cell to polygon (must define `s2_cell_to_polygon`)
         cell_polygon = s2_cell_to_polygon(cell_id)
@@ -122,69 +104,15 @@ def generate_grid_resample(resolution, geojson_features):
         if cell_polygon.intersects(unified_geom):
             s2_token = cell_id.to_token()
             num_edges = 4
-            s2_feature = geodesic_dggs_to_feature(
+            row = geodesic_dggs_to_geoseries(
                 "s2", s2_token, resolution, cell_polygon, num_edges
             )
-            s2_features.append(s2_feature)
+            s2_rows.append(row)
 
-    return {"type": "FeatureCollection", "features": s2_features}
-
-
-def convert_s2grid_output_format(s2_features, output_format=None, output_path=None, resolution=None):
-    """
-    Convert S2 DGGS grid to various output formats.
-    """ 
-    if not s2_features:
-        return []
-    def default_path(ext):
-        return f"s2_grid_{resolution}.{ext}" if resolution is not None else f"s2_grid.{ext}"
-    if output_format is None:
-        return [f["properties"]["s2"] for f in s2_features["features"]]
-    elif output_format == "geo":
-        return [shape(f["geometry"]) for f in s2_features["features"]]
-    elif output_format == "gpd":
-        gdf = gpd.GeoDataFrame.from_features(s2_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        return gdf
-    elif output_format == "csv":
-        gdf = gpd.GeoDataFrame.from_features(s2_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("csv")
-        gdf.to_csv(output_path, index=False)
-        return output_path
-    elif output_format == "geojson":
-        if output_path is None:
-            output_path = default_path("geojson")
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(s2_features, f)
-        return output_path
-    elif output_format == "shapefile":
-        gdf = gpd.GeoDataFrame.from_features(s2_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("shp")
-        gdf.to_file(output_path, driver="ESRI Shapefile")
-        return output_path
-    elif output_format == "gpkg":
-        gdf = gpd.GeoDataFrame.from_features(s2_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("gpkg")
-        gdf.to_file(output_path, driver="GPKG")
-        return output_path
-    elif output_format == "parquet":
-        gdf = gpd.GeoDataFrame.from_features(s2_features["features"])
-        gdf.set_crs(epsg=4326, inplace=True)
-        if output_path is None:
-            output_path = default_path("parquet")
-        gdf.to_parquet(output_path, index=False)
-        return output_path
-    else:
-        raise ValueError(f"Unsupported output_format: {output_format}")
+    return gpd.GeoDataFrame(s2_rows, geometry="geometry", crs="EPSG:4326")
 
 
-def s2grid(resolution, bbox=None, output_format=None, output_path=None):
+def s2grid(resolution, bbox=None, output_format=None):
     """
     Generate S2 grid for pure Python usage.
 
@@ -192,7 +120,6 @@ def s2grid(resolution, bbox=None, output_format=None, output_path=None):
         resolution (int): S2 resolution [0..30]
         bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
         output_format (str, optional): Output output_format ('geojson', 'csv', etc.). Defaults to None (list of S2 tokens).
-        output_path (str, optional): Output file path. Defaults to None.
 
     Returns:
         dict or list: GeoJSON FeatureCollection, list of S2 tokens, or file path depending on output_format
@@ -202,14 +129,40 @@ def s2grid(resolution, bbox=None, output_format=None, output_path=None):
 
     if bbox is None:
         bbox = [-180, -90, 180, 90]
-        # Estimate number of cells: S2 has 6 * 4**res cells at each level
         num_cells = 6 * (4 ** resolution)
         if num_cells > MAX_CELLS:
             raise ValueError(
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-    s2_features = generate_grid(resolution, bbox)
-    return convert_s2grid_output_format(s2_features, output_format, output_path, resolution)
+    gdf = generate_grid(resolution, bbox)
+    base_name = f"s2_grid_{resolution}"
+    if output_format is None:
+        return gdf
+    elif output_format in ["gpd", "geo"]:
+        return gdf
+    elif output_format == "geojson_dict":
+        return gdf.__geo_interface__
+    elif output_format == "geojson":
+        output_name = base_name + ".geojson"
+        geojson = gdf.__geo_interface__
+        with open(output_name, "w", encoding="utf-8") as f:
+            json.dump(geojson, f, indent=2)
+        print(f"Output file saved as: {output_name}")
+        return output_name
+    elif output_format == "csv":
+        output_name = base_name + ".csv"
+        return convert_to_output_format(gdf, output_format, output_name=output_name)
+    elif output_format == "shapefile":
+        output_name = base_name + ".shp"
+        return convert_to_output_format(gdf, output_format, output_name=output_name)
+    elif output_format == "gpkg":
+        output_name = base_name + ".gpkg"
+        return convert_to_output_format(gdf, output_format, output_name=output_name)
+    elif output_format in ["geoparquet", "parquet"]:
+        output_name = base_name + ".parquet"
+        return convert_to_output_format(gdf, output_format, output_name=output_name)
+    else:
+        return convert_to_output_format(gdf, output_format)
 
 
 def s2grid_cli():
@@ -247,9 +200,9 @@ def s2grid_cli():
     if resolution < 0 or resolution > 30:
         print("Please select a resolution in [0..30] range and try again ")
         return
-    s2_features = generate_grid(resolution, bbox)
+    gdf = generate_grid(resolution, bbox)
     try:
-        result = convert_s2grid_output_format(s2_features, args.output_format, args.output, resolution)
+        result = convert_to_output_format(gdf, args.output_format, args.output)
         if result is None:
             return
         if args.output_format is None:

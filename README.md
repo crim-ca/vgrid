@@ -21,13 +21,11 @@
         <li><a href="#lat-lon-to-dggs">Lat lon to DGGS</a></li>
         <li><a href="#dggs-to-geojson">DGGS to GeoJSON</a></li>
         <li><a href="#vector-to-dggs">Vector to DGGS</a></li>
-        <li><a href="#raster-to-dggs">Raster to DGGS</a></li>
         <li><a href="#dggs-compact">DGGS Compact</a></li>
         <li><a href="#dggs-expand">DGGS Expand</a></li>
-        <li><a href="#csv-to-dggs">CSV to DGGS</a></li>
+        <li><a href="#raster-to-dggs">Raster to DGGS</a></li>
       </ul>
         <li><a href="#dggs-binning">DGGS Binning</a></li>
-        <li><a href="#dggs-resampling">DGGS Resampling</a></li>
         <li><a href="#dggs-generator">DGGS Generator</a></li>
         <li><a href="#dggs-stats">DGGS Stats</a></li>
         <li><a href="#polyhedra-generator">Polyhedra Generator</a></li>
@@ -45,15 +43,20 @@
     ``` bash 
     pip install vgrid --upgrade
     ```
-- Vgrid Home:  [Vgrid DGGS](https://vgrid.vn)
+- Vgrid Demo:  [Vgrid DGGS](https://vgrid.vn)
 
-## ***The following Vgrid user guide is intended for use in a Command Line Interface (CLI) environment.***
+### ***The following Vgrid user guide is intended for use in a Command Line Interface (CLI) environment. Full Vgrid DGGS documentation is available at [vgrid document](https://vgrid.gishub.vn).***
+
+### ***To work with Vgrid DGGS directly in GeoPandas and Pandas, please use [vgridpandas](https://pypi.org/project/vgridpandas/). Full Vgridpandas DGGS documentation is available at [vgridpandas document](https://vgridpandas.gishub.vn).***
+
+
+### ***To work with Vgrid DGGS in QGIS, please use [Vgrid Plugin](https://plugins.qgis.org/plugins/vgridtools/).***
 
 ## DGGS Conversion
 
 ### Lat lon to DGGS
 
-Convert lat, long in WGS84 CRS to DGGS cellID (H3, S2, rHEALPix, OpenEaggr ISEA4T and ISEA3H (Windows only), EASE-DGGS, QTM, OLC/ OpenLocationCode/ Google Plus Code, Geohash, GEOREF, MGRS, Tilecode, Quadkey, Maidenhead, GARS).
+Convert lat, long in WGS84 CRS to DGGS cellID (H3, S2, A5, rHEALPix, OpenEaggr ISEA4T and ISEA3H (Windows only), EASE-DGGS, QTM, OLC/ OpenLocationCode/ Google Plus Code, Geohash, GEOREF, MGRS, Tilecode, Quadkey, Maidenhead, GARS).
 
 <div align="center">
   <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/latlon2dggs.png">
@@ -79,7 +82,7 @@ Convert lat, long in WGS84 CRS to DGGS cellID (H3, S2, rHEALPix, OpenEaggr ISEA4
 ```
 
 ### DGGS to GeoJSON
-Convert DGGS cell ID to GeoJSON.
+Convert DGGS cell IDs to GeoJSON.
 
 ```geojson
 {"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[106.70789209957029, 10.77601109480422], [106.70745212203926, 10.777918172217145], [106.7055792173179, 10.778494886227104], [106.70414629547702, 10.777164500398262], [106.70458630070586, 10.775257408234628], [106.70645920007833, 10.774680716650128], [106.70789209957029, 10.77601109480422]]]}, "properties": {"h3": "8965b56628fffff", "resolution": 9, "center_lat": 10.7765878, "center_lon": 106.7060192, "avg_edge_len": 215.295, "cell_area": 120421.396}}]}
@@ -136,25 +139,6 @@ Convert Vector layers (Point/ Multipoint, Linestring/ Multilinestring, polygon/ 
 > geojson2tilecode -r 18 -geojson polygon.geojson # geojson2tilecode -r <resolution>[0..29] -geojson <GeoJSON file> -compact [optional]
 > geojson2quadkey -r 18 -geojson polygon.geojson # geojson2quadkey -r <resolution>[0..29] -geojson <GeoJSON file> -compact [optional]
 ```
-### Raster to DGGS
-Convert raster layers in geographic CRS to output DGGS with closest matching resolution.
-
-<div align="center">
-  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/raster2dggs_h3.png">
-</div>
-
-``` bash
-> raster2h3 -raster raster.tif # raster2h3 -raster <raster in geographic CRS> -r <resolution>[0..15] [optional, defaults to the H3 resolution nearest to the raster's cell size]
-> raster2s2 -raster raster.tif # raster2s2 -raster <raster in geographic CRS> -r <resolution>[0..24] [optional, defaults to the S2 resolution nearest to the raster's cell size]
-> raster2rhealpix -raster raster.tif # raster2rhealpix -raster <raster in geographic CRS> -r <resolution>[0..15] [optional, defaults to the rHEALPix resolution nearest to the raster's cell size]
-> raster2isea4t -raster raster.tif # Windows only: raster2isea4t -raster <raster in geographic CRS> -r <resolution>[0..23] [optional, defaults to the ISEA4T resolution nearest to the raster's cell size]
-> raster2qtm -raster raster.tif # raster2qtm -raster <raster in geographic CRS> -r <resolution>[1..24] [optional, defaults to the QTM resolution nearest to the raster's cell size]
-> raster2olc -raster raster.tif # raster2olc -raster <raster in geographic CRS> -r <resolution>[10..12] [optional, defaults to the OLC resolution nearest to the raster's cell size]
-> raster2geohash -raster raster.tif # raster2geohash -raster <raster in geographic CRS> -r <resolution>[1..10] [optional, defaults to the Geohash resolution nearest to the raster's cell size]
-> raster2tilecode -raster raster.tif # raster2tilecode -raster <raster in geographic CRS> -r <resolution>[0..26] [optional, defaults to the Tilecode resolution nearest to the raster's cell size]
-> raster2quadkey -raster raster.tif # raster2quadkey -raster <raster in geographic CRS> -r <resolution>[0..26] [optional, defaults to the Quadkey resolution nearest to the raster's cell size]
-```
-
 ### DGGS Compact
 <div align="center">
   <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggscompact_isea4t.png">
@@ -193,25 +177,6 @@ Convert raster layers in geographic CRS to output DGGS with closest matching res
 > quadkeyexpand -geojson quadkey_18.geojson -r 19 -cellid quadkey # quadkeyexpand -geojson <Quadkey in GeoJSON> -r <higher resolution>[0..29] -cellid [optional, 'quadkey' by default]
 ```
 
-### CSV to DGGS
-``` bash
-> csv2h3 h3.csv  # Convert CSV with 'h3' column to H3 cells.
-> csv2s2 s2.csv  # Convert CSV with 's2' column to S2 cells.
-> csv2rhealpix rhealpix.csv  # Convert CSV with 'rhealpix' column to rHEALPix cells.
-> csv2isea4t isea4t.csv  # Windows only: Convert CSV with 'rhealpisea4t' column to ISEA4T cells.
-> csv2isea3h isea3h.csv  # Windows only: Convert CSV with 'isea3h' column to ISEA3H cells.
-> csv2sease ease.csv  # Convert CSV with 'ease' column to EASE cells.
-> csv2qtm qtm.csv  # Convert CSV with 'qtm' column to QTM cells.
-> csv2olc olc.csv  # Convert CSV with 'olc' column to OLC cells.
-> csv2geohash geohash.csv  # Convert CSV with 'geohash' column to Geohash cells.
-> csv2georef georef.csv  # Convert CSV with 'georef' column to GEOREF cells.
-> csv2mgrs mgrs.csv  # Convert CSV with 'mgrs' column to MGRS cells.
-> csv2tilecode tilecode.csv  # Convert CSV with 'tilecode' column to Tilecode cells.
-> csv2quadkey quadkey.csv  # Convert CSV with 'quadkey' column to Tilecode cells.
-> csv2maidenhead maidenhead.csv  # Convert CSV with 'maidenhead' column to Maidenhead cells.
-> csv2gars gars.csv  # Convert CSV with 'gars' column to GARS cells.
-``` 
-
 ## DGGS Binning
 Binning point layer to DGGS
 
@@ -231,19 +196,27 @@ Binning point layer to DGGS
 > quadkeybin -point point.geojson -r 13 -stats count -field numeric_field -category group # Windows only: quadkeybin -point <point GeoJSON file> -r <resolutin[0..25]> -stats [count, min, max, sum, mean, median, std, var, range, minority, majority, variety] -field [Optional, numeric field to compute statistics] -category [optional, category field for grouping] 
 ``` 
 
-## DGGS Resampling
-Resample input DGGS to output DGGS with closest matching resolution.
+### Raster to DGGS
+Convert raster layers in geographic CRS to output DGGS with closest matching resolution.
 
 <div align="center">
-  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsresampling_h32s2.png">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/raster2dggs_h3.png">
 </div>
 
 ``` bash
-> resample -geojson vn_pop_h3_6.geojson -fromdggs h3 -todggs s2 -resamplefield population # resample -geojson <Input DGGS> -fromdggs <Input DGGS type> -todggs <Output DGGS Type> -resamplefield [Optional, Numeric field for resampling]
+> raster2h3 -raster raster.tif # raster2h3 -raster <raster in geographic CRS> -r <resolution>[0..15] [optional, defaults to the H3 resolution nearest to the raster's cell size]
+> raster2s2 -raster raster.tif # raster2s2 -raster <raster in geographic CRS> -r <resolution>[0..24] [optional, defaults to the S2 resolution nearest to the raster's cell size]
+> raster2rhealpix -raster raster.tif # raster2rhealpix -raster <raster in geographic CRS> -r <resolution>[0..15] [optional, defaults to the rHEALPix resolution nearest to the raster's cell size]
+> raster2isea4t -raster raster.tif # Windows only: raster2isea4t -raster <raster in geographic CRS> -r <resolution>[0..23] [optional, defaults to the ISEA4T resolution nearest to the raster's cell size]
+> raster2qtm -raster raster.tif # raster2qtm -raster <raster in geographic CRS> -r <resolution>[1..24] [optional, defaults to the QTM resolution nearest to the raster's cell size]
+> raster2olc -raster raster.tif # raster2olc -raster <raster in geographic CRS> -r <resolution>[10..12] [optional, defaults to the OLC resolution nearest to the raster's cell size]
+> raster2geohash -raster raster.tif # raster2geohash -raster <raster in geographic CRS> -r <resolution>[1..10] [optional, defaults to the Geohash resolution nearest to the raster's cell size]
+> raster2tilecode -raster raster.tif # raster2tilecode -raster <raster in geographic CRS> -r <resolution>[0..26] [optional, defaults to the Tilecode resolution nearest to the raster's cell size]
+> raster2quadkey -raster raster.tif # raster2quadkey -raster <raster in geographic CRS> -r <resolution>[0..26] [optional, defaults to the Quadkey resolution nearest to the raster's cell size]
 ```
 
 ## DGGS Generator
-Generate DGGS within a bounding box
+Generate DGGS at a specific resolution within a bounding box
 
 <div align="center">
   <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsgenerator_h3.png">

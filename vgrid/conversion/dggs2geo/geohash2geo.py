@@ -14,14 +14,14 @@ import json
 import argparse
 from shapely.geometry import Polygon
 from vgrid.dggs import geohash
-from vgrid.generator.settings import graticule_dggs_to_feature
+from vgrid.utils.geometry import graticule_dggs_to_feature
 
 def geohash2geo(geohash_ids):
     """
     Convert a list of Geohash cell IDs to Shapely geometry objects.
     Accepts a single geohash_id (string) or a list of geohash_ids.
     Skips invalid or error-prone cells.
-    Returns a list of Shapely Polygon objects.
+    Returns a list of Shapely Polygon objects, or a single Polygon if only one input.
     """
     if isinstance(geohash_ids, str):
         geohash_ids = [geohash_ids]
@@ -44,6 +44,8 @@ def geohash2geo(geohash_ids):
                 geohash_polygons.append(cell_polygon)
         except Exception:
             continue
+    if len(geohash_polygons) == 1:
+        return geohash_polygons[0]
     return geohash_polygons
 
 
@@ -76,24 +78,12 @@ def geohash2geojson(geohash_ids):
     geohash_features = []
     for geohash_id in geohash_ids:
         try:
-            bbox = geohash.bbox(geohash_id)
-            if bbox:
-                min_lat, min_lon = bbox["s"], bbox["w"]
-                max_lat, max_lon = bbox["n"], bbox["e"]
-                resolution = len(geohash_id)
-                cell_polygon = Polygon(
-                    [
-                        [min_lon, min_lat],
-                        [max_lon, min_lat],
-                        [max_lon, max_lat],
-                        [min_lon, max_lat],
-                        [min_lon, min_lat],
-                    ]
-                )
-                geohash_feature = graticule_dggs_to_feature(
-                    "geohash", geohash_id, resolution, cell_polygon
-                )
-                geohash_features.append(geohash_feature)
+            cell_polygon = geohash2geo(geohash_id)
+            resolution = len(geohash_id)
+            geohash_feature = graticule_dggs_to_feature(
+                "geohash", geohash_id, resolution, cell_polygon
+            )
+            geohash_features.append(geohash_feature)
         except Exception:
             continue
     return {"type": "FeatureCollection", "features": geohash_features}

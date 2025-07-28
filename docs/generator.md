@@ -28,7 +28,6 @@ Each DGGS system supports multiple generation methods:
 
 - **Global Grid**: Generate grid cells covering the entire world
 - **Bounded Grid**: Generate grid cells within a specified bounding box
-- **Resampled Grid**: Generate grid cells based on existing geometries
 
 ## Output Formats
 

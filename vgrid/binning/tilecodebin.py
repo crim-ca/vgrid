@@ -7,68 +7,14 @@ from collections import defaultdict, Counter
 from shapely.geometry import Point, Polygon
 from tqdm import tqdm
 from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_value
-from vgrid.generator.settings import graticule_dggs_to_feature
 from vgrid.conversion.latlon2dggs import latlon2tilecode
 from vgrid.dggs import mercantile
 import pandas as pd
 import geopandas as gpd
-
-def process_input_data(data, lat_col="lat", lon_col="lon", delimiter=None, **kwargs):
-    if isinstance(data, gpd.GeoDataFrame):
-        return data
-    elif isinstance(data, pd.DataFrame):
-        if "geometry" in data.columns:
-            return gpd.GeoDataFrame(data, geometry="geometry", crs="EPSG:4326")
-        elif lat_col in data.columns and lon_col in data.columns:
-            gdf = gpd.GeoDataFrame(
-                data.copy(),
-                geometry=gpd.points_from_xy(data[lon_col], data[lat_col]),
-                crs="EPSG:4326",
-            )
-            return gdf
-        else:
-            raise ValueError(f"DataFrame must have either a 'geometry' column or '{lat_col}' and '{lon_col}' columns.")
-    elif isinstance(data, list):
-        gdf = gpd.GeoDataFrame.from_features(data)
-        gdf.set_crs(epsg=4326, inplace=True)
-        return gdf
-    elif isinstance(data, dict) and "type" in data:
-        if data["type"] == "FeatureCollection":
-            gdf = gpd.GeoDataFrame.from_features(data["features"])
-            gdf.set_crs(epsg=4326, inplace=True)
-            return gdf
-        elif data["type"] == "Feature":
-            gdf = gpd.GeoDataFrame.from_features([data])
-            gdf.set_crs(epsg=4326, inplace=True)
-            return gdf
-        else:
-            raise ValueError(f"Unsupported GeoJSON type: {data['type']}")
-    elif isinstance(data, str):
-        ext = os.path.splitext(data)[1].lower()
-        if ext in [".csv", ".txt", ".tsv"]:
-            if delimiter is None:
-                if ext == ".tsv":
-                    delimiter = "\t"
-                else:
-                    delimiter = ","
-            df = pd.read_csv(data, delimiter=delimiter, **kwargs)
-            if lat_col in df.columns and lon_col in df.columns:
-                gdf = gpd.GeoDataFrame(
-                    df.copy(),
-                    geometry=gpd.points_from_xy(df[lon_col], df[lat_col]),
-                    crs="EPSG:4326",
-                )
-                return gdf
-            else:
-                raise ValueError(f"Tabular file must have columns '{lat_col}' and '{lon_col}'")
-        else:
-            gdf = gpd.read_file(data, **kwargs)
-            return process_input_data(gdf, lat_col=lat_col, lon_col=lon_col)
-    else:
-        raise ValueError(f"Unsupported input type: {type(data)}")
+from vgrid.utils.io import process_input_data_bin, convert_to_output_format
 
 def tilecode_bin(data, resolution, stats, category=None, numeric_field=None, lat_col="lat", lon_col="lon", **kwargs):
-    gdf = process_input_data(data, lat_col=lat_col, lon_col=lon_col, **kwargs)
+    gdf = process_input_data_bin(data, lat_col=lat_col, lon_col=lon_col, **kwargs)
     tilecode_bins = defaultdict(lambda: defaultdict(get_default_stats_structure))
     for _, row in tqdm(gdf.iterrows(), total=len(gdf), desc="Binning points"):
         geom = row.geometry
@@ -141,66 +87,6 @@ def tilecode_bin(data, resolution, stats, category=None, numeric_field=None, lat
     result_gdf = gpd.GeoDataFrame(records, geometry="geometry", crs="EPSG:4326")
     return result_gdf
 
-def convert_to_output_format(result, output_format, output_path=None):
-    if result.empty:
-        print("Warning: No features found in result. This may happen when:")
-        print("  - No point features were found in the input data")
-        print("  - Input geometry contains no valid Point or MultiPoint features")
-        print("Suggestions:")
-        print("  - Check that input data contains Point or MultiPoint geometries")
-        print("  - Verify that input file can be read properly")
-        raise ValueError("No features found in result")
-    if 'geometry' in result.columns:
-        result.set_geometry('geometry', inplace=True)
-    else:
-        geom_cols = [col for col in result.columns if hasattr(result[col].iloc[0], 'geom_type')]
-        if geom_cols:
-            result.set_geometry(geom_cols[0], inplace=True)
-        else:
-            raise ValueError("No geometry column found in GeoDataFrame")
-        if result.empty:
-            raise ValueError("GeoDataFrame is empty")
-        if not result.geometry.is_valid.all():
-            print("Warning: Some geometries are invalid")
-    def get_default_path(ext):
-        res = None
-        if 'resolution' in result.columns:
-            res = result['resolution'].iloc[0]
-        else:
-            res = 'unknown'
-        return f"tilecodebin_{res}.{ext}"
-    if output_format is None:
-        return result
-    if output_format.lower() == "geojson":
-        if output_path is None:
-            return result.to_json()
-        result.to_file(output_path, driver="GeoJSON")
-        return output_path
-    elif output_format.lower() == "gpkg":
-        if output_path is None:
-            output_path = get_default_path("gpkg")
-        result.to_file(output_path, driver="GPKG")
-        return output_path
-    elif output_format.lower() == "parquet":
-        if output_path is None:
-            output_path = get_default_path("parquet")
-        result.to_parquet(output_path, index=False)
-        return output_path
-    elif output_format.lower() == "csv":
-        if output_path is None:
-            return result.to_csv(index=False)
-        result.to_csv(output_path, index=False)
-        return output_path
-    elif output_format.lower() == "shapefile":
-        if output_path is None:
-            output_path = get_default_path("shp")
-        result.to_file(output_path, driver="ESRI Shapefile")
-        return output_path
-    else:
-        raise ValueError(
-            f"Unsupported output output_format: {output_format}. Supported formats: geojson, gpkg, parquet, csv, shapefile"
-        )
-
 def tilecodebin(
     data,
     resolution,
@@ -208,7 +94,6 @@ def tilecodebin(
     category=None,
     numeric_field=None,
     output_format=None,
-    output_path=None,
     **kwargs,
 ):
     if not isinstance(resolution, int):
@@ -218,7 +103,24 @@ def tilecodebin(
     if stats != "count" and not numeric_field:
         raise ValueError("A numeric_field is required for statistics other than 'count'")
     result_gdf = tilecode_bin(data, resolution, stats, category, numeric_field, **kwargs)
-    return convert_to_output_format(result_gdf, output_format, output_path)
+    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet"]
+    output_name = None
+    if output_format in file_formats:
+        import os
+        ext_map = {
+            "csv": ".csv",
+            "geojson": ".geojson",
+            "shapefile": ".shp",
+            "gpkg": ".gpkg",
+            "parquet": ".parquet",
+        }
+        ext = ext_map.get(output_format, "")
+        if isinstance(data, str):
+            base = os.path.splitext(os.path.basename(data))[0]
+            output_name = f"{base}_tilecodebin_{resolution}{ext}"
+        else:
+            output_name = f"tilecodebin_{resolution}{ext}"
+    return convert_to_output_format(result_gdf, output_format, output_name)
 
 def tilecodebin_cli():
     parser = argparse.ArgumentParser(description="Binning point data to Tilecode DGGS")

@@ -6,7 +6,7 @@ import argparse
 import csv
 from shapely.wkt import loads
 from vgrid.conversion.latlon2dggs import latlon2isea3h
-from vgrid.generator.settings import fix_eaggr_wkt
+from vgrid.utils.geometry import isea3h_cell_to_polygon
 from texttable import Texttable
 import platform
 from pyproj import Geod
@@ -31,14 +31,7 @@ def isea3h_metrics(res):
 
     isea3h_cell = DggsCell(latlon2isea3h(lat, lon, res))
 
-    cell_to_shp = isea3h_dggs.convert_dggs_cell_outline_to_shape_string(
-        isea3h_cell, ShapeStringFormat.WKT
-    )
-    cell_to_shp_fixed = fix_eaggr_wkt(cell_to_shp)
-    cell_polygon = loads(cell_to_shp_fixed)
-
-    # isea3h2point = isea3h_dggs.convert_dggs_cell_to_point(isea3h_cell)
-    # accuracy = isea3h2point.get_accuracy()
+    cell_polygon = isea3h_cell_to_polygon(isea3h_cell)
 
     avg_area = abs(
         geod.geometry_area_perimeter(cell_polygon)[0]
@@ -51,7 +44,7 @@ def isea3h_metrics(res):
             abs(geod.geometry_area_perimeter(cell_polygon)[1]) / 3
         )  # icosahedron faces
 
-    return num_cells, avg_edge_length, avg_area
+    return num_cells, avg_edge_length, avg_area 
 
 
 def isea3hstats(output_file=None):
