@@ -4,15 +4,12 @@ Vector to EASE DGGS Grid Conversion Module
 
 import sys
 import argparse
-import json
 from tqdm import tqdm
 from shapely.geometry import Polygon, box, MultiPoint, MultiLineString, MultiPolygon
-import pandas as pd
 import geopandas as gpd
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.dggs.easedggs.constants import levels_specs, geo_crs, ease_crs
-from vgrid.dggs.easedggs.dggs.grid_addressing import (
-    grid_ids_to_geos,
+from vgrid.dggs.easedggs.dggs.grid_addressing import (    
     geos_to_grid_ids,
     geo_polygon_to_grid_ids,
 )
@@ -406,7 +403,6 @@ def geometry2ease(
                     all_polygons=all_polygons,  # Pass all polygons for topology preservation
                 )
             )
-    import geopandas as gpd
     if ease_rows:
         gdf = gpd.GeoDataFrame(ease_rows, geometry="geometry", crs="EPSG:4326")
     else:

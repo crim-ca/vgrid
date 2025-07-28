@@ -83,7 +83,6 @@ def generate_grid_resample(resolution, geojson_features):
             )
             tilecode_records.append(tilecode_record)
 
-    import geopandas as gpd
     return gpd.GeoDataFrame(tilecode_records, geometry="geometry", crs="EPSG:4326")
 
 

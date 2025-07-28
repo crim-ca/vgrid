@@ -37,7 +37,6 @@ Output:
 
 import os
 import argparse
-import json
 import csv
 import platform
 from math import cos, radians

@@ -145,7 +145,6 @@ def mgrsgrid(gzd, resolution, output_format=None):
         raise ValueError("Invalid GZD. Please input a valid GZD.")
     if resolution < 0 or resolution > 5:
         raise ValueError("Resolution must be in range [0..5].")
-    import geopandas as gpd
     gdf = generate_grid(gzd, resolution)
     base_name = f"mgrs_grid_{resolution}"
     if output_format is None:

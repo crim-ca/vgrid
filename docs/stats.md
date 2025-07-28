@@ -9,8 +9,6 @@ The statistics module enables:
 - **Cell Count Analysis**: Calculate the number of cells at each resolution
 - **Area Calculations**: Determine average cell areas for each resolution
 - **Edge Length Analysis**: Calculate average edge lengths for grid cells
-- **Performance Metrics**: Analyze grid system characteristics
-- **Comparison Tools**: Compare different DGGS systems
 
 ## Supported DGGS Systems
 

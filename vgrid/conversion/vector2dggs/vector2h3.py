@@ -2,12 +2,11 @@
 
 import sys
 import argparse        
-import json
 from tqdm import tqdm
 from pyproj import Geod
-import pandas as pd
 import geopandas as gpd
-from shapely.geometry import Polygon, box,MultiPoint, MultiLineString, MultiPolygon
+from shapely.geometry import box,MultiPoint, MultiLineString, MultiPolygon
+from vgrid.conversion.dggs2geo.h32geo import h32geo
 import h3
 from vgrid.utils.geometry import (
     geodesic_buffer,
@@ -79,12 +78,7 @@ def point2h3(
     # Convert point to the seed cell
     h3_id = h3.latlng_to_cell(point.y, point.x, resolution)
 
-    cell_boundary = h3.cell_to_boundary(h3_id)
-    # Wrap and filter the boundary
-    filtered_boundary = fix_h3_antimeridian_cells(cell_boundary)
-    # Reverse lat/lon to lon/lat for GeoJSON compatibility
-    reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
-    cell_polygon = Polygon(reversed_boundary)
+    cell_polygon = h32geo(h3_id)
     if cell_polygon:
         num_edges = 6
         if h3.is_pentagon(h3_id):
@@ -162,14 +156,9 @@ def polyline2h3(
         distance = h3.average_hexagon_edge_length(resolution, unit="m") * 2
         bbox_buffer = geodesic_buffer(bbox, distance)
         bbox_buffer_cells = h3.geo_to_cells(bbox_buffer, resolution)
-        if compact:
-            bbox_buffer_cells = h3.compact_cells(bbox_buffer_cells)
 
         for bbox_buffer_cell in bbox_buffer_cells:
-            cell_boundary = h3.cell_to_boundary(bbox_buffer_cell)
-            filtered_boundary = fix_h3_antimeridian_cells(cell_boundary)
-            reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
-            cell_polygon = Polygon(reversed_boundary)
+            cell_polygon = h32geo(bbox_buffer_cell)
 
             # Use the check_predicate function to determine if we should keep this cell
             if not check_predicate(cell_polygon, polyline, "intersects"):
@@ -256,13 +245,9 @@ def polygon2h3(
         bbox_buffer_cells = h3.geo_to_cells(bbox_buffer, resolution)
         if compact:
             bbox_buffer_cells = h3.compact_cells(bbox_buffer_cells)
-
+            
         for bbox_buffer_cell in bbox_buffer_cells:
-            cell_boundary = h3.cell_to_boundary(bbox_buffer_cell)
-            filtered_boundary = fix_h3_antimeridian_cells(cell_boundary)
-            reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
-            cell_polygon = Polygon(reversed_boundary)
-
+            cell_polygon = h32geo(bbox_buffer_cell)
             # Use the check_predicate function to determine if we should keep this cell
             if not check_predicate(cell_polygon, polygon, predicate):
                 continue  # Skip non-matching cells

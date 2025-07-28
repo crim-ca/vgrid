@@ -16,7 +16,6 @@ Dependencies: geopandas, pandas, shapely, vgrid.dggs.olc, vgrid DGGS.
 import os
 import argparse
 import geopandas as gpd
-import pandas as pd
 from collections import defaultdict
 
 from vgrid.conversion.dggs2geo.olc2geo import olc2geo
@@ -111,7 +110,7 @@ def olccompact(
         except Exception:
             continue
     
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
@@ -237,7 +236,7 @@ def olcexpand(
         except Exception:
             continue
     
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None

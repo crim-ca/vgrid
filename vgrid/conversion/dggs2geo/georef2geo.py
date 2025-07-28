@@ -1,10 +1,6 @@
 from vgrid.dggs import georef
-from shapely.wkt import loads
-from shapely.geometry import shape, Polygon, mapping
-
+from shapely.geometry import Polygon
 import json
-import re
-import os
 import argparse
 from vgrid.utils.geometry import graticule_dggs_to_feature
 

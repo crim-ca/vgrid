@@ -1,5 +1,5 @@
 import platform, json, argparse
-from shapely.geometry import Polygon, mapping
+from shapely.geometry import mapping
 
 if platform.system() == "Windows":
     from vgrid.dggs.eaggr.eaggr import Eaggr

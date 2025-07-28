@@ -38,35 +38,6 @@ def tile_decode(encoded):
     return num
 
 
-def tile_encode_cli():
-    parser = argparse.ArgumentParser(
-        description="Encode a number using a custom base encoding (excluding z, x, y)."
-    )
-    parser.add_argument("number", type=int, help="The number to encode (0-9999999).")
-    args = parser.parse_args()
-
-    if args.number < 0 or args.number > 9999999:
-        print("Error: The number must be between 0 and 9999999.")
-        return
-
-    encoded_value = tile_encode(args.number)
-    print(f"Encoded: {encoded_value}")
-
-
-def tile_decode_cli():
-    parser = argparse.ArgumentParser(
-        description="Decode a custom base encoded string (excluding z, x, y)."
-    )
-    parser.add_argument("encoded", type=str, help="The encoded string to decode.")
-    args = parser.parse_args()
-
-    try:
-        decoded_value = tile_decode(args.encoded)
-        print(f"Decoded: {decoded_value}")
-    except ValueError:
-        print("Error: The provided encoded string is invalid.")
-
-
 def tilecode2bbox(tilecode_id):
     """
     Converts a tilecode_id (e.g., 'z8x11y14') to a Polygon geometry
@@ -438,6 +409,17 @@ def tilecode2wktbound(tilecode_id):
 
     return wkt
 
+
+def tilecode_resolution(tilecode_id):
+    """Get the resolution of a Tilecode cell ID."""
+    match = re.match(r"z(\d+)x(\d+)y(\d+)", tilecode_id)
+    if not match:
+        raise ValueError("Invalid tilecode format. Expected format: 'zXxYyZ'")
+    return int(match.group(1))
+
+def quadkey_resolution(quadkey_id):
+    """Get the resolution of a Quadkey cell ID."""
+    return len(quadkey_id)
 
 def tilecode_list(zoom):
     """

@@ -102,7 +102,7 @@ def geohashcompact(
         except Exception:
             continue
     
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
@@ -227,7 +227,7 @@ def geohashexpand(
         except Exception:
             continue
     
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None

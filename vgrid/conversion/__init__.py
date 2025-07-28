@@ -5,17 +5,6 @@ This module provides functions to convert between different coordinate systems,
 geographic data formats, and discrete global grid systems (DGGS).
 """
 
-# CSV to DGGS conversions
-from .csv2dggs import (
-    csv2h3, csv2s2, csv2rhealpix, csv2isea4t, csv2isea3h, csv2ease,
-    csv2qtm, csv2olc, csv2geohash, csv2georef, csv2mgrs, csv2tilecode,
-    csv2quadkey, csv2maidenhead, csv2gars,
-    # Individual cell to feature conversions
-    h32feature, s22feature, rhealpix2feature, isea4t2feature, isea3h2feature,
-    ease2feature, qtm2feature, olc2feature, geohash2feature, georef2feature,
-    mgrs2feature, tilecode2feature, quadkey2feature, maidenhead2feature, gars2feature
-)
-
 # Latitude/Longitude to DGGS conversions
 from .latlon2dggs import (
     latlon2h3, latlon2s2, latlon2rhealpix, latlon2isea4t, latlon2isea3h,
@@ -24,30 +13,18 @@ from .latlon2dggs import (
     latlon2maidenhead, latlon2gars
 )
 
-# DGGS to GeoJSON conversions
-from .dggs2geo.h32geo import h32geo, h32geojson
-from .dggs2geo.s22geo import s22geo, s22geojson
-from .dggs2geo.rhealpix2geo import rhealpix2geo, rhealpix2geojson
-from .dggs2geo.isea4t2geo import isea4t2geo, isea4t2geojson
-from .dggs2geo.isea3h2geo import isea3h2geo, isea3h2geojson
-from .dggs2geo.dggrid2geo import dggrid2geojson
-from .dggs2geo.qtm2geo import qtm2geo, qtm2geojson
-from .dggs2geo.olc2geo import olc2geo, olc2geojson
-from .dggs2geo.geohash2geo import geohash2geo, geohash2geojson
-from .dggs2geo.georef2geo import georef2geo, georef2geojson
-from .dggs2geo.mgrs2geo import mgrs2geo, mgrs2geojson
-from .dggs2geo.maidenhead2geo import maidenhead2geo, maidenhead2geojson
-from .dggs2geo.gars2geo import gars2geo, gars2geojson
-
-# DGGS compaction
-from .dggscompact.h3compact import h3compact
-# from .dggscompact.s2compact import s2compact
-# from .dggscompact.rhealpixcompact import rhealpixcompact
-# from .dggscompact.isea4tcompact import isea4tcompact
-# from .dggscompact.isea3hcompact import isea3hcompact
-# from .dggscompact.easecompact import easecompact
-# from .dggscompact.qtmcompact import qtmcompact
-# from .dggscompacts2compact, rhealpixcompact, isea4tcompact, isea3hcompact, easecompact, qtmcompact, olccompact, geohashcompact, tilecodecompact, quadkeycompact
+# DGGS Compact and Expand
+from .dggscompact.h3compact import h3compact, h3expand
+from .dggscompact.s2compact import s2compact, s2expand
+from .dggscompact.rhealpixcompact import rhealpixcompact, rhealpixexpand
+from .dggscompact.isea4tcompact import isea4tcompact, isea4texpand
+from .dggscompact.isea3hcompact import isea3hcompact, isea3hexpand
+from .dggscompact.easecompact import easecompact, easeexpand
+from .dggscompact.qtmcompact import qtmcompact, qtmexpand
+from .dggscompact.olccompact import olccompact
+from .dggscompact.geohashcompact import geohashcompact, geohashexpand
+from .dggscompact.tilecodecompact import tilecodecompact, tilecodeexpand
+from .dggscompact.quadkeycompact import quadkeycompact, quadkeyexpand
 
 # Vector to DGGS conversions
 from .vector2dggs.vector2h3 import vector2h3
@@ -74,28 +51,21 @@ from .raster2dggs.raster2tilecode import raster2tilecode
 from .raster2dggs.raster2quadkey import raster2quadkey
 
 __all__ = [
-    # CSV to DGGS
-    'csv2h3', 'csv2s2', 'csv2rhealpix', 'csv2isea4t', 'csv2isea3h', 'csv2ease',
-    'csv2qtm', 'csv2olc', 'csv2geohash', 'csv2georef', 'csv2mgrs', 'csv2tilecode',
-    'csv2quadkey', 'csv2maidenhead', 'csv2gars',
-    # Cell to feature
-    'h32feature', 's22feature', 'rhealpix2feature', 'isea4t2feature', 'isea3h2feature',
-    'ease2feature', 'qtm2feature', 'olc2feature', 'geohash2feature', 'georef2feature',
-    'mgrs2feature', 'tilecode2feature', 'quadkey2feature', 'maidenhead2feature', 'gars2feature',
     # LatLon to DGGS
     'latlon2h3', 'latlon2s2', 'latlon2rhealpix', 'latlon2isea4t', 'latlon2isea3h',
     'latlon2dggrid', 'latlon2ease', 'latlon2qtm', 'latlon2olc', 'latlon2geohash',
     'latlon2georef', 'latlon2mgrs', 'latlon2tilecode', 'latlon2quadkey',
     'latlon2maidenhead', 'latlon2gars',
-    # DGGS to GeoJSON
-    'h32geojson',
-    # DGGS compaction
-    'h3compact'
+    # DGGS Compact and Expand
+    'h3compact', 'h3expand', 's2compact', 's2expand', 'rhealpixcompact', 'rhealpixexpand',
+    'isea4tcompact', 'isea4texpand', 'isea3hcompact', 'isea3hexpand', 'easecompact',
+    'easeexpand', 'qtmcompact', 'qtmexpand', 'olccompact', 'geohashcompact',
+    'geohashexpand', 'tilecodecompact', 'tilecodeexpand', 'quadkeycompact',
+    'quadkeyexpand',
     # Vector to DGGS
     'vector2h3', 'vector2s2', 'vector2rhealpix', 'vector2isea3h',
     'vector2ease', 'vector2qtm', 'vector2olc', 'vector2geohash',
-    'vector2mgrs', 'vector2tilecode', 'vector2quadkey',
-    # Raster to DGGS
+    'vector2mgrs', 'vector2tilecode', 'vector2quadkey',    # Raster to DGGS
     'raster2h3', 'raster2s2', 'raster2rhealpix', 'raster2isea4t', 'raster2qtm',
     'raster2olc', 'raster2geohash', 'raster2tilecode', 'raster2quadkey'
 ]

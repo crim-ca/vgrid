@@ -22,13 +22,11 @@ Functions:
 
 import os
 import argparse
-import json
 import csv
 from math import cos, radians
 import numpy as np
 from tqdm import tqdm
 import rasterio
-from shapely.geometry import Polygon
 from vgrid.stats.geohashstats import geohash_metrics
 from vgrid.conversion.latlon2dggs import latlon2geohash
 from vgrid.dggs import geohash

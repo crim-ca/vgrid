@@ -27,66 +27,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.3.15] - 2024-12-19
+## [1.3.16] - 2025-07-24
 
-### Added
-- Enhanced DGGS conversion capabilities
-- Improved support for multiple DGGS types (H3, S2, rHEALPix, ISEA4T, ISEA3H, EASE-DGGS, QTM, OLC, Geohash, GEOREF, MGRS, Tilecode, Quadkey, Maidenhead, GARS)
-- New vector to DGGS conversion tools
-- Raster to DGGS conversion functionality
-- DGGS compaction and expansion operations
-- CSV to DGGS conversion utilities
-- DGGS binning capabilities
-- Grid generation tools for various DGGS types
-- Polyhedra generator for geometric shapes
-- DGGS statistics and analysis tools
-- DGGRID correction utilities
-
-### Changed
-- Updated dependencies to latest stable versions
-- Improved CLI interface and command structure
-- Enhanced error handling and validation
-
-### Fixed
-- Bug fixes in coordinate conversion accuracy
-- Improved handling of edge cases in DGGS operations
-- Fixed issues with cross-platform compatibility
-
----
-
-## [1.3.14] - 2024-12-01
-
-### Added
-- Initial release of comprehensive DGGS toolkit
-- Support for 15+ DGGS types
-- Command-line interface for all major operations
-- Python API for programmatic access
-- Documentation and tutorials
-
-### Changed
-- Core DGGS conversion engine
-- Performance optimizations
-
-### Fixed
-- Initial bug fixes and stability improvements
-
----
-
-## [1.0.0] - 2024-11-01
-
-### Added
-- Basic DGGS conversion functionality
-- Support for H3, S2, and rHEALPix
-- Initial CLI tools
-- Core library structure
+Stable release before restructure the project to support  variou input and output formats
 
 ---
 
 ## Version History
 
-- **1.3.15** - Current stable release with comprehensive DGGS toolkit
-- **1.3.14** - Major feature release with expanded DGGS support
-- **1.0.0** - Initial release with basic functionality
+- **1.3.16** - Stable release before restructure the project to support  variou input and output formats (2025-07-24)
 
 ---
 
@@ -126,4 +75,4 @@ When contributing to this project, please update this changelog by adding a new 
 - [PyPI Package](https://pypi.org/project/vgrid/)
 - [Documentation](https://vgrid.vn)
 - [Issues](https://github.com/thangqd/vgrid/issues)
-- [Releases](https://github.com/thangqd/vgrid/releases) 
+- [Releases](https://github.com/thangqd/vgrid/releases)

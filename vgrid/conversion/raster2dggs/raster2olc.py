@@ -1,13 +1,10 @@
 import os
 import argparse
-import json
 from tqdm import tqdm
 import rasterio
-from vgrid.dggs import olc
 import numpy as np
 from shapely.geometry import Polygon
 from vgrid.stats.olcstats import olc_metrics
-from vgrid.utils.geometry import graticule_dggs_to_feature
 from math import cos, radians
 from vgrid.conversion.latlon2dggs import latlon2olc
 import csv

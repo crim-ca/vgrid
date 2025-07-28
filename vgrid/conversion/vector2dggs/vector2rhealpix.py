@@ -4,9 +4,7 @@ Vector to rHEALPix DGGS Grid Conversion Module
 
 import sys
 import argparse
-import math
-from shapely.geometry import Polygon, box, MultiPoint, MultiLineString, MultiPolygon
-import pandas as pd
+from shapely.geometry import box, MultiPoint, MultiLineString, MultiPolygon
 import geopandas as gpd
 from tqdm import tqdm
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
@@ -21,7 +19,7 @@ from vgrid.utils.geometry import (
 )
 from vgrid.utils.io import validate_rhealpix_resolution
 from vgrid.utils.io import process_input_data_vector, convert_to_output_format
-
+rhealpix_dggs = RHEALPixDGGS()
 
 def point2rhealpix(
     rhealpix_dggs,
@@ -172,10 +170,7 @@ def polyline2rhealpix(
                     neighbor_id = str(neighbor)
                     if neighbor_id not in covered_cells:
                         queue.append(neighbor)
-            # Compact mode: just pass covered_cells (not rhealpix_dggs)
-            if compact:
-                from vgrid.conversion.dggscompact.rhealpixcompact import rhealpix_compact
-                covered_cells = rhealpix_compact(covered_cells)
+
             for cell_id in covered_cells:
                 rhealpix_uids = (cell_id[0],) + tuple(map(int, cell_id[1:]))
                 rhelpix_cell = rhealpix_dggs.cell(rhealpix_uids)
@@ -285,8 +280,7 @@ def polygon2rhealpix(
                     if neighbor_id not in covered_cells:
                         queue.append(neighbor)
             # Compact mode: just pass covered_cells (not rhealpix_dggs)
-            if compact:
-                from vgrid.conversion.dggscompact.rhealpixcompact import rhealpix_compact
+            if compact:                
                 covered_cells = rhealpix_compact(covered_cells)
             for cell_id in covered_cells:
                 rhealpix_uids = (cell_id[0],) + tuple(map(int, cell_id[1:]))
@@ -342,7 +336,7 @@ def geometry2rhealpix(
     elif not isinstance(properties_list, list):
         properties_list = [properties_list for _ in geometries]
 
-    rhealpix_dggs = RHEALPixDGGS()
+    
     rhealpix_rows = []
 
     # Collect all points, polylines, and polygons for topology preservation if needed
@@ -442,7 +436,6 @@ def geometry2rhealpix(
                     all_polygons,
                 )
             )
-    import geopandas as gpd
     return gpd.GeoDataFrame(rhealpix_rows, geometry="geometry", crs="EPSG:4326")
 
 

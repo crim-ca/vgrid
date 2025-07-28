@@ -17,15 +17,11 @@ import os
 import argparse
 import re
 import geopandas as gpd
-import pandas as pd
 from collections import defaultdict
-from shapely.geometry import Polygon
 
 from vgrid.conversion.dggs2geo.ease2geo import ease2geo
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format
-from vgrid.dggs.easedggs.constants import levels_specs
-from vgrid.dggs.easedggs.dggs.grid_addressing import grid_ids_to_geos
 from vgrid.dggs.easedggs.dggs.hierarchy import _parent_to_children
 
 # --- EASE Compaction/Expansion Logic ---
@@ -125,7 +121,7 @@ def easecompact(
         except Exception:
             continue
     
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
@@ -252,7 +248,7 @@ def easeexpand(
         except Exception:
             continue
     
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None

@@ -3,10 +3,8 @@
 import json
 import argparse
 from shapely.geometry import Polygon
-import geopandas as gpd
-from vgrid.dggs.easedggs.constants import levels_specs, ease_crs
+from vgrid.dggs.easedggs.constants import levels_specs
 from vgrid.dggs.easedggs.dggs.grid_addressing import grid_ids_to_geos
-from vgrid.dggs.easedggs.grid_align import grid_id_to_corner_coord
 
 from vgrid.utils.geometry import geodesic_dggs_to_feature
 

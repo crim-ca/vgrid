@@ -1,9 +1,7 @@
 import sys
 import argparse
-import json
 from tqdm import tqdm
-from shapely.geometry import Polygon, shape, MultiPoint, MultiLineString, MultiPolygon
-import pandas as pd
+from shapely.geometry import MultiPoint, MultiLineString, MultiPolygon
 import geopandas as gpd
 from vgrid.dggs import olc
 from vgrid.generator.olcgrid import generate_grid, refine_cell
@@ -18,6 +16,7 @@ from math import sqrt
 from vgrid.utils.io import validate_olc_resolution, convert_to_output_format, process_input_data_vector
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.conversion.dggs2geo.olc2geo import olc2geo
+from vgrid.conversion.dggscompact.olccompact import olccompact
 
 
 def point2olc(
@@ -59,15 +58,15 @@ def point2olc(
             # Single point or no distance, use provided resolution
             pass
 
-    olc_features = []
+    olc_rows = []
     olc_id = olc.encode(point.y, point.x, resolution)
     cell_polygon = olc2geo(olc_id)
     if cell_polygon:
-        olc_feature = graticule_dggs_to_geoseries("olc", olc_id, resolution, cell_polygon)
+        olc_row = graticule_dggs_to_geoseries("olc", olc_id, resolution, cell_polygon)
         if include_properties and feature_properties:
-            olc_feature.update(feature_properties)
-        olc_features.append(olc_feature)
-    return olc_features
+            olc_row.update(feature_properties)
+        olc_rows.append(olc_row)
+    return olc_rows
 
 
 def polyline2olc(
@@ -108,7 +107,7 @@ def polyline2olc(
         else:
             # Single polyline or no distance, use provided resolution
             pass
-    olc_features = []
+    olc_rows = []
     if feature.geom_type in ("LineString"):
         polylines = [feature]
     elif feature.geom_type in ("MultiLineString"):
@@ -155,13 +154,13 @@ def polyline2olc(
             olc_id = resolution_feature["olc"]
             if olc_id not in seen_olc_codes:
                 cell_polygon = olc2geo(olc_id)
-                olc_feature = graticule_dggs_to_geoseries("olc", olc_id, resolution, cell_polygon)
+                olc_row = graticule_dggs_to_geoseries("olc", olc_id, resolution, cell_polygon)
                 if include_properties and feature_properties:
-                    olc_feature.update(feature_properties)
-                olc_features.append(olc_feature)
+                    olc_row.update(feature_properties)
+                olc_rows.append(olc_row)
                 seen_olc_codes.add(olc_id)
     # Compact mode not supported for geoseries output
-    return olc_features
+    return olc_rows
 
 
 def polygon2olc(
@@ -202,7 +201,7 @@ def polygon2olc(
         else:
             # Single polygon or no distance, use provided resolution
             pass
-    olc_features = []
+    olc_rows = []
     if feature.geom_type in ("Polygon"):
         polygons = [feature]
     elif feature.geom_type in ("MultiPolygon"):
@@ -251,13 +250,13 @@ def polygon2olc(
                 cell_geom = olc2geo(olc_id)
                 if not check_predicate(cell_geom, polygon, predicate):
                     continue
-                olc_feature = graticule_dggs_to_geoseries("olc", olc_id, resolution, cell_geom)
+                olc_row = graticule_dggs_to_geoseries("olc", olc_id, resolution, cell_geom)
                 if include_properties and feature_properties:
-                    olc_feature.update(feature_properties)
-                olc_features.append(olc_feature)
+                    olc_row.update(feature_properties)
+                olc_rows.append(olc_row)
                 seen_olc_codes.add(olc_id)
     # Compact mode not supported for geoseries output
-    return olc_features
+    return olc_rows
 
 
 def geometry2olc(
@@ -315,7 +314,7 @@ def geometry2olc(
         if polygons_list:
             all_polygons = MultiPolygon(polygons_list)
 
-    olc_features = []
+    olc_rows = []
 
     for i, geom in enumerate(tqdm(geometries, desc="Processing features")):
         if geom is None:
@@ -336,7 +335,7 @@ def geometry2olc(
                 include_properties,
                 all_points,  # Pass all points for topology preservation
             )
-            olc_features.extend(point_features)
+            olc_rows.extend(point_features)
 
         elif geom.geom_type == "MultiPoint":
             for point in geom.geoms:
@@ -350,7 +349,7 @@ def geometry2olc(
                     include_properties,
                     all_points,  # Pass all points for topology preservation
                 )
-                olc_features.extend(point_features)
+                olc_rows.extend(point_features)
 
         elif geom.geom_type in ["LineString", "MultiLineString"]:
             polyline_features = polyline2olc(
@@ -363,7 +362,7 @@ def geometry2olc(
                 include_properties,
                 all_polylines,  # Pass all polylines for topology preservation
             )
-            olc_features.extend(polyline_features)
+            olc_rows.extend(polyline_features)
 
         elif geom.geom_type in ["Polygon", "MultiPolygon"]:
             poly_features = polygon2olc(
@@ -376,24 +375,12 @@ def geometry2olc(
                 include_properties,
                 all_polygons=all_polygons,  # Pass all polygons for topology preservation
             )
-            olc_features.extend(poly_features)
+            olc_rows.extend(poly_features)
 
         else:
             raise ValueError(f"Unsupported geometry type: {geom.geom_type}")
 
-    import geopandas as gpd
-    result_gdf = gpd.GeoDataFrame(olc_features, geometry="geometry", crs="EPSG:4326")
-    
-    # Apply compact if requested
-    if compact and not result_gdf.empty:
-        try:
-            from vgrid.conversion.dggscompact.olccompact import olccompact
-            # Compact the OLC cells
-            compacted_result = olccompact(result_gdf, olc_id="olc", output_format="gpd")
-            if compacted_result is not None:
-                return compacted_result
-        except Exception as e:
-            print(f"Warning: Compact operation failed: {e}. Returning uncompacted result.")
+    result_gdf = gpd.GeoDataFrame(olc_rows, geometry="geometry", crs="EPSG:4326")
     
     return result_gdf
 
@@ -514,15 +501,8 @@ def vector2olc(
         include_properties,
     )
     # Apply compact if requested and result is a GeoDataFrame
-    if compact and hasattr(result, 'empty') and not result.empty:
-        try:
-            from vgrid.conversion.dggscompact.olccompact import olccompact
-            # Compact the OLC cells
-            compacted_result = olccompact(result, olc_id="olc", output_format="gpd")
-            if compacted_result is not None:
-                result = compacted_result
-        except Exception as e:
-            print(f"Warning: Compact operation failed: {e}. Returning uncompacted result.")
+    if compact:
+        result = olccompact(result, olc_id="olc", output_format="gpd")
     
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None

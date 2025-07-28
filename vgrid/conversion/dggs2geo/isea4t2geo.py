@@ -1,7 +1,5 @@
 import json
 import argparse
-from shapely.wkt import loads
-from shapely.geometry import Polygon
 import platform
 
 if platform.system() == "Windows":

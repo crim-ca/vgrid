@@ -1,5 +1,5 @@
 site_name: Vgrid DGGS
-site_description: A Python package for working with popular geodesic DGGS and graticule_based DGGS 
+site_description: A Python package to work with popular geodesic DGGS and graticule_based DGGS 
 site_author: Thang Quach
 site_url: https://vgrid.gishub.vn
 
@@ -93,8 +93,8 @@ nav:
     - Report Issues: https://github.com/opengeoshub/vgrid/issues
     - API Reference:
           - DGGS Conversion: conversion.md
+          - DGGS Binning: binning.md
           - DGGS Generator: generator.md
-          - DGGS Resampling: resampling.md
           - DGGS Statistics: stats.md
     - Notebooks:
           - notebooks/00_intro.ipynb

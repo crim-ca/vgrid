@@ -4,7 +4,7 @@ from shapely.geometry import LineString, Point, Polygon,mapping
 from shapely.wkt import loads
 from vgrid.dggs.rhealpixdggs.utils import my_round
 import shapely
-
+from vgrid.dggs import s2
 import platform
 if platform.system() == "Windows":
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
@@ -83,6 +83,25 @@ def isea3h_cell_to_polygon(isea3h_cell):
         return fixed_polygon
     else:
         raise NotImplementedError("isea3h_cell_to_polygon is only available on Windows.")
+
+
+def s2_cell_to_polygon(s2_id):
+    """ 
+    Convert an S2 cell ID to a Shapely Polygon.
+    """
+    cell = s2.Cell(s2_id)
+    vertices = []
+    for i in range(4):
+        vertex = s2.LatLng.from_point(cell.get_vertex(i))
+        vertices.append((vertex.lng().degrees, vertex.lat().degrees))
+
+    vertices.append(vertices[0])  # Close the polygon
+
+    # Create a Shapely Polygon
+    polygon = Polygon(vertices)
+    #  Fix Antimerididan:
+    fixed_polygon = fix_polygon(polygon)
+    return fixed_polygon
 
 
 def fix_eaggr_wkt(eaggr_wkt):

@@ -1,11 +1,8 @@
 import sys
 import argparse
-import json
 import platform
 from tqdm import tqdm
 from shapely.geometry import box
-import pandas as pd
-import geopandas as gpd
 from vgrid.utils.geometry import (
     check_predicate,
     shortest_point_distance,
@@ -36,7 +33,6 @@ if is_windows():
     )
     from vgrid.conversion.dggscompact.isea3hcompact import isea3h_compact
     from vgrid.utils.geometry import geodesic_dggs_to_geoseries, isea3h_cell_to_polygon
-
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
 
@@ -162,8 +158,6 @@ def polyline2isea3h(
         bbox_cells = shape.get_shape().get_outer_ring().get_cells()
         bounding_cell = isea3h_dggs.get_bounding_dggs_cell(bbox_cells)
         bounding_child_cells = get_isea3h_children_cells_within_bbox(bounding_cell.get_cell_id(), bounding_box, resolution)
-        if compact:
-            bounding_child_cells = isea3h_compact(bounding_child_cells)
         for child in bounding_child_cells:
             isea3h_cell = DggsCell(child)
             cell_polygon = isea3h_cell_to_polygon(isea3h_cell)
@@ -539,7 +533,6 @@ def vector2isea3h(
         else:
             output_name = f"isea3h_{resolution}{ext}"
     return convert_to_output_format(result, output_format, output_name)
-
 
 
 def vector2isea3h_cli():

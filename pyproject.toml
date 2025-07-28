@@ -57,7 +57,6 @@ s22geo = "vgrid.conversion.dggs2geo.s22geo:s22geo_cli"
 rhealpix2geo = "vgrid.conversion.dggs2geo.rhealpix2geo:rhealpix2geo_cli"
 isea4t2geo = "vgrid.conversion.dggs2geo.isea4t2geo:isea4t2geo_cli"
 isea3h2geo = "vgrid.conversion.dggs2geo.isea3h2geo:isea3h2geo_cli"
-dggrid2geo = "vgrid.conversion.dggs2geo.dggrid2geo:dggrid2geo_cli"
 ease2geo = "vgrid.conversion.dggs2geo.ease2geo:ease2geo_cli"
 qtm2geo = "vgrid.conversion.dggs2geo.qtm2geo:qtm2geo_cli"
 olc2geo = "vgrid.conversion.dggs2geo.olc2geo:olc2geo_cli"
@@ -94,7 +93,6 @@ vector2rhealpix = "vgrid.conversion.vector2dggs.vector2rhealpix:vector2rhealpix_
 vector2isea4t = "vgrid.conversion.vector2dggs.vector2isea4t:vector2isea4t_cli"
 vector2isea3h = "vgrid.conversion.vector2dggs.vector2isea3h:vector2isea3h_cli"
 vector2ease = "vgrid.conversion.vector2dggs.vector2ease:vector2ease_cli"
-vector2dggrid = "vgrid.conversion.vector2dggs.vector2dggrid:vector2dggrid_cli"
 vector2qtm = "vgrid.conversion.vector2dggs.vector2qtm:vector2qtm_cli"
 vector2olc = "vgrid.conversion.vector2dggs.vector2olc:vector2olc_cli"
 vector2geohash = "vgrid.conversion.vector2dggs.vector2geohash:vector2geohash_cli"
@@ -137,23 +135,6 @@ raster2geohash = "vgrid.conversion.raster2dggs.raster2geohash:raster2geohash_cli
 raster2tilecode = "vgrid.conversion.raster2dggs.raster2tilecode:raster2tilecode_cli"
 raster2quadkey = "vgrid.conversion.raster2dggs.raster2quadkey:raster2quadkey_cli"
 
-# CSV to DGGS Cell
-csv2h3 = "vgrid.conversion.csv2dggs:csv2h3_cli"
-csv2s2 = "vgrid.conversion.csv2dggs:csv2s2_cli"
-csv2rhealpix = "vgrid.conversion.csv2dggs:csv2rhealpix_cli"
-csv2isea4t = "vgrid.conversion.csv2dggs:csv2isea4t_cli"
-csv2isea3h = "vgrid.conversion.csv2dggs:csv2isea3h_cli"
-csv2ease = "vgrid.conversion.csv2dggs:csv2ease_cli"
-csv2qtm = "vgrid.conversion.csv2dggs:csv2qtm_cli"
-csv2olc = "vgrid.conversion.csv2dggs:csv2olc_cli"
-csv2geohash = "vgrid.conversion.csv2dggs:csv2geohash_cli"
-csv2georef = "vgrid.conversion.csv2dggs:csv2georef_cli"
-csv2mgrs = "vgrid.conversion.csv2dggs:csv2mgrs_cli"
-csv2tilecode = "vgrid.conversion.csv2dggs:csv2tilecode_cli"
-csv2quadkey = "vgrid.conversion.csv2dggs:csv2quadkey_cli"
-csv2maidenhead = "vgrid.conversion.csv2dggs:csv2maidenhead_cli"
-csv2gars = "vgrid.conversion.csv2dggs:csv2gars_cli"
-
 # Data binning
 h3bin = "vgrid.binning.h3bin:h3bin_cli"
 s2bin = "vgrid.binning.s2bin:s2bin_cli"
@@ -166,10 +147,7 @@ tilecodebin = "vgrid.binning.tilecodebin:tilecodebin_cli"
 quadkeybin = "vgrid.binning.quadkeybin:quadkeybin_cli"
 polygonbin = "vgrid.binning.polygonbin:polygonbin_cli"
 
-# Resampling
-dggsresample = "vgrid.resampling.dggsresample:main"
-
-# Grid Generator
+# DGGS Generator
 h3grid = "vgrid.generator.h3grid:h3grid_cli"
 s2grid = "vgrid.generator.s2grid:s2grid_cli"
 rhealpixgrid = "vgrid.generator.rhealpixgrid:rhealpixgrid_cli"
@@ -196,7 +174,7 @@ hexagon = "vgrid.generator.polyhedra.hexagon:main"
 fuller_icosahedron = "vgrid.generator.polyhedra.fuller_icosahedron:main"
 rhombic_icosahedron = "vgrid.generator.polyhedra.rhombic_icosahedron:main"
 
-# Grid Stats
+# DGGS Stats
 h3stats = "vgrid.stats.h3stats:h3stats_cli"
 s2stats = "vgrid.stats.s2stats:s2stats_cli"
 rhealpixstats = "vgrid.stats.rhealpixstats:rhealpixstats_cli"
@@ -213,12 +191,6 @@ tilecodestats = "vgrid.stats.tilecodestats:tilecodestats_cli"
 quadkeystats = "vgrid.stats.quadkeystats:quadkeystats_cli"
 maidenheadstats = "vgrid.stats.maidenheadstats:maidenheadstats_cli"
 garsstats = "vgrid.stats.garsstats:garsstats_cli"
-
-# DGGRID Corrections
-dggridfixcontent = "vgrid.correction.dggridfixcontent:main"
-dggridfixgeom = "vgrid.correction.dggridfixgeom:main"
-dggridfixgeom2 = "vgrid.correction.dggridfixgeom2:main"
-dggridfix = "vgrid.correction.dggridfix:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["vgrid"]

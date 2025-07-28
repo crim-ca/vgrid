@@ -36,7 +36,6 @@ def generate_grid(resolution):
             )
             rhealpix_rows.append(row)
             pbar.update(1)
-    import geopandas as gpd
     return gpd.GeoDataFrame(rhealpix_rows, geometry="geometry", crs="EPSG:4326")
 
 
@@ -57,7 +56,6 @@ def generate_grid_within_bbox(resolution, bbox):
             "rhealpix", seed_cell_id, resolution, seed_cell_polygon, num_edges
         )
         rhealpix_rows.append(row)
-        import geopandas as gpd
         return gpd.GeoDataFrame(rhealpix_rows, geometry="geometry", crs="EPSG:4326")
     else:
         covered_cells = set()
@@ -90,7 +88,6 @@ def generate_grid_within_bbox(resolution, bbox):
                     "rhealpix", cell_id, resolution, cell_polygon, num_edges
                 )
                 rhealpix_rows.append(row)
-        import geopandas as gpd
         return gpd.GeoDataFrame(rhealpix_rows, geometry="geometry", crs="EPSG:4326")
 
 
@@ -112,7 +109,6 @@ def generate_grid_resample(resolution, geojson_features):
             "rhealpix", seed_cell_id, resolution, seed_cell_polygon, num_edges
         )
         rhealpix_rows.append(row)
-        import geopandas as gpd
         return gpd.GeoDataFrame(rhealpix_rows, geometry="geometry", crs="EPSG:4326")
     covered_cells = set()
     queue = [seed_cell]
@@ -142,7 +138,6 @@ def generate_grid_resample(resolution, geojson_features):
                 "rhealpix", cell_id, resolution, cell_polygon, num_edges
             )
             rhealpix_rows.append(row)
-    import geopandas as gpd
     return gpd.GeoDataFrame(rhealpix_rows, geometry="geometry", crs="EPSG:4326")
 
 

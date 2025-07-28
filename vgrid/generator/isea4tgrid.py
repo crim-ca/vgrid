@@ -87,7 +87,6 @@ def generate_grid(resolution):
             "isea4t", isea4t_id, resolution, cell_polygon, num_edges
         )
         isea4t_rows.append(row)
-    import geopandas as gpd
     return gpd.GeoDataFrame(isea4t_rows, geometry="geometry", crs="EPSG:4326")
 
 
@@ -114,7 +113,6 @@ def generate_grid_within_bbox(resolution, bbox):
             "isea4t", isea4t_id, resolution, cell_polygon, num_edges
         )
         isea4t_rows.append(row)
-    import geopandas as gpd
     return gpd.GeoDataFrame(isea4t_rows, geometry="geometry", crs="EPSG:4326")
 
 

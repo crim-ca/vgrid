@@ -38,7 +38,6 @@ Dependencies:
 
 import os
 import argparse
-import json
 import csv
 from math import cos, radians
 from tqdm import tqdm

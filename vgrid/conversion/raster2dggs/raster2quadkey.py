@@ -1,13 +1,11 @@
 import os
 import argparse
-import json
 from tqdm import tqdm
 import rasterio
 from vgrid.dggs import tilecode, mercantile
 import numpy as np
 from shapely.geometry import Polygon
 from vgrid.stats.quadkeystats import quadkey_metrics
-from vgrid.utils.geometry import graticule_dggs_to_feature
 from math import cos, radians
 import csv
 from vgrid.utils.io import convert_to_output_format

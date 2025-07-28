@@ -23,7 +23,6 @@ making it suitable for global raster data analysis and visualization.
 
 import os
 import argparse
-import json
 from tqdm import tqdm
 import rasterio
 import numpy as np

@@ -1,14 +1,10 @@
 import sys
 import argparse
-import json
 import platform
+import geopandas as gpd
 from tqdm import tqdm
 from shapely.geometry import box
-import pandas as pd
-import geopandas as gpd
 from vgrid.utils.geometry import check_predicate, shortest_point_distance, shortest_polyline_distance, shortest_polygon_distance
-import math
-# Import isea4t_metrics locally to avoid circular import
 from vgrid.utils.io import validate_isea4t_resolution, process_input_data_vector, convert_to_output_format
 def is_windows():
     return platform.system() == "Windows"
@@ -112,9 +108,7 @@ def polyline2isea4t(
         bounding_cell = isea4t_dggs.get_bounding_dggs_cell(bbox_cells)
         bounding_child_cells = get_isea4t_children_cells_within_bbox(
             bounding_cell.get_cell_id(), bounding_box, resolution
-        )
-        if compact:
-            bounding_child_cells = isea4t_compact(bounding_child_cells)
+        )        
         for child in bounding_child_cells:
             isea4t_id = child
             cell_polygon = isea4t2geo(isea4t_id)
@@ -309,7 +303,6 @@ def geometry2isea4t(
                     all_polygons,
                 )
             )
-    import geopandas as gpd
     if isea4t_rows:
         gdf = gpd.GeoDataFrame(isea4t_rows, geometry="geometry", crs="EPSG:4326")
     else:

@@ -11,7 +11,6 @@ import math
 import argparse
 from vgrid.dggs import maidenhead
 import geopandas as gpd
-import pandas as pd
 from tqdm import tqdm
 from vgrid.generator.settings import MAX_CELLS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
@@ -127,7 +126,6 @@ def maidenheadgrid(resolution, bbox=None, output_format=None):
     if resolution not in [1, 2, 3, 4]:
         raise ValueError("Resolution must be in [1, 2, 3, 4]")
 
-    import geopandas as gpd
     if bbox is None:
         bbox = [-180, -90, 180, 90]
         num_cells, _, _ = maidenhead_metrics(resolution)

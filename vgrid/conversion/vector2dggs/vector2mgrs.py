@@ -1,6 +1,5 @@
 import sys
 import argparse
-import json
 from tqdm import tqdm
 import pandas as pd
 import geopandas as gpd

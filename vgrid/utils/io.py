@@ -174,6 +174,8 @@ def convert_to_output_format(gdf, output_format=None, output_name=None):
     if output_format is None:
         return gdf.to_dict(orient="records")
     elif output_format in ["gpd", "geopandas"]:
+        if gdf.crs is None:
+            gdf.set_crs("EPSG:4326", inplace=True)
         return gdf
     elif output_format == "csv":
         if output_name:

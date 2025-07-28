@@ -16,42 +16,13 @@ Dependencies: geopandas, pandas, shapely, vgrid.dggs.tilecode, mercantile, vgrid
 import os
 import argparse
 import geopandas as gpd
-import pandas as pd
 from collections import defaultdict
-from shapely.geometry import Polygon
 
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format
 from vgrid.dggs import mercantile, tilecode
-
-# --- Quadkey Compaction/Expansion Logic ---
-def get_quadkey_resolution(quadkey_id):
-    """Get the resolution of a Quadkey cell ID."""
-    return len(quadkey_id)
-
-def create_quadkey_polygon(quadkey_id):
-    """Create a polygon for a quadkey cell using mercantile bounds."""
-    quadkey_tile = mercantile.quadkey_to_tile(quadkey_id)
-    # Convert matched groups to integers
-    z = quadkey_tile.z
-    x = quadkey_tile.x
-    y = quadkey_tile.y
-
-    # Get the bounds of the tile in (west, south, east, north)
-    bounds = mercantile.bounds(x, y, z)
-    # Create the bounding box coordinates for the polygon
-    min_lat, min_lon = bounds.south, bounds.west
-    max_lat, max_lon = bounds.north, bounds.east
-    cell_polygon = Polygon(
-        [
-            [min_lon, min_lat],  # Bottom-left corner
-            [max_lon, min_lat],  # Bottom-right corner
-            [max_lon, max_lat],  # Top-right corner
-            [min_lon, max_lat],  # Top-left corner
-            [min_lon, min_lat],  # Closing the polygon (same as the first point)
-        ]
-    )
-    return cell_polygon
+from vgrid.dggs.tilecode import quadkey_resolution
+from vgrid.conversion.dggs2geo.quadkey2geo import quadkey2geo   
 
 def quadkey_compact(quadkey_ids):
     """Compact a list of Quadkey cell IDs to their minimal covering set."""
@@ -120,8 +91,8 @@ def quadkeycompact(
     rows = []
     for quadkey_id_compact in quadkey_ids_compact:
         try:
-            cell_polygon = create_quadkey_polygon(quadkey_id_compact)
-            cell_resolution = get_quadkey_resolution(quadkey_id_compact)
+            cell_polygon = quadkey2geo(quadkey_id_compact)
+            cell_resolution = quadkey_resolution(quadkey_id_compact)
             row = graticule_dggs_to_geoseries(
                 "quadkey", quadkey_id_compact, cell_resolution, cell_polygon
             )
@@ -129,7 +100,7 @@ def quadkeycompact(
         except Exception:
             continue
     
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
@@ -245,7 +216,7 @@ def quadkeyexpand(
     rows = []
     for quadkey_id_expand in quadkey_ids_expand:
         try:
-            cell_polygon = create_quadkey_polygon(quadkey_id_expand)
+            cell_polygon = quadkey2geo(quadkey_id_expand)
             cell_resolution = resolution
             row = graticule_dggs_to_geoseries(
                 "quadkey", quadkey_id_expand, cell_resolution, cell_polygon
@@ -254,7 +225,7 @@ def quadkeyexpand(
         except Exception:
             continue
     
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None

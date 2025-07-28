@@ -132,7 +132,6 @@ def generate_grid_within_bbox(resolution, bbox):
                     "isea3h", isea3h_id, resolution, cell_polygon, num_edges
                 )
                 records.append(record)
-            import geopandas as gpd
             return gpd.GeoDataFrame(records, geometry="geometry", crs="EPSG:4326")
 
 
@@ -212,7 +211,6 @@ def isea3hgrid(resolution, bbox=None, output_format=None):
     if resolution < 0 or resolution > 32:
         raise ValueError("Resolution must be in range [0..32]")
 
-    import geopandas as gpd
     if bbox is None:
         bbox = [-180, -90, 180, 90]
         total_cells = 20 * (7 ** resolution)

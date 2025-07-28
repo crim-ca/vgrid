@@ -19,7 +19,6 @@ import argparse
 from math import sqrt
 from tqdm import tqdm
 from shapely.geometry import Polygon, MultiPoint, MultiLineString, MultiPolygon
-import pandas as pd
 import geopandas as gpd
 from vgrid.dggs import tilecode
 from vgrid.dggs import mercantile
@@ -76,7 +75,7 @@ def point2tilecode(
                 break
         else:
             resolution = 29
-    tilecode_features = []
+    tilecode_rows = []
     tilecode_id = tilecode.latlon2tilecode(point.y, point.x, resolution)
     tilecode_cell = mercantile.tile(point.x, point.y, resolution)
     bounds = mercantile.bounds(tilecode_cell)
@@ -92,11 +91,11 @@ def point2tilecode(
                 [min_lon, min_lat],
             ]
         )
-        tilecode_feature = graticule_dggs_to_geoseries("tilecode", tilecode_id, resolution, cell_polygon)
+        tilecode_row = graticule_dggs_to_geoseries("tilecode", tilecode_id, resolution, cell_polygon)
         if include_properties and feature_properties:
-            tilecode_feature.update(feature_properties)
-        tilecode_features.append(tilecode_feature)
-    return tilecode_features
+            tilecode_row.update(feature_properties)
+        tilecode_rows.append(tilecode_row)
+    return tilecode_rows
 
 
 def polyline2tilecode(
@@ -137,7 +136,7 @@ def polyline2tilecode(
                 break
         else:
             resolution = 29
-    tilecode_features = []
+    tilecode_rows = []
     if feature.geom_type in ("LineString"):
         polylines = [feature]
     elif feature.geom_type in ("MultiLineString"):
@@ -175,17 +174,11 @@ def polyline2tilecode(
                     ]
                 )
                 if cell_polygon.intersects(polyline):
-                    tilecode_feature = graticule_dggs_to_geoseries("tilecode", tilecode_id, cell_resolution, cell_polygon)
+                    tilecode_row = graticule_dggs_to_geoseries("tilecode", tilecode_id, cell_resolution, cell_polygon)
                     if feature_properties:
-                        tilecode_feature.update(feature_properties)
-                    tilecode_features.append(tilecode_feature)
-    if compact:
-        # Convert to GeoDataFrame for compact processing
-        gdf = gpd.GeoDataFrame(tilecode_features, geometry="geometry", crs="EPSG:4326")
-        compact_gdf = tilecodecompact(gdf)
-        # Convert back to list of dictionaries
-        tilecode_features = compact_gdf.to_dict(orient="records")
-    return tilecode_features
+                        tilecode_row.update(feature_properties)
+                    tilecode_rows.append(tilecode_row)
+    return tilecode_rows
 
 
 def polygon2tilecode(
@@ -226,7 +219,7 @@ def polygon2tilecode(
                 break
         else:
             resolution = 29
-    tilecode_features = []
+    tilecode_rows = []
     if feature.geom_type in ("Polygon"):
         polygons = [feature]
     elif feature.geom_type in ("MultiPolygon"):
@@ -264,17 +257,11 @@ def polygon2tilecode(
                     ]
                 )
                 if check_predicate(cell_polygon, polygon, predicate):
-                    tilecode_feature = graticule_dggs_to_geoseries("tilecode", tilecode_id, cell_resolution, cell_polygon)
+                    tilecode_row = graticule_dggs_to_geoseries("tilecode", tilecode_id, cell_resolution, cell_polygon)
                     if include_properties and feature_properties:
-                        tilecode_feature.update(feature_properties)
-                    tilecode_features.append(tilecode_feature)
-    if compact:
-        # Convert to GeoDataFrame for compact processing
-        gdf = gpd.GeoDataFrame(tilecode_features, geometry="geometry", crs="EPSG:4326")
-        compact_gdf = tilecodecompact(gdf)
-        # Convert back to list of dictionaries
-        tilecode_features = compact_gdf.to_dict(orient="records")
-    return tilecode_features
+                        tilecode_row.update(feature_properties)
+                    tilecode_rows.append(tilecode_row)   
+    return tilecode_rows
 
 
 def geometry2tilecode(
@@ -343,7 +330,7 @@ def geometry2tilecode(
         if polygons_list:
             all_polygons = MultiPolygon(polygons_list)
 
-    tilecode_features = []
+    tilecode_rows = []
     for i, geom in enumerate(tqdm(geometries, desc="Processing features")):
         if geom is None:
             continue
@@ -351,7 +338,7 @@ def geometry2tilecode(
         if not include_properties:
             props = {}
         if geom.geom_type == "Point":
-            tilecode_features.extend(
+            tilecode_rows.extend(
                 point2tilecode(
                     resolution,
                     geom,
@@ -365,7 +352,7 @@ def geometry2tilecode(
             )
         elif geom.geom_type == "MultiPoint":
             for pt in geom.geoms:
-                tilecode_features.extend(
+                tilecode_rows.extend(
                     point2tilecode(
                         resolution,
                         pt,
@@ -378,7 +365,7 @@ def geometry2tilecode(
                     )
                 )
         elif geom.geom_type in ("LineString", "MultiLineString"):
-            tilecode_features.extend(
+            tilecode_rows.extend(
                 polyline2tilecode(
                     resolution,
                     geom,
@@ -391,7 +378,7 @@ def geometry2tilecode(
                 )
             )
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
-            tilecode_features.extend(
+            tilecode_rows.extend(
                 polygon2tilecode(
                     resolution,
                     geom,
@@ -404,7 +391,7 @@ def geometry2tilecode(
                 )
             )
     # Convert to GeoDataFrame
-    return gpd.GeoDataFrame(tilecode_features, geometry="geometry", crs="EPSG:4326")
+    return gpd.GeoDataFrame(tilecode_rows, geometry="geometry", crs="EPSG:4326")
 
 
 def dataframe2tilecode(
@@ -523,6 +510,9 @@ def vector2tilecode(
         topology,
         include_properties,
     )
+    if compact:
+        result = tilecodecompact(result, tilecode_id="tilecode", output_format="gpd")
+        
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
     if output_format in file_formats:

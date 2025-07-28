@@ -6,10 +6,10 @@ import sys
 import argparse
 from tqdm import tqdm
 from shapely.geometry import Polygon, MultiPoint, MultiLineString, MultiPolygon
-import pandas as pd
 import geopandas as gpd
 from vgrid.dggs import qtm
 from vgrid.conversion.dggscompact.qtmcompact import qtmcompact
+from vgrid.conversion.dggs2geo.qtm2geo import qtm2geo
 from vgrid.utils.geometry import (
     check_predicate,
     shortest_point_distance,
@@ -99,8 +99,7 @@ def point2qtm(
     latitude = point.y
     longitude = point.x
     qtm_id = qtm.latlon_to_qtm_id(latitude, longitude, resolution)
-    facet = qtm.qtm_id_to_facet(qtm_id)
-    cell_polygon = qtm.constructGeometry(facet)
+    cell_polygon = qtm2geo(qtm_id)
     if cell_polygon:
         num_edges = 3
         row = geodesic_dggs_to_geoseries(
@@ -573,17 +572,8 @@ def vector2qtm(
     
     # Apply compaction if requested
     if compact:
-        # If compact is True, we need to handle the output format differently
-        # because qtmcompact returns a list when output_format=None
-        if output_format == "geojson_dict":
-            # For geojson_dict output, we need to get the compacted GeoDataFrame first
-            result = qtmcompact(result, qtm_id="qtm", output_format="gpd")
-        else:
-            result = qtmcompact(result, qtm_id="qtm", output_format=output_format)
-            # If qtmcompact already handled the output format, return the result directly
-            if output_format in ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]:
-                return result
-    
+        result = qtmcompact(result, qtm_id="qtm", output_format="gpd")
+
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
     if output_format in file_formats:

@@ -17,15 +17,13 @@ Key Features:
 
 import sys
 import argparse
-import json
 import math
 from tqdm import tqdm
 from pyproj import Geod
-import pandas as pd
 import geopandas as gpd
 from shapely.geometry import MultiPoint, MultiLineString, MultiPolygon
 from vgrid.dggs import s2
-from vgrid.generator.s2grid import s2_cell_to_polygon
+from vgrid.utils.geometry import s2_cell_to_polygon
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.geometry import (
     check_predicate,
@@ -193,11 +191,7 @@ def polyline2hs2(
             s2.LatLng.from_degrees(max_lat, max_lng),
         )
         covering = coverer.get_covering(region)
-        cell_ids = covering
-        if compact:
-            covering = s2.CellUnion(covering)
-            covering.normalize()
-            cell_ids = covering.cell_ids()
+        cell_ids = covering        
         for cell_id in cell_ids:
             cell_polygon = s2_cell_to_polygon(cell_id)
             if not cell_polygon.intersects(polyline):
@@ -453,8 +447,7 @@ def geometry2s2(
                     include_properties,
                     all_polygons,  # Pass all polygons for topology preservation
                 )
-            )
-    import geopandas as gpd
+            )    
     return gpd.GeoDataFrame(s2_rows, geometry="geometry", crs="EPSG:4326")
 
 

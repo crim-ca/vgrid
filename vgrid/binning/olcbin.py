@@ -6,7 +6,6 @@ from collections import defaultdict, Counter
 from shapely.geometry import Point, Polygon
 from tqdm import tqdm
 from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_value
-from vgrid.utils.geometry import graticule_dggs_to_feature
 from vgrid.conversion.latlon2dggs import latlon2olc
 from vgrid.dggs import olc
 import pandas as pd

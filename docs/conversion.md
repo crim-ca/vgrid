@@ -6,13 +6,11 @@ The conversion module provides comprehensive functions to convert between differ
 
 The conversion module supports multiple types of conversions:
 
-- **CSV to DGGS**: Convert CSV files containing DGGS cell IDs to GeoJSON
 - **Latitude/Longitude to DGGS**: Convert lat/lon coordinates to various DGGS cell IDs
 - **DGGS to GeoJSON**: Convert DGGS cell IDs to GeoJSON features
 - **Vector to DGGS**: Convert vector geometries to DGGS cells
+- **DGGS Compact**: Compact/ Expand DGGS cells
 - **Raster to DGGS**: Convert raster data to DGGS cells
-- **GeoJSON to CSV**: Convert GeoJSON features to CSV format
-- **DGGS Compaction**: Compact DGGS cell collections
 
 ## Supported DGGS Systems
 

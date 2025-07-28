@@ -24,9 +24,9 @@ pip install vgrid --upgrade
 ## Key Features
 
 - **DGGS Conversion:** Convert latlon to DGGS, vector to DGGS, raster to DGGS, CSV to DGGS, compact, expand DGGS.
-- **DGGS Generator:** Generate DGGS at a specfic bounding box and resolution.
-- **DGGS Resampling** Resampling different DGGS.
 - **DGGS Binning:** Aggregate points into DGGS cells, supporting common statistics like count, min, max, and category-based groups.
+
+- **DGGS Generator:** Generate DGGS at a specfic bounding box and resolution.
 
 ## Usage examples
 

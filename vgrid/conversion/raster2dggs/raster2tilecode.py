@@ -4,7 +4,6 @@ Raster to Tilecode DGGS Grid Conversion Module
 
 import os
 import argparse
-import json
 import csv
 import re
 from math import cos, radians
@@ -14,7 +13,6 @@ import rasterio
 from shapely.geometry import Polygon
 from vgrid.dggs import tilecode, mercantile
 from vgrid.stats.tilecodestats import tilecode_metrics
-from vgrid.utils.geometry import graticule_dggs_to_feature
 from vgrid.utils.io import convert_to_output_format
 
 # Optional imports for additional output formats

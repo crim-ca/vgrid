@@ -16,7 +16,6 @@ Dependencies: geopandas, pandas, shapely, vgrid.dggs.qtm, vgrid DGGS.
 import os
 import argparse
 import geopandas as gpd
-import pandas as pd
 from collections import defaultdict
 
 from vgrid.conversion.dggs2geo.qtm2geo import qtm2geo
@@ -105,7 +104,7 @@ def qtmcompact(
         except Exception:
             continue
     
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326")
     
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
@@ -231,7 +230,7 @@ def qtmexpand(
         except Exception:
             continue
     
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326")
     
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None

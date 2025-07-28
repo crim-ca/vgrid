@@ -17,47 +17,12 @@ import os
 import re
 import argparse
 import geopandas as gpd
-import pandas as pd
 from collections import defaultdict
-from shapely.geometry import Polygon
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format
-from vgrid.dggs import mercantile, tilecode
-
-# --- Tilecode Compaction/Expansion Logic ---
-def get_tilecode_resolution(tilecode_id):
-    """Get the resolution of a Tilecode cell ID."""
-    match = re.match(r"z(\d+)x(\d+)y(\d+)", tilecode_id)
-    if not match:
-        raise ValueError("Invalid tilecode format. Expected format: 'zXxYyZ'")
-    return int(match.group(1))
-
-def create_tilecode_polygon(tilecode_id):
-    """Create a polygon for a tilecode cell using mercantile bounds."""
-    match = re.match(r"z(\d+)x(\d+)y(\d+)", tilecode_id)
-    if not match:
-        raise ValueError("Invalid tilecode format. Expected format: 'zXxYyZ'")
-    
-    # Convert matched groups to integers
-    z = int(match.group(1))
-    x = int(match.group(2))
-    y = int(match.group(3))
-    
-    # Get the bounds of the tile in (west, south, east, north)
-    bounds = mercantile.bounds(x, y, z)
-    # Create the bounding box coordinates for the polygon
-    min_lat, min_lon = bounds.south, bounds.west
-    max_lat, max_lon = bounds.north, bounds.east
-    cell_polygon = Polygon(
-        [
-            [min_lon, min_lat],  # Bottom-left corner
-            [max_lon, min_lat],  # Bottom-right corner
-            [max_lon, max_lat],  # Top-right corner
-            [min_lon, max_lat],  # Top-left corner
-            [min_lon, min_lat],  # Closing the polygon (same as the first point)
-        ]
-    )
-    return cell_polygon
+from vgrid.dggs import tilecode
+from vgrid.dggs.tilecode import tilecode_resolution
+from vgrid.conversion.dggs2geo.tilecode2geo import tilecode2geo
 
 def tilecode_compact(tilecode_ids):
     """Compact a list of Tilecode cell IDs to their minimal covering set."""
@@ -129,8 +94,8 @@ def tilecodecompact(
     rows = []
     for tilecode_id_compact in tilecode_ids_compact:
         try:
-            cell_polygon = create_tilecode_polygon(tilecode_id_compact)
-            cell_resolution = get_tilecode_resolution(tilecode_id_compact)
+            cell_polygon = tilecode2geo(tilecode_id_compact)
+            cell_resolution = tilecode_resolution(tilecode_id_compact)
             row = graticule_dggs_to_geoseries(
                 "tilecode", tilecode_id_compact, cell_resolution, cell_polygon
             )
@@ -138,7 +103,7 @@ def tilecodecompact(
         except Exception:
             continue
     
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
@@ -260,7 +225,7 @@ def tilecodeexpand(
     rows = []
     for tilecode_id_expand in tilecode_ids_expand:
         try:
-            cell_polygon = create_tilecode_polygon(tilecode_id_expand)
+            cell_polygon = tilecode2geo(tilecode_id_expand)
             cell_resolution = resolution
             row = graticule_dggs_to_geoseries(
                 "tilecode", tilecode_id_expand, cell_resolution, cell_polygon
@@ -269,7 +234,7 @@ def tilecodeexpand(
         except Exception:
             continue
     
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None

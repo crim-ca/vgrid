@@ -20,7 +20,6 @@ Functions:
 
 import os
 import argparse
-import json
 import csv
 import rasterio
 import numpy as np

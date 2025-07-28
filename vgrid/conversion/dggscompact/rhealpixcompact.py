@@ -13,12 +13,9 @@ returned as Python objects. The main functions are:
 
 Dependencies: geopandas, pandas, shapely, vgrid.dggs.rhealpixdggs, vgrid DGGS.
 """
-import json
 import os
 import argparse
-from shapely.geometry import Polygon
 import geopandas as gpd
-import pandas as pd
 from vgrid.dggs.rhealpixdggs.dggs import WGS84_003 as rhealpix_dggs
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries, rhealpix_cell_to_polygon
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format,validate_rhealpix_resolution
@@ -124,7 +121,7 @@ def rhealpixcompact(
             rows.append(row)
         except Exception:
             continue
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
     if output_format in file_formats:
@@ -231,7 +228,7 @@ def rhealpixexpand(
             rows.append(row)
         except Exception:
             continue
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
     if output_format in file_formats:

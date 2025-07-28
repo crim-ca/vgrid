@@ -11,14 +11,10 @@ returned as Python objects. The main functions are:
 
 Dependencies: geopandas, pandas, shapely, vgrid.dggs.s2, vgrid DGGS.
 """
-import json
 import os
 import argparse
-from shapely.geometry import Polygon
 import geopandas as gpd
-import pandas as pd
 from vgrid.dggs import s2
-from vgrid.utils.antimeridian import fix_polygon
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format, validate_s2_resolution
 from vgrid.conversion.dggs2geo.s22geo import s22geo     
@@ -67,7 +63,7 @@ def s2compact(
             rows.append(row)
         except Exception:
             continue
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
 
     # If output_format is file-based, set output_name as just the filename in current directory
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
@@ -197,7 +193,7 @@ def s2expand(
             rows.append(row)
         except Exception:
             continue
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
 
     # If output_format is file-based, set output_name as just the filename in current directory
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]

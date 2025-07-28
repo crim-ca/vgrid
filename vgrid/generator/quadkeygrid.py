@@ -3,6 +3,7 @@ Quadkey DGGS Grid Generator Module
 """
 
 import argparse
+import geopandas as gpd
 import json
 from shapely.geometry import shape, Polygon
 from shapely.ops import unary_union
@@ -39,7 +40,6 @@ def generate_grid(resolution, bbox):
                 "quadkey", quadkey_id, resolution, cell_polygon
             )
             quadkey_records.append(quadkey_record)
-    import geopandas as gpd
     return gpd.GeoDataFrame(quadkey_records, geometry="geometry", crs="EPSG:4326")
 
 

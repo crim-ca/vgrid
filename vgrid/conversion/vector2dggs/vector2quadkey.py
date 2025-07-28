@@ -6,11 +6,10 @@ import sys
 import argparse
 from tqdm import tqdm
 from shapely.geometry import Polygon, MultiPoint, MultiLineString, MultiPolygon
-import pandas as pd
 import geopandas as gpd
 from vgrid.dggs import tilecode
 from vgrid.dggs import mercantile
-from vgrid.utils.geometry import graticule_dggs_to_feature, graticule_dggs_to_geoseries
+from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.conversion.dggscompact.quadkeycompact import quadkeycompact
 from vgrid.utils.geometry import (
     check_predicate,
@@ -31,7 +30,6 @@ def point2quadkey(
     topology=False,
     include_properties=True,
     all_points=None,
-    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert a point geometry to a Quadkey grid cell.
@@ -47,7 +45,7 @@ def point2quadkey(
         all_points (list, optional): List of points for topology preservation
 
     Returns:
-        list: List of GeoJSON feature dictionaries representing Quadkey cells containing the point
+        list: List of GeoDataFrame format dictionaries representing Quadkey cells containing the point
     """
     if topology:
         if all_points is None:
@@ -61,7 +59,7 @@ def point2quadkey(
                 break
         else:
             resolution = 29
-    quadkey_features = []
+    quadkey_rows = []
     quadkey_id = tilecode.latlon2quadkey(point.y, point.x, resolution)
     quadkey_cell = mercantile.tile(point.x, point.y, resolution)
     bounds = mercantile.bounds(quadkey_cell)
@@ -77,19 +75,11 @@ def point2quadkey(
                 [min_lon, min_lat],
             ]
         )
-        if as_geoseries:
-            quadkey_feature = graticule_dggs_to_geoseries("quadkey", quadkey_id, resolution, cell_polygon)
-            if feature_properties:
-                quadkey_feature.update(feature_properties)
-            quadkey_features.append(quadkey_feature)
-        else:
-            quadkey_feature = graticule_dggs_to_feature(
-                "quadkey", quadkey_id, resolution, cell_polygon
-            )
-            if feature_properties:
-                quadkey_feature["properties"].update(feature_properties)
-            quadkey_features.append(quadkey_feature)
-    return quadkey_features
+        quadkey_row = graticule_dggs_to_geoseries("quadkey", quadkey_id, resolution, cell_polygon)
+        if include_properties and feature_properties:
+            quadkey_row.update(feature_properties)
+        quadkey_rows.append(quadkey_row)
+    return quadkey_rows
 
 
 def polyline2quadkey(
@@ -101,7 +91,6 @@ def polyline2quadkey(
     topology=False,
     include_properties=True,
     all_polylines=None,
-    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert line geometries (LineString, MultiLineString) to Quadkey grid cells.
@@ -117,7 +106,7 @@ def polyline2quadkey(
         all_polylines (list, optional): List of polylines for topology preservation
 
     Returns:
-        list: List of GeoJSON feature dictionaries representing Quadkey cells intersecting the line
+        list: List of GeoDataFrame format dictionaries representing Quadkey cells intersecting the line
     """
     if topology:
         if all_polylines is None:
@@ -131,7 +120,7 @@ def polyline2quadkey(
                 break
         else:
             resolution = 29
-    quadkey_features = []
+    quadkey_rows = []
     if feature.geom_type in ("LineString"):
         polylines = [feature]
     elif feature.geom_type in ("MultiLineString"):
@@ -158,25 +147,12 @@ def polyline2quadkey(
                     ]
                 )
                 if cell_polygon.intersects(polyline):
-                    if as_geoseries:
-                        quadkey_feature = graticule_dggs_to_geoseries("quadkey", quadkey_id, resolution, cell_polygon)
-                        if feature_properties:
-                            quadkey_feature.update(feature_properties)
-                        quadkey_features.append(quadkey_feature)
-                    else:
-                        quadkey_feature = graticule_dggs_to_feature(
-                            "quadkey", quadkey_id, resolution, cell_polygon
-                        )
-                        if feature_properties:
-                            quadkey_feature["properties"].update(feature_properties)
-                        quadkey_features.append(quadkey_feature)
+                    quadkey_row = graticule_dggs_to_geoseries("quadkey", quadkey_id, resolution, cell_polygon)
+                    if include_properties and feature_properties:
+                        quadkey_row.update(feature_properties)
+                    quadkey_rows.append(quadkey_row)
 
-    quadkey_geojson = {"type": "FeatureCollection", "features": quadkey_features}
-
-    if compact and not as_geoseries:
-        return quadkeycompact(quadkey_geojson)["features"]
-    else:
-        return quadkey_features
+    return quadkey_rows
 
 
 def polygon2quadkey(
@@ -188,7 +164,6 @@ def polygon2quadkey(
     topology=False,
     include_properties=True,
     all_polygons=None,
-    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert polygon geometries (Polygon, MultiPolygon) to Quadkey grid cells.
@@ -204,7 +179,7 @@ def polygon2quadkey(
         all_polygons (list, optional): List of polygons for topology preservation
 
     Returns:
-        list: List of GeoJSON feature dictionaries representing Quadkey cells based on predicate
+        list: List of GeoDataFrame format dictionaries representing Quadkey cells based on predicate
     """
     if topology:
         if all_polygons is None:
@@ -218,7 +193,7 @@ def polygon2quadkey(
                 break
         else:
             resolution = 29
-    quadkey_features = []
+    quadkey_rows = []
     if feature.geom_type in ("Polygon"):
         polygons = [feature]
     elif feature.geom_type in ("MultiPolygon"):
@@ -245,25 +220,12 @@ def polygon2quadkey(
                     ]
                 )
                 if check_predicate(cell_polygon, polygon, predicate):
-                    if as_geoseries:
-                        quadkey_feature = graticule_dggs_to_geoseries("quadkey", quadkey_id, resolution, cell_polygon)
-                        if feature_properties:
-                            quadkey_feature.update(feature_properties)
-                        quadkey_features.append(quadkey_feature)
-                    else:
-                        quadkey_feature = graticule_dggs_to_feature(
-                            "quadkey", quadkey_id, resolution, cell_polygon
-                        )
-                        if feature_properties:
-                            quadkey_feature["properties"].update(feature_properties)
-                        quadkey_features.append(quadkey_feature)
+                    quadkey_row = graticule_dggs_to_geoseries("quadkey", quadkey_id, resolution, cell_polygon)
+                    if include_properties and feature_properties:
+                        quadkey_row.update(feature_properties)
+                    quadkey_rows.append(quadkey_row)
 
-    quadkey_geojson = {"type": "FeatureCollection", "features": quadkey_features}
-
-    if compact and not as_geoseries:
-        return quadkeycompact(quadkey_geojson)["features"]
-    else:
-        return quadkey_features
+    return quadkey_rows
 
 
 def geometry2quadkey(
@@ -274,7 +236,6 @@ def geometry2quadkey(
     compact=False,
     topology=False,
     include_properties=True,
-    as_geoseries=False,  # New flag for GeoDataFrame output
 ):
     """
     Convert a list of geometries to Quadkey grid cells.
@@ -289,7 +250,7 @@ def geometry2quadkey(
         include_properties (bool, optional): Whether to include properties in output
 
     Returns:
-        dict: GeoJSON FeatureCollection with Quadkey grid cells
+        geopandas.GeoDataFrame: GeoDataFrame with Quadkey grid cells
     """
     resolution = validate_quadkey_resolution(resolution)
 
@@ -333,7 +294,7 @@ def geometry2quadkey(
         if polygons_list:
             all_polygons = MultiPolygon(polygons_list)
 
-    quadkey_features = []
+    quadkey_rows = []
     for i, geom in enumerate(tqdm(geometries, desc="Processing features")):
         if geom is None:
             continue
@@ -341,7 +302,7 @@ def geometry2quadkey(
         if not include_properties:
             props = {}
         if geom.geom_type == "Point":
-            quadkey_features.extend(
+            quadkey_rows.extend(
                 point2quadkey(
                     resolution,
                     geom,
@@ -351,12 +312,11 @@ def geometry2quadkey(
                     topology,
                     include_properties,
                     all_points,  # Pass all points for topology preservation
-                    as_geoseries=as_geoseries,
                 )
             )
         elif geom.geom_type == "MultiPoint":
             for pt in geom.geoms:
-                quadkey_features.extend(
+                quadkey_rows.extend(
                     point2quadkey(
                         resolution,
                         pt,
@@ -366,11 +326,10 @@ def geometry2quadkey(
                         topology,
                         include_properties,
                         all_points,  # Pass all points for topology preservation
-                        as_geoseries=as_geoseries,
                     )
                 )
         elif geom.geom_type in ("LineString", "MultiLineString"):
-            quadkey_features.extend(
+            quadkey_rows.extend(
                 polyline2quadkey(
                     resolution,
                     geom,
@@ -380,11 +339,10 @@ def geometry2quadkey(
                     topology,
                     include_properties,
                     all_polylines,  # Pass all polylines for topology preservation
-                    as_geoseries=as_geoseries,
                 )
             )
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
-            quadkey_features.extend(
+            quadkey_rows.extend(
                 polygon2quadkey(
                     resolution,
                     geom,
@@ -394,13 +352,10 @@ def geometry2quadkey(
                     topology,
                     include_properties,
                     all_polygons=all_polygons,  # Pass all polygons for topology preservation
-                    as_geoseries=as_geoseries,
                 )
             )
-    if as_geoseries:
-        import geopandas as gpd
-        return gpd.GeoDataFrame(quadkey_features, geometry="geometry", crs="EPSG:4326")
-    return {"type": "FeatureCollection", "features": quadkey_features}
+    # Convert to GeoDataFrame
+    return gpd.GeoDataFrame(quadkey_rows, geometry="geometry", crs="EPSG:4326")
 
 
 def dataframe2quadkey(
@@ -423,7 +378,7 @@ def dataframe2quadkey(
         include_properties (bool, optional): Whether to include properties in output
 
     Returns:
-        dict: GeoJSON FeatureCollection with Quadkey grid cells
+        geopandas.GeoDataFrame: GeoDataFrame with Quadkey grid cells
     """
     geometries = []
     properties_list = []
@@ -467,7 +422,7 @@ def geodataframe2quadkey(
         include_properties (bool, optional): Whether to include properties in output
 
     Returns:
-        dict: GeoJSON FeatureCollection with Quadkey grid cells
+        geopandas.GeoDataFrame: GeoDataFrame with Quadkey grid cells
     """
     geometries = []
     properties_list = []
@@ -505,12 +460,12 @@ def vector2quadkey(
     If output_format is a file-based format (csv, geojson, shapefile, gpkg, parquet, geoparquet),
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
+    The internal processing always uses GeoDataFrame format for consistency.
     """
     import os
     gdf = process_input_data_vector(data, **kwargs)
     geometries = list(gdf.geometry)
     properties_list = [row.drop(labels=["geometry"]).to_dict() for idx, row in gdf.iterrows()]
-    as_geoseries = output_format in ["gpd", "geopandas"]
     result = geometry2quadkey(
         geometries,
         resolution,
@@ -519,8 +474,10 @@ def vector2quadkey(
         compact,
         topology,
         include_properties,
-        as_geoseries=as_geoseries,
     )
+    if compact:
+        result = quadkeycompact(result, quadkey_id="quadkey", output_format="gpd")
+        
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
     if output_format in file_formats:
@@ -584,7 +541,7 @@ def vector2quadkey_cli():
         "--output_format",
         default="geojson",
         choices=["geojson", "geojson_dict", "gpkg", "parquet", "csv", "shapefile", "gpd", "geopandas", None],
-        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts, 'gpd' or 'geopandas' for GeoDataFrame.",
+        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for GeoDataFrame, 'gpd' or 'geopandas' for GeoDataFrame.",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
@@ -627,7 +584,9 @@ def vector2quadkey_cli():
         elif args.output_format == "geojson_dict":
             print(f"GeoJSON dict generated with {len(result['features'])} features.")
         elif args.output_format is None:
-            print(f"List of {len(result)} Quadkey cell dicts returned.")
+            print(f"GeoDataFrame with {len(result)} Quadkey cells returned.")
+        elif args.output_format in ["gpd", "geopandas"]:
+            print(f"GeoDataFrame with {len(result)} Quadkey cells returned.")
         elif output_name:
             print(f"Output saved to {output_name}")
     except Exception as e:

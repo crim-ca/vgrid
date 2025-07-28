@@ -1,34 +1,31 @@
-from .isea4tcompact import (
-    isea4tcompact,
-    isea4tcompact_cli,
-    isea4texpand,
-    isea4texpand_cli,
-)
+"""
+DGGS Compact and Expand functions.
 
-from .isea3hcompact import (
-    isea3hcompact,
-    isea3hcompact_cli,
-    isea3hexpand,
-    isea3hexpand_cli,
-)
+This submodule provides functions to compact and expand various discrete global grid systems (DGGS).
+"""
 
-from .easecompact import (
-    easecompact,
-    easecompact_cli,
-    easeexpand,
-    easeexpand_cli,
-)
+from .h3compact import h3compact, h3expand
+from .s2compact import s2compact, s2expand
+from .rhealpixcompact import rhealpixcompact, rhealpixexpand
+from .isea4tcompact import isea4tcompact, isea4texpand
+from .isea3hcompact import isea3hcompact, isea3hexpand
+from .easecompact import easecompact, easeexpand
+from .qtmcompact import qtmcompact, qtmexpand
+from .olccompact import olccompact
+from .geohashcompact import geohashcompact, geohashexpand
+from .tilecodecompact import tilecodecompact, tilecodeexpand
+from .quadkeycompact import quadkeycompact, quadkeyexpand
 
-from .qtmcompact import (
-    qtmcompact,
-    qtmcompact_cli,
-    qtmexpand,
-    qtmexpand_cli,
-)
-
-from .olccompact import (
-    olccompact,
-    olccompact_cli,
-    olcexpand,
-    olcexpand_cli,
-)
+__all__ = [
+    'h3compact', 'h3expand',
+    's2compact', 's2expand',
+    'rhealpixcompact', 'rhealpixexpand',
+    'isea4tcompact', 'isea4texpand',
+    'isea3hcompact', 'isea3hexpand',
+    'easecompact', 'easeexpand',
+    'qtmcompact', 'qtmexpand',
+    'olccompact',
+    'geohashcompact', 'geohashexpand',
+    'tilecodecompact', 'tilecodeexpand',
+    'quadkeycompact', 'quadkeyexpand'
+]

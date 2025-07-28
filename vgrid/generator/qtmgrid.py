@@ -1,5 +1,6 @@
 from shapely.geometry import shape, Polygon
 import argparse
+import geopandas as gpd
 import json
 from vgrid.dggs import qtm
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
@@ -74,7 +75,6 @@ def generate_grid(resolution):
                             "qtm", qtm_id, resolution, subfacet_geom, num_edges
                         )
                         qtm_rows.append(row)
-    import geopandas as gpd
     return gpd.GeoDataFrame(qtm_rows, geometry="geometry", crs="EPSG:4326")
 
 
@@ -132,7 +132,6 @@ def generate_grid_within_bbox(resolution, bbox):
                                 "qtm", qtm_id, resolution, subfacet_geom, num_edges
                             )
                             qtm_rows.append(row)
-    import geopandas as gpd
     return gpd.GeoDataFrame(qtm_rows, geometry="geometry", crs="EPSG:4326")
 
 
@@ -185,7 +184,6 @@ def generate_grid_resample(resolution, geojson_features):
                                 "qtm", qtm_id, resolution, subfacet_geom, num_edges
                             )
                             qtm_rows.append(row)
-    import geopandas as gpd
     return gpd.GeoDataFrame(qtm_rows, geometry="geometry", crs="EPSG:4326")
 
 

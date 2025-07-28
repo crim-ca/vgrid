@@ -3,6 +3,7 @@ EASE DGGS Grid Generator Module
 """
 import argparse
 import json
+import geopandas as gpd
 from shapely.geometry import Polygon, box
 from tqdm import tqdm
 from vgrid.dggs.easedggs.constants import grid_spec, ease_crs, geo_crs, levels_specs
@@ -95,7 +96,6 @@ def generate_grid(resolution):
                 "ease", str(cell), resolution, cell_polygon, num_edges
             )
             ease_rows.append(row)
-    import geopandas as gpd
     return gpd.GeoDataFrame(ease_rows, geometry="geometry", crs="EPSG:4326")
 
 
@@ -128,7 +128,6 @@ def generate_grid_within_bbox(resolution, bbox):
                     "ease", str(cell), resolution, cell_polygon, num_edges
                 )
                 ease_rows.append(row)
-    import geopandas as gpd
     return gpd.GeoDataFrame(ease_rows, geometry="geometry", crs="EPSG:4326")
 
 

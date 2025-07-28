@@ -1,6 +1,5 @@
 import os
 import argparse
-import json
 import csv
 from tqdm import tqdm
 import rasterio

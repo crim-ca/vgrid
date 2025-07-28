@@ -17,7 +17,6 @@ import os
 import argparse
 import platform
 import geopandas as gpd
-import pandas as pd
 
 if platform.system() == "Windows":
     from vgrid.dggs.eaggr.eaggr import Eaggr
@@ -122,7 +121,7 @@ def isea4tcompact(
             rows.append(row)
         except Exception:
             continue
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     ouput_name = None
     if output_format in file_formats:
@@ -230,7 +229,7 @@ def isea4texpand(
             rows.append(row)
         except Exception:
             continue
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     ouput_name = None
     if output_format in file_formats:

@@ -15,10 +15,8 @@ Dependencies: geopandas, pandas, shapely, h3, vgrid DGGS.
 """
 import os
 import argparse
-from shapely.geometry import Polygon
 import geopandas as gpd
 import h3
-from vgrid.generator.h3grid import fix_h3_antimeridian_cells
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format, validate_h3_resolution
 from vgrid.conversion.dggs2geo.h32geo import h32geo     
@@ -62,7 +60,7 @@ def h3compact(
             rows.append(row)
         except Exception:
             continue
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
 
     # If output_format is file-based, set ouput_name as just the filename in current directory
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
@@ -182,7 +180,7 @@ def h3expand(
             rows.append(row)
         except Exception:
             continue
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry")
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
 
     # If output_format is file-based, set ouput_name as just the filename in current directory
     file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
