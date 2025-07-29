@@ -75,7 +75,8 @@ def olc2geojson(olc_ids):
     for olc_id in olc_ids:
         try:
             cell_polygon = olc2geo(olc_id)
-            resolution = len(olc_id)
+            coord = olc.decode(olc_id) 
+            resolution = coord.codeLength
             olc_feature = graticule_dggs_to_feature(
                 "olc", olc_id, resolution, cell_polygon
             )
