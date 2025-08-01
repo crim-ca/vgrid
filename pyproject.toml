@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "vgrid"
-version = "1.3.17"
+version = "1.3.18"
 description = "Vgrid - DGGS and Cell-based Geocoding Utilites"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -18,7 +18,8 @@ dependencies = [
     "tqdm>=4.66.2,<4.68.0",
     "protobuf~=5.26.1",
     "pyclipper~=1.3.0",
-    "h3>=4.1.1,<4.4.0",
+    "h3~=4.1.1",
+    "pya5~=0.4.1",
     "geopandas",
     "scipy",
     "future",
@@ -28,13 +29,14 @@ dependencies = [
     "gdown",
     "fiona",
     "pyproj",
-    "pyarrow"
+    "pyarrow",
 ]
 
 [project.scripts]
 # Latlon to DGGS Cell
 latlon2h3 = "vgrid.conversion.latlon2dggs:latlon2h3_cli"
 latlon2s2 = "vgrid.conversion.latlon2dggs:latlon2s2_cli"
+latlon2a5 = "vgrid.conversion.latlon2dggs:latlon2a5_cli"
 latlon2rhealpix = "vgrid.conversion.latlon2dggs:latlon2rhealpix_cli"
 latlon2isea4t = "vgrid.conversion.latlon2dggs:latlon2isea4t_cli"
 latlon2isea3h = "vgrid.conversion.latlon2dggs:latlon2isea3h_cli"
@@ -54,6 +56,7 @@ latlon2gars = "vgrid.conversion.latlon2dggs:latlon2gars_cli"
 # DGGS IDs to Shapely geometry
 h32geo = "vgrid.conversion.dggs2geo.h32geo:h32geo_cli"
 s22geo = "vgrid.conversion.dggs2geo.s22geo:s22geo_cli"
+a52geo = "vgrid.conversion.dggs2geo.a52geo:a52geo_cli"
 rhealpix2geo = "vgrid.conversion.dggs2geo.rhealpix2geo:rhealpix2geo_cli"
 isea4t2geo = "vgrid.conversion.dggs2geo.isea4t2geo:isea4t2geo_cli"
 isea3h2geo = "vgrid.conversion.dggs2geo.isea3h2geo:isea3h2geo_cli"
@@ -71,6 +74,7 @@ gars2geo = "vgrid.conversion.dggs2geo:gars2geo_cli"
 # DGGS IDs to GeoJSON
 h32geojson = "vgrid.conversion.dggs2geo.h32geo:h32geojson_cli"
 s22geojson = "vgrid.conversion.dggs2geo.s22geo:s22geojson_cli"
+a52geojson = "vgrid.conversion.dggs2geo.a52geo:a52geojson_cli"
 rhealpix2geojson = "vgrid.conversion.dggs2geo.rhealpix2geo:rhealpix2geojson_cli"
 isea4t2geojson = "vgrid.conversion.dggs2geo.isea4t2geo:isea4t2geojson_cli"
 isea3h2geojson = "vgrid.conversion.dggs2geo.isea3h2geo:isea3h2geojson_cli"
@@ -89,6 +93,7 @@ gars2geojson = "vgrid.conversion.dggs2geo.gars2geo:gars2geojson_cli"
 # Vector to DGGS
 vector2h3 = "vgrid.conversion.vector2dggs.vector2h3:vector2h3_cli"
 vector2s2 = "vgrid.conversion.vector2dggs.vector2s2:vector2s2_cli"
+vector2a5 = "vgrid.conversion.vector2dggs.vector2a5:vector2a5_cli"
 vector2rhealpix = "vgrid.conversion.vector2dggs.vector2rhealpix:vector2rhealpix_cli"
 vector2isea4t = "vgrid.conversion.vector2dggs.vector2isea4t:vector2isea4t_cli"
 vector2isea3h = "vgrid.conversion.vector2dggs.vector2isea3h:vector2isea3h_cli"
@@ -105,6 +110,8 @@ h3compact = "vgrid.conversion.dggscompact.h3compact:h3compact_cli"
 h3expand = "vgrid.conversion.dggscompact.h3compact:h3expand_cli"
 s2compact = "vgrid.conversion.dggscompact.s2compact:s2compact_cli"
 s2expand = "vgrid.conversion.dggscompact.s2compact:s2expand_cli"
+a5compact = "vgrid.conversion.dggscompact.a5compact:a5compact_cli"
+a5expand = "vgrid.conversion.dggscompact.a5compact:a5expand_cli"
 rhealpixcompact = "vgrid.conversion.dggscompact.rhealpixcompact:rhealpixcompact_cli"
 rhealpixexpand = "vgrid.conversion.dggscompact.rhealpixcompact:rhealpixexpand_cli"
 isea4tcompact = "vgrid.conversion.dggscompact.isea4tcompact:isea4tcompact_cli"
@@ -124,6 +131,19 @@ tilecodeexpand = "vgrid.conversion.dggscompact.tilecodecompact:tilecodeexpand_cl
 quadkeycompact = "vgrid.conversion.dggscompact.quadkeycompact:quadkeycompact_cli"
 quadkeyexpand = "vgrid.conversion.dggscompact.quadkeycompact:quadkeyexpand_cli"
 
+# Data binning
+h3bin = "vgrid.binning.h3bin:h3bin_cli"
+s2bin = "vgrid.binning.s2bin:s2bin_cli"
+a5bin = "vgrid.binning.a5bin:a5bin_cli"
+rhealpixbin = "vgrid.binning.rhealpixbin:rhealpixbin_cli"
+isea4tbin = "vgrid.binning.isea4tbin:isea4tbin_cli"
+qtmbin = "vgrid.binning.qtmbin:qtmbin_cli"
+olcbin = "vgrid.binning.olcbin:olcbin_cli"
+geohashbin = "vgrid.binning.geohashbin:geohashbin_cli"
+tilecodebin = "vgrid.binning.tilecodebin:tilecodebin_cli"
+quadkeybin = "vgrid.binning.quadkeybin:quadkeybin_cli"
+polygonbin = "vgrid.binning.polygonbin:polygonbin_cli"
+
 # Raster to DGGS
 raster2h3 = "vgrid.conversion.raster2dggs.raster2h3:raster2h3_cli"
 raster2s2 = "vgrid.conversion.raster2dggs.raster2s2:raster2s2_cli"
@@ -135,21 +155,10 @@ raster2geohash = "vgrid.conversion.raster2dggs.raster2geohash:raster2geohash_cli
 raster2tilecode = "vgrid.conversion.raster2dggs.raster2tilecode:raster2tilecode_cli"
 raster2quadkey = "vgrid.conversion.raster2dggs.raster2quadkey:raster2quadkey_cli"
 
-# Data binning
-h3bin = "vgrid.binning.h3bin:h3bin_cli"
-s2bin = "vgrid.binning.s2bin:s2bin_cli"
-rhealpixbin = "vgrid.binning.rhealpixbin:rhealpixbin_cli"
-isea4tbin = "vgrid.binning.isea4tbin:isea4tbin_cli"
-qtmbin = "vgrid.binning.qtmbin:qtmbin_cli"
-olcbin = "vgrid.binning.olcbin:olcbin_cli"
-geohashbin = "vgrid.binning.geohashbin:geohashbin_cli"
-tilecodebin = "vgrid.binning.tilecodebin:tilecodebin_cli"
-quadkeybin = "vgrid.binning.quadkeybin:quadkeybin_cli"
-polygonbin = "vgrid.binning.polygonbin:polygonbin_cli"
-
 # DGGS Generator
 h3grid = "vgrid.generator.h3grid:h3grid_cli"
 s2grid = "vgrid.generator.s2grid:s2grid_cli"
+a5grid = "vgrid.generator.a5grid:a5grid_cli"
 rhealpixgrid = "vgrid.generator.rhealpixgrid:rhealpixgrid_cli"
 isea4tgrid = "vgrid.generator.isea4tgrid:isea4tgrid_cli"
 isea3hgrid = "vgrid.generator.isea3hgrid:isea3hgrid_cli"
@@ -177,6 +186,7 @@ rhombic_icosahedron = "vgrid.generator.polyhedra.rhombic_icosahedron:main"
 # DGGS Stats
 h3stats = "vgrid.stats.h3stats:h3stats_cli"
 s2stats = "vgrid.stats.s2stats:s2stats_cli"
+a5stats = "vgrid.stats.a5stats:a5stats_cli"
 rhealpixstats = "vgrid.stats.rhealpixstats:rhealpixstats_cli"
 isea4tstats = "vgrid.stats.isea4tstats:isea4tstats_cli"
 isea3hstats = "vgrid.stats.isea3hstats:isea3hstats_cli"

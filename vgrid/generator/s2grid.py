@@ -17,7 +17,6 @@ from shapely.geometry import shape, Polygon
 from shapely.ops import unary_union
 import geopandas as gpd
 from tqdm import tqdm
-from vgrid.utils.antimeridian import fix_polygon
 from vgrid.generator.settings import MAX_CELLS
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.dggs import s2
@@ -147,7 +146,6 @@ def s2grid(resolution, bbox=None, output_format=None):
         geojson = gdf.__geo_interface__
         with open(output_name, "w", encoding="utf-8") as f:
             json.dump(geojson, f, indent=2)
-        print(f"Output file saved as: {output_name}")
         return output_name
     elif output_format == "csv":
         output_name = base_name + ".csv"
@@ -166,10 +164,7 @@ def s2grid(resolution, bbox=None, output_format=None):
 
 
 def s2grid_cli():
-    """
-    Command-line interface for S2 DGGS grid generation.
-    """
-    # Parse command-line arguments
+    """CLI interface for generating S2 grid."""
     parser = argparse.ArgumentParser(description="Generate S2 DGGS.")
     parser.add_argument(
         "-r", "--resolution", type=int, required=True, help="Resolution [0..30]"
@@ -189,32 +184,31 @@ def s2grid_cli():
         default=None,
         help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of S2 IDs)",
     )
-    parser.add_argument(
-        "-o", "--output", type=str, help="Output file path (optional)", default=None
-    )
     args = parser.parse_args()
+    # Ensure Python None, not string 'None'
     if args.output_format == "None":
         args.output_format = None
-    resolution = args.resolution
-    bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
-    if resolution < 0 or resolution > 30:
-        print("Please select a resolution in [0..30] range and try again ")
-        return
-    gdf = generate_grid(resolution, bbox)
     try:
-        result = convert_to_output_format(gdf, args.output_format, args.output)
+        result = s2grid(args.resolution, args.bbox, args.output_format)
         if result is None:
             return
         if args.output_format is None:
+            # Print the entire Python list of S2 IDs at once
             print(result)
         elif args.output_format in ["geo", "gpd"]:
             print(result)
-        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+        elif args.output_format in [
+            "csv",
+            "parquet",
+            "gpkg",
+            "shapefile",
+            "geojson",
+        ] and isinstance(result, str):
             print(f"Output saved as {result}")
         elif args.output_format == "geojson" and isinstance(result, dict):
             print(json.dumps(result, indent=2))
         else:
-            print(f"Output saved as {args.output}")
+            print(f"Output saved in current directory.")
     except ValueError as e:
         print(f"Error: {str(e)}")
         return

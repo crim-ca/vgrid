@@ -9,6 +9,7 @@ and data categorization.
 # Import all binning functions
 from .h3bin import h3bin, h3_bin
 from .s2bin import s2bin, s2_bin
+from .a5bin import a5bin, a5_bin
 from .rhealpixbin import rhealpixbin, rhealpix_bin
 from .isea4tbin import isea4tbin, isea4t_bin
 from .qtmbin import qtmbin, qtm_bin
@@ -25,6 +26,7 @@ __all__ = [
     # Main binning functions
     'h3bin', 'h3_bin',
     's2bin', 's2_bin',
+    'a5bin', 'a5_bin',
     'rhealpixbin', 'rhealpix_bin',
     'isea4tbin', 'isea4t_bin',
     'qtmbin', 'qtm_bin',

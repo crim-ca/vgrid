@@ -235,7 +235,7 @@ def s2expand_cli():
         required=True,
         help="Target S2 resolution to expand to (must be greater than input cells)",
     )
-    parser.add_argument("-cellid", "--cellid", type=str, help="S2 ID field")
+    parser.add_argument("-cellid", "--cellid", type=str, help="S2 Token field")
     parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
 
     args = parser.parse_args()

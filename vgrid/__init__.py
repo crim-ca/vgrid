@@ -26,37 +26,37 @@ from . import stats
 
 # Import key functions from each module for easy access
 from .binning import (
-    h3bin, s2bin, rhealpixbin, isea4tbin, qtmbin, olcbin, geohashbin,
+    h3bin, s2bin, a5bin, rhealpixbin, isea4tbin, qtmbin, olcbin, geohashbin,
     tilecodebin, quadkeybin, polygonbin
 )
 
 from .conversion import (
-    latlon2h3, latlon2s2, latlon2rhealpix, latlon2isea4t, latlon2isea3h,
+    latlon2h3, latlon2s2, latlon2a5, latlon2rhealpix, latlon2isea4t, latlon2isea3h,
     latlon2dggrid, latlon2ease, latlon2qtm, latlon2olc, latlon2geohash,
     latlon2georef, latlon2mgrs, latlon2tilecode, latlon2quadkey,
     latlon2maidenhead, latlon2gars,
     # Compact functions
-    h3compact, h3expand, s2compact, s2expand, rhealpixcompact, rhealpixexpand,
+    h3compact, h3expand, s2compact, s2expand, a5compact, a5expand, rhealpixcompact, rhealpixexpand,
     isea4tcompact, isea4texpand, isea3hcompact, isea3hexpand, easecompact,
     easeexpand, qtmcompact, qtmexpand, olccompact, geohashcompact,
     geohashexpand, tilecodecompact, tilecodeexpand, quadkeycompact,
     quadkeyexpand,
     # Vector conversions
-    vector2h3, vector2s2, vector2rhealpix, vector2isea3h,
+    vector2h3, vector2s2, vector2a5, vector2rhealpix, vector2isea3h,
     vector2ease, vector2qtm, vector2olc, vector2geohash,
     vector2mgrs, vector2tilecode, vector2quadkey,
     # Raster conversions
-    raster2h3, raster2s2, raster2rhealpix, raster2isea4t, raster2qtm,
+    raster2h3, raster2s2, raster2a5, raster2rhealpix, raster2isea4t, raster2qtm,
     raster2olc, raster2geohash, raster2tilecode, raster2quadkey
 )
 
 from .generator import (
-    h3grid, s2grid, rhealpixgrid, easegrid, qtmgrid, olcgrid, geohashgrid,
+    h3grid, s2grid, a5grid, rhealpixgrid, easegrid, qtmgrid, olcgrid, geohashgrid,
     georefgrid, mgrsgrid, tilecodegrid, quadkeygrid, maidenheadgrid, garsgrid
 )
 
 from .stats import (
-    h3stats, s2_metrics, s2stats, rhealpix_metrics, rhealpixstats,
+    h3stats, s2_metrics, s2stats, a5_metrics, a5stats, rhealpix_metrics, rhealpixstats,
     easestats, qtm_metrics, qtmstats, olc_metrics, olcstats,
     geohash_metrics, geohashstats, georef_metrics, georefstats,
     mgrs_metrics, mgrsstats, tilecode_metrics, tilecodestats,
@@ -70,28 +70,28 @@ __all__ = [
     # Main modules
     'binning', 'conversion', 'correction', 'dggs', 'generator', 'stats', 'utils',
     # Binning functions
-    'h3bin', 's2bin', 'rhealpixbin', 'isea4tbin', 'qtmbin', 'olcbin', 'geohashbin',
+    'h3bin', 's2bin', 'a5bin', 'rhealpixbin', 'isea4tbin', 'qtmbin', 'olcbin', 'geohashbin',
     'tilecodebin', 'quadkeybin', 'polygonbin',
     # Conversion functions
-    'latlon2h3', 'latlon2s2', 'latlon2rhealpix', 'latlon2isea4t', 'latlon2isea3h',
+    'latlon2h3', 'latlon2s2', 'latlon2a5', 'latlon2rhealpix', 'latlon2isea4t', 'latlon2isea3h',
     'latlon2dggrid', 'latlon2ease', 'latlon2qtm', 'latlon2olc', 'latlon2geohash',
     'latlon2georef', 'latlon2mgrs', 'latlon2tilecode', 'latlon2quadkey',
     'latlon2maidenhead', 'latlon2gars',
-    'h3compact', 'h3expand', 's2compact', 's2expand', 'rhealpixcompact', 'rhealpixexpand',
+    'h3compact', 'h3expand', 's2compact', 's2expand', 'a5compact', 'a5expand', 'rhealpixcompact', 'rhealpixexpand',
     'isea4tcompact', 'isea4texpand', 'isea3hcompact', 'isea3hexpand', 'easecompact',
     'easeexpand', 'qtmcompact', 'qtmexpand', 'olccompact', 'geohashcompact',
     'geohashexpand', 'tilecodecompact', 'tilecodeexpand', 'quadkeycompact',
     'quadkeyexpand',
-    'vector2h3', 'vector2s2', 'vector2rhealpix', 'vector2isea3h',
+    'vector2h3', 'vector2s2', 'vector2a5', 'vector2rhealpix', 'vector2isea3h',
     'vector2ease', 'vector2qtm', 'vector2olc', 'vector2geohash',
     'vector2mgrs', 'vector2tilecode', 'vector2quadkey', 
-    'raster2h3', 'raster2s2', 'raster2rhealpix', 'raster2isea4t', 'raster2qtm',
+    'raster2h3', 'raster2s2', 'raster2a5', 'raster2rhealpix', 'raster2isea4t', 'raster2qtm',
     'raster2olc', 'raster2geohash', 'raster2tilecode', 'raster2quadkey',
     # Generator functions
-    'h3grid', 's2grid', 'rhealpixgrid', 'easegrid', 'qtmgrid', 'olcgrid', 'geohashgrid',
+    'h3grid', 's2grid', 'a5grid', 'rhealpixgrid', 'easegrid', 'qtmgrid', 'olcgrid', 'geohashgrid',
     'georefgrid', 'mgrsgrid', 'tilecodegrid', 'quadkeygrid', 'maidenheadgrid', 'garsgrid',
     # Stats functions
-    'h3stats', 's2_metrics', 's2stats', 'rhealpix_metrics', 'rhealpixstats',
+    'h3stats', 's2_metrics', 's2stats', 'a5_metrics', 'a5stats', 'rhealpix_metrics', 'rhealpixstats',
     'easestats', 'qtm_metrics', 'qtmstats', 'olc_metrics', 'olcstats',
     'geohash_metrics', 'geohashstats', 'georef_metrics', 'georefstats',
     'mgrs_metrics', 'mgrsstats', 'tilecode_metrics', 'tilecodestats',

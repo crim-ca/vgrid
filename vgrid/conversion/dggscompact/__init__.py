@@ -4,6 +4,7 @@ DGGS Compact and Expand functions.
 This submodule provides functions to compact and expand various discrete global grid systems (DGGS).
 """
 
+from .a5compact import a5compact, a5expand
 from .h3compact import h3compact, h3expand
 from .s2compact import s2compact, s2expand
 from .rhealpixcompact import rhealpixcompact, rhealpixexpand
@@ -17,6 +18,7 @@ from .tilecodecompact import tilecodecompact, tilecodeexpand
 from .quadkeycompact import quadkeycompact, quadkeyexpand
 
 __all__ = [
+    'a5compact', 'a5expand',
     'h3compact', 'h3expand',
     's2compact', 's2expand',
     'rhealpixcompact', 'rhealpixexpand',
