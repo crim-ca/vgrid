@@ -10,7 +10,7 @@
 0. Introducing the vgrid Python package ([notebook](https://vgrid.gishub.vn/notebooks/00_intro))
 1. Working with H3 ([notebook](https://vgrid.gishub.vn/notebooks/01_h3))
 2. Working with S2 ([notebook](https://vgrid.gishub.vn/notebooks/02_s2))
-3. Working wit A5 ([notebook](https://vgrid.gishub.vn/notebooks/03_a5))
+3. Working with A5 ([notebook](https://vgrid.gishub.vn/notebooks/03_a5))
 4. Working with rHEALPix ([notebook](https://vgrid.gishub.vn/notebooks/04_rhealpix))
 5. Working with ISEA4T ([notebook](https://vgrid.gishub.vn/notebooks/05_isea4t))
 6. Working with ISEA3H ([notebook](https://vgrid.gishub.vn/notebooks/06_isea43h))
