@@ -72,7 +72,6 @@ def generate_grid(resolution, output_format=None):
                 geojson = gdf.__geo_interface__
                 with open(output_name, "w", encoding="utf-8") as f:
                     json.dump(geojson, f, indent=2)
-                print(f"Output file saved as: {output_name}")
                 return output_name
             elif output_format == "csv":
                 output_name = base_name + ".csv"
@@ -133,7 +132,6 @@ def generate_grid_within_bbox(resolution, bbox, output_format=None):
                 geojson = gdf.__geo_interface__
                 with open(output_name, "w", encoding="utf-8") as f:
                     json.dump(geojson, f, indent=2)
-                print(f"Output file saved as: {output_name}")
                 return output_name
             elif output_format == "csv":
                 output_name = base_name + ".csv"
@@ -191,7 +189,6 @@ def generate_grid_resample(
             geojson = gdf.__geo_interface__
             with open(output_name, "w", encoding="utf-8") as f:
                 json.dump(geojson, f, indent=2)
-            print(f"Output file saved as: {output_name}")
             return output_name
         elif output_format == "csv":
             output_name = base_name + ".csv"

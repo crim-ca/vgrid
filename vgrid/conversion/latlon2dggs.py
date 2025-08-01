@@ -22,6 +22,18 @@ if platform.system() == "Linux":
     from vgrid.dggs.dggrid4py.dggrid_runner import output_address_types
 
 from shapely import Point
+import a5
+from vgrid.utils.io import  (
+    validate_h3_resolution, 
+    validate_s2_resolution, 
+    validate_a5_resolution, 
+    validate_rhealpix_resolution,
+    validate_isea3h_resolution,
+    validate_isea4t_resolution,
+    validate_ease_resolution,
+    validate_qtm_resolution,
+    validate_olc_resolution,    
+)
 
 from vgrid.dggs.easedggs.dggs.grid_addressing import geos_to_grid_ids
 
@@ -30,13 +42,9 @@ import argparse
 
 def latlon2h3(lat, lon, res=13):
     # res: [0..15]
-    if res < 0 or res > 15:
-        raise ValueError(
-            f"Invalid resolution {res}. Please input a valid resolution in [0..15]."
-        )
+    res = validate_h3_resolution(res)
     h3_id = h3.latlng_to_cell(lat, lon, res)
     return h3_id
-
 
 def latlon2h3_cli():
     """
@@ -52,30 +60,20 @@ def latlon2h3_cli():
     parser.add_argument("res", type=int, help="Input Resolution [0..15]")
     args = parser.parse_args()
 
-    res = args.res
-    if res < 0 or res > 15:
-        print(
-            f"Error: Invalid resolution {res}. Please input a valid resolutions in [0..15]."
-        )
-        return
+    res = validate_h3_resolution(args.res)
 
-    h3_id = latlon2h3(args.lat, args.lon, args.res)
+    h3_id = latlon2h3(args.lat, args.lon, res)
     print(h3_id)
 
 
 def latlon2s2(lat, lon, res=21):
     # res: [0..30]
-    if res < 0 or res > 30:
-        raise ValueError(
-            f"Invalid resolution {res}. Please input a valid resolution in [0..30]."
-        )
+    res = validate_s2_resolution(res)
     lat_lng = s2.LatLng.from_degrees(lat, lon)
-    cell_id = s2.CellId.from_lat_lng(lat_lng)  # return S2 cell at max level 30
-    cell_id = cell_id.parent(res)  # get S2 cell at resolution
-    cell_token = s2.CellId.to_token(
-        cell_id
-    )  # get Cell ID Token, shorter than cell_id.id()
-    return cell_token
+    s2_id = s2.CellId.from_lat_lng(lat_lng)  # return S2 cell at max level 30
+    s2_id = s2_id.parent(res)  # get S2 cell at resolution
+    s2_token = s2.CellId.to_token(s2_id)  # get Cell ID Token, shorter than cell_id.id()
+    return s2_token
 
 
 def latlon2s2_cli():
@@ -92,23 +90,39 @@ def latlon2s2_cli():
     parser.add_argument("res", type=int, help="Input Resolution [0..30]")
     args = parser.parse_args()
 
-    res = args.res
-    if res < 0 or res > 30:
-        print(
-            f"Error: Invalid resolution {res}. Please input a valid resolutions in [0..30]."
-        )
-        return
+    res = validate_s2_resolution(args.res)
+    s2_token = latlon2s2(args.lat, args.lon, res)
+    print(s2_token)
 
-    s2_cell = latlon2s2(args.lat, args.lon, res)
-    print(s2_cell)
 
+def latlon2a5(lat, lon, res=18):
+    res = validate_a5_resolution(res)
+    a5_id = a5.lonlat_to_cell((lon, lat), res)
+    a5_id = a5.bigint_to_hex(a5_id)
+    return a5_id
+
+
+def latlon2a5_cli():
+    """
+    Command-line interface for latlon2a5.
+    """
+    parser = argparse.ArgumentParser(
+        description="Convert Lat, Long to A5 code at a specific Resolution [0..29]. \
+                                     Usage: latlon2a5 <lat> <lon> <res> [0..29]. \
+                                     Ex: latlon2a5 10.775275567242561 106.70679737574993 21"
+    )
+    parser.add_argument("lat", type=float, help="Input Latitude")
+    parser.add_argument("lon", type=float, help="Input Longitude")
+    parser.add_argument("res", type=int, help="Input Resolution [0..29]")
+    args = parser.parse_args()
+
+    res = validate_a5_resolution(args.res)
+
+    a5_cell = latlon2a5(args.lat, args.lon, res)
+    print(a5_cell)
 
 def latlon2rhealpix(lat, lon, res=14):
-    # res: [0..15]
-    if res < 0 or res > 15:
-        raise ValueError(
-            f"Invalid resolution {res}. Please input a valid resolution in [0..15]."
-        )
+    res = validate_rhealpix_resolution(res)
     E = WGS84_ELLIPSOID
     rhealpix_dggs = RHEALPixDGGS(ellipsoid=E, north_square=1, south_square=3, N_side=3)
     point = (lon, lat)

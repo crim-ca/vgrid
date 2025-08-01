@@ -180,7 +180,6 @@ def rhealpixgrid(resolution, bbox=None, output_format=None):
         geojson = gdf.__geo_interface__
         with open(output_name, "w", encoding="utf-8") as f:
             json.dump(geojson, f, indent=2)
-        print(f"Output file saved as: {output_name}")
         return output_name
     elif output_format == "csv":
         output_name = base_name + ".csv"
@@ -199,6 +198,7 @@ def rhealpixgrid(resolution, bbox=None, output_format=None):
 
 
 def rhealpixgrid_cli():
+    """CLI interface for generating rHEALPix grid."""
     parser = argparse.ArgumentParser(description="Generate rHEALPix DGGS.")
     parser.add_argument(
         "-r", "--resolution", type=int, required=True, help="Resolution [0..15]"
@@ -219,32 +219,25 @@ def rhealpixgrid_cli():
         help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of rHEALPix IDs)",
     )
     args = parser.parse_args()
+    # Ensure Python None, not string 'None'
     if args.output_format == "None":
         args.output_format = None
-    resolution = args.resolution
-    if resolution < 0 or resolution > 15:
-        print("Please select a resolution in [0..15] range and try again ")
-        return
-    bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
-    if bbox == [-180, -90, 180, 90]:
-        num_cells = rhealpix_dggs.num_cells(resolution)
-        print(f"Resolution {resolution} will generate {num_cells} cells ")
-        if num_cells > MAX_CELLS:
-            print(f"which exceeds the limit of {MAX_CELLS}.")
-            print("Please select a smaller resolution and try again.")
-            return
-        gdf = generate_grid(resolution)
-    else:
-        gdf = generate_grid_within_bbox(resolution, bbox)
     try:
-        result = rhealpixgrid(resolution, bbox, args.output_format)
+        result = rhealpixgrid(args.resolution, args.bbox, args.output_format)
         if result is None:
             return
         if args.output_format is None:
+            # Print the entire Python list of rHEALPix IDs at once
             print(result)
         elif args.output_format in ["geo", "gpd"]:
             print(result)
-        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+        elif args.output_format in [
+            "csv",
+            "parquet",
+            "gpkg",
+            "shapefile",
+            "geojson",
+        ] and isinstance(result, str):
             print(f"Output saved as {result}")
         elif args.output_format == "geojson" and isinstance(result, dict):
             print(json.dumps(result, indent=2))

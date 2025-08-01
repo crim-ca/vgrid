@@ -8,6 +8,7 @@ The generator module supports the creation of grid systems for multiple DGGS typ
 
 - **H3**: Uber's hexagonal hierarchical geospatial indexing system
 - **S2**: Google's spherical geometry library
+- **A5**: Pentagonal DGGS
 - **RHEALPix**: Equal-area hierarchical triangular mesh
 - **ISEA4T**: Icosahedral Snyder Equal Area Aperture 4 Triangle
 - **ISEA3H**: Icosahedral Snyder Equal Area Aperture 3 Hexagon
@@ -58,7 +59,7 @@ grid_csv = h3grid(8, output_format="csv")
 from vgrid.generator import s2_generate_grid
 
 # Generate S2 grid at resolution 15
-grid = s2_generate_grid(15, [-180, -90, 180, 90])
+grid = s2grid(15, [-180, -90, 180, 90])
 ```
 
 ### Generate RHEALPix Grid

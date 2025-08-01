@@ -253,6 +253,27 @@ def validate_h3_resolution(resolution):
         raise ValueError(f"Resolution must be in range [0..15], got {resolution}")
     return resolution
 
+def validate_a5_resolution(resolution):
+    """
+    Validate that A5 resolution is in the valid range [0..29].
+    Args:
+        resolution: Resolution value to validate
+    Returns:
+        int: Validated resolution value
+    Raises:
+        ValueError: If resolution is not in range [0..29]
+        TypeError: If resolution is not an integer
+    """
+    if not isinstance(resolution, int):
+        raise TypeError(
+            f"Resolution must be an integer, got {type(resolution).__name__}"
+        )
+    if resolution < 0 or resolution > 29:
+        raise ValueError(f"Resolution must be in range [0..29], got {resolution}")
+    return resolution
+
+
+
 def validate_geohash_resolution(resolution):
     """
     Validate that Geohash resolution is in the valid range [1..10] (1=coarsest, 10=finest).

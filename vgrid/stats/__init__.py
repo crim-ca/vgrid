@@ -10,6 +10,7 @@ import platform
 
 from .h3stats import h3stats
 from .s2stats import s2_metrics, s2stats
+from .a5stats import a5_metrics, a5stats
 from .rhealpixstats import rhealpix_metrics, rhealpixstats
 # if platform.system() == "Windows":
     # Temporarily commented out to avoid circular import
@@ -34,6 +35,8 @@ __all__ = [
     'h3stats',
     # S2 statistics
     's2_metrics', 's2stats',
+    # A5 statistics
+    'a5_metrics', 'a5stats',
     # RHEALPix statistics
     'rhealpix_metrics', 'rhealpixstats',
     # ISEA4T statistics - temporarily disabled due to circular import

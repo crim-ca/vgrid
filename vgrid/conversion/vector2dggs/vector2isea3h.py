@@ -37,7 +37,6 @@ if is_windows():
 
 
 def point2isea3h(
-    isea3h_dggs,
     resolution,
     point,
     feature_properties=None,
@@ -51,7 +50,6 @@ def point2isea3h(
     Convert a point geometry to an ISEA3H grid cell.
 
     Args:
-        isea3h_dggs: Eaggr instance for ISEA3H DGGS operations.
         resolution (int): ISEA3H resolution [0..32]
         point (shapely.geometry.Point): Point geometry to convert
         feature_properties (dict, optional): Properties to include in output features
@@ -98,7 +96,6 @@ def point2isea3h(
 
 
 def polyline2isea3h(
-    isea3h_dggs,
     resolution,
     feature,
     feature_properties=None,
@@ -112,7 +109,6 @@ def polyline2isea3h(
     Convert line geometries (LineString, MultiLineString) to ISEA3H grid cells.
 
     Args:
-        isea3h_dggs: Eaggr instance for ISEA3H DGGS operations.
         resolution (int): ISEA3H resolution [0..32]
         feature (shapely.geometry.LineString or shapely.geometry.MultiLineString): Line geometry to convert
         feature_properties (dict, optional): Properties to include in output features
@@ -166,8 +162,6 @@ def polyline2isea3h(
                 isea3h2point = isea3h_dggs.convert_dggs_cell_to_point(isea3h_cell)
                 cell_accuracy = isea3h2point._accuracy
                 cell_resolution = ISEA3H_ACCURACY_RES_DICT.get(cell_accuracy)
-                if cell_resolution != resolution:
-                    continue  # skip cells not at the requested resolution
                 num_edges = 3 if cell_resolution == 0 else 6
                 row = geodesic_dggs_to_geoseries(
                     "isea3h", isea3h_id, cell_resolution, cell_polygon, num_edges
@@ -179,7 +173,6 @@ def polyline2isea3h(
 
 
 def polygon2isea3h(
-    isea3h_dggs,
     resolution,
     feature,
     feature_properties=None,
@@ -249,8 +242,6 @@ def polygon2isea3h(
                 isea3h2point = isea3h_dggs.convert_dggs_cell_to_point(isea3h_cell)
                 cell_accuracy = isea3h2point._accuracy
                 cell_resolution = ISEA3H_ACCURACY_RES_DICT.get(cell_accuracy)
-                if cell_resolution != resolution:
-                    continue  # skip cells not at the requested resolution
                 num_edges = 3 if cell_resolution == 0 else 6
                 row = geodesic_dggs_to_geoseries(
                     "isea3h", isea3h_id, cell_resolution, cell_polygon, num_edges
@@ -343,8 +334,7 @@ def geometry2isea3h(
             props = {}
         if geom.geom_type == "Point":
             isea3h_rows.extend(
-                point2isea3h(
-                    isea3h_dggs,
+                point2isea3h(                   
                     resolution,
                     geom,
                     props,
@@ -359,7 +349,6 @@ def geometry2isea3h(
             for pt in geom.geoms:
                 isea3h_rows.extend(
                     point2isea3h(
-                        isea3h_dggs,
                         resolution,
                         pt,
                         props,
@@ -373,7 +362,6 @@ def geometry2isea3h(
         elif geom.geom_type in ("LineString", "MultiLineString"):
             isea3h_rows.extend(
                 polyline2isea3h(
-                    isea3h_dggs,
                     resolution,
                     geom,
                     props,
@@ -386,8 +374,7 @@ def geometry2isea3h(
             )
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
             isea3h_rows.extend(
-                polygon2isea3h(
-                    isea3h_dggs,
+                polygon2isea3h(                    
                     resolution,
                     geom,
                     props,

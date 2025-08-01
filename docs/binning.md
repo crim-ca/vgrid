@@ -56,6 +56,13 @@ The module supports binning with the following discrete global grid systems:
     options:
       show_source: false
 
+### A5 Binning
+
+::: vgrid.binning.a5bin
+    options:
+      show_source: false
+
+
 ### RHEALPix Binning
 
 ::: vgrid.binning.rhealpixbin
