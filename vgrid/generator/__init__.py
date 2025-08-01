@@ -10,7 +10,7 @@ import platform
 # Main grid generation functions
 from .h3grid import h3grid, generate_grid as h3_generate_grid, generate_grid_within_bbox as h3_generate_grid_within_bbox, generate_grid_resample as h3_generate_grid_resample
 from .s2grid import s2grid, generate_grid as s2_generate_grid, generate_grid_resample as s2_generate_grid_resample
-from .a5grid import a5grid, generate_grid as a5_generate_grid, generate_grid_within_bbox as a5_generate_grid_within_bbox, generate_grid_resample as a5_generate_grid_resample
+from .a5grid import a5grid, generate_grid as a5_generate_grid
 from .rhealpixgrid import rhealpixgrid, generate_grid as rhealpix_generate_grid, generate_grid_within_bbox as rhealpix_generate_grid_within_bbox, generate_grid_resample as rhealpix_generate_grid_resample
 # if platform.system() == "Windows":
 #     from .isea4tgrid import generate_grid as isea4t_generate_grid, generate_grid_within_bbox as isea4t_generate_grid_within_bbox, generate_grid_resample as isea4t_generate_grid_resample
@@ -40,7 +40,7 @@ __all__ = [
     # Grid generation with specific parameters
     'h3_generate_grid', 'h3_generate_grid_within_bbox', 'h3_generate_grid_resample',
     's2_generate_grid', 's2_generate_grid_resample', 
-    'a5_generate_grid', 'a5_generate_grid_within_bbox', 'a5_generate_grid_resample',
+    'a5_generate_grid', 
     'rhealpix_generate_grid', 'rhealpix_generate_grid_within_bbox', 'rhealpix_generate_grid_resample',
     # 'isea4t_generate_grid', 'isea4t_generate_grid_within_bbox', 'isea4t_generate_grid_resample',
     # 'isea3h_generate_grid', 'isea3h_generate_grid_within_bbox', 
