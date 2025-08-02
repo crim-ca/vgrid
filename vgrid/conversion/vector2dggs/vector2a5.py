@@ -34,6 +34,7 @@ from vgrid.stats.a5stats import a5_metrics
 from vgrid.utils.io import validate_a5_resolution, process_input_data_vector, convert_to_output_format
 from vgrid.conversion.dggs2geo.a52geo import a52geo
 from vgrid.generator.a5grid import generate_grid
+from vgrid.conversion.dggscompact.a5compact import a5compact
 geod = Geod(ellps="WGS84")
 
 
@@ -133,7 +134,7 @@ def polyline2a5(
         feature (shapely.geometry.LineString or shapely.geometry.MultiLineString): Line geometry to convert
         feature_properties (dict, optional): Properties to include in output features
         predicate (str, optional): Spatial predicate to apply (not used for lines)
-        compact (bool, optional): Enable A5 compact mode to reduce cell count
+        compact (bool, optional): Enable A5 compact mode (not used for lines)
         topology (bool, optional): Enable topology preserving mode - ensures disjoint polylines have disjoint A5 cells
         include_properties (bool, optional): Whether to include properties in output
         all_polylines: List of all polylines for topology preservation (required when topology=True)
@@ -263,6 +264,7 @@ def polyline2a5(
                 except Exception as e:
                     # Skip cells that can't be processed
                     continue
+    
     return a5_rows
 
 
@@ -391,30 +393,41 @@ def polygon2a5(
                 try:
                     # Convert centroid to A5 cell ID using direct A5 functions
                     cell_id = a5.lonlat_to_cell([centroid_lon, centroid_lat], resolution)
-                    cell_polygon = a52geo(cell_id)
+                    cell_polygon = a52geo(cell_id)                    
+                    a5_hex = a5.bigint_to_hex(cell_id)
                     
-                    if cell_polygon is not None:
-                        a5_hex = a5.bigint_to_hex(cell_id)
+                    # Only process if this A5 hex code hasn't been seen before
+                    if a5_hex not in seen_a5_hex:
+                        seen_a5_hex.add(a5_hex)
                         
-                        # Only process if this A5 hex code hasn't been seen before
-                        if a5_hex not in seen_a5_hex:
-                            seen_a5_hex.add(a5_hex)
-                            
-                            # Check if cell satisfies the predicate with polygon
-                            if check_predicate(cell_polygon, polygon, predicate):
-                                cell_token = a5_hex
-                                cell_resolution = a5.get_resolution(cell_id)
-                                num_edges = 4
-                                row = geodesic_dggs_to_geoseries(
-                                    "a5", cell_token, cell_resolution, cell_polygon, num_edges
-                                )
-                                if include_properties and feature_properties:
-                                    row.update(feature_properties)
-                                a5_rows.append(row)
+                        # Check if cell satisfies the predicate with polygon
+                        if check_predicate(cell_polygon, polygon, predicate):
+                            cell_token = a5_hex
+                            cell_resolution = a5.get_resolution(cell_id)
+                            num_edges = 4
+                            row = geodesic_dggs_to_geoseries(
+                                "a5", cell_token, cell_resolution, cell_polygon, num_edges
+                            )
+                            if include_properties and feature_properties:
+                                row.update(feature_properties)
+                            a5_rows.append(row)
                         
                 except Exception as e:
                     # Skip cells that can't be processed
                     continue
+    
+    # Apply compact mode if enabled
+    if compact and a5_rows:
+        # Create a GeoDataFrame from the current results
+        temp_gdf = gpd.GeoDataFrame(a5_rows, geometry="geometry", crs="EPSG:4326")
+        
+        # Use a5compact function directly
+        compacted_gdf = a5compact(temp_gdf, a5_hex="a5", output_format="gpd")
+        
+        if compacted_gdf is not None:
+            # Convert back to list of dictionaries
+            a5_rows = compacted_gdf.to_dict('records')
+        # If compaction failed, keep original results
     
     return a5_rows
 
