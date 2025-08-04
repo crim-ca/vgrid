@@ -16,7 +16,7 @@ from a5.core.cell_info import get_num_cells
 import a5
 from vgrid.conversion.dggs2geo.a52geo import a52geo
 
-def generate_grid(resolution, bbox):
+def a5_grid(resolution, bbox):
     """
     Generate an A5 DGGS grid for a given resolution and bounding box.
     Based on JavaScript logic that creates a regular grid and converts centroids to A5 cells.
@@ -31,9 +31,12 @@ def generate_grid(resolution, bbox):
     min_lng, min_lat, max_lng, max_lat = bbox
     
     # Calculate longitude and latitude width based on resolution
-    if resolution == 1:
-        lon_width = 20
-        lat_width = 20
+    if resolution == 0:
+        lon_width = 35
+        lat_width = 35
+    elif resolution == 1:
+        lon_width = 18
+        lat_width = 18
     elif resolution == 2:
         lon_width = 10
         lat_width = 10
@@ -45,11 +48,7 @@ def generate_grid(resolution, bbox):
         factor = 0.5 ** (resolution - 3)
         lon_width = base_width * factor
         lat_width = base_width * factor
-    else:
-        # For resolution 0, use larger width
-        lon_width = 40
-        lat_width = 40
-    
+        
     # Generate longitude and latitude arrays
     longitudes = []
     latitudes = []
@@ -131,7 +130,7 @@ def a5grid(resolution, bbox=None, output_format=None):
             raise ValueError(
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-    gdf = generate_grid(resolution, bbox)
+    gdf = a5_grid(resolution, bbox)
     
     base_name = f"a5_grid_{resolution}"
     if output_format is None:
@@ -215,21 +214,4 @@ def a5grid_cli():
 
 if __name__ == "__main__":
     a5grid_cli()
-
-
-# Example usage:
-# 
-# # Generate A5 grid for a specific region (e.g., San Francisco Bay Area)
-# bbox = [-122.5, 37.5, -122.0, 38.0]  # [min_lon, min_lat, max_lon, max_lat]
-# resolution = 5
-# 
-# # Using the regular grid approach (based on JavaScript logic)
-# gdf = generate_grid(resolution, bbox)
-# print(f"Generated {len(gdf)} A5 cells within the bounding box")
-# 
-# # Save to GeoJSON
-# gdf.to_file("a5_grid_sf_bay.geojson", driver="GeoJSON")
-# 
-# # Or use the main function
-# result = a5grid(resolution, bbox, output_format="geojson")
-# print(f"Output saved as: {result}")
+    

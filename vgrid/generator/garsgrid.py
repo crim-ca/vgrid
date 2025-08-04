@@ -15,7 +15,7 @@ from vgrid.utils.io import convert_to_output_format
 import geopandas as gpd
 
 
-def get_resolution_minutes(resolution):
+def get_gars_resolution_minutes(resolution):
     """Convert resolution level to minutes.
 
     Parameters
@@ -41,11 +41,11 @@ def get_resolution_minutes(resolution):
     return minutes_map[resolution]
 
 
-def generate_grid(resolution):
+def gars_grid(resolution):
     # Default to the whole world if no bounding box is provided
     lon_min, lat_min, lon_max, lat_max = -180, -90, 180, 90
 
-    resolution_minutes = get_resolution_minutes(resolution)
+    resolution_minutes = get_gars_resolution_minutes(resolution)
     resolution_degrees = resolution_minutes / 60.0
 
     # Generate ranges for longitudes and latitudes
@@ -76,12 +76,12 @@ def generate_grid(resolution):
     return gpd.GeoDataFrame(gars_records, geometry="geometry", crs="EPSG:4326")
 
 
-def generate_grid_within_bbox(bbox, resolution):
+def gars_grid_within_bbox(bbox, resolution):
     # Default to the whole world if no bounding box is provided
     bbox_polygon = box(*bbox)
     lon_min, lat_min, lon_max, lat_max = bbox
 
-    resolution_minutes = get_resolution_minutes(resolution)
+    resolution_minutes = get_gars_resolution_minutes(resolution)
     resolution_degrees = resolution_minutes / 60.0
 
     longitudes = np.arange(
@@ -132,7 +132,7 @@ def garsgrid(resolution, bbox=None, output_format=None):
 
     if bbox is None:
         lon_min, lat_min, lon_max, lat_max = -180, -90, 180, 90
-        resolution_minutes = get_resolution_minutes(resolution)
+        resolution_minutes = get_gars_resolution_minutes(resolution)
         resolution_degrees = resolution_minutes / 60.0
         longitudes = np.arange(lon_min, lon_max, resolution_degrees)
         latitudes = np.arange(lat_min, lat_max, resolution_degrees)
@@ -141,9 +141,9 @@ def garsgrid(resolution, bbox=None, output_format=None):
             raise ValueError(
                 f"Resolution level {resolution} ({resolution_minutes} minutes) will generate {total_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-        gdf = generate_grid(resolution)
+        gdf = gars_grid(resolution)
     else:
-        gdf = generate_grid_within_bbox(bbox, resolution)
+        gdf = gars_grid_within_bbox(bbox, resolution)
     base_name = f"gars_grid_{resolution}"
     if output_format is None:
         return gdf.to_dict(orient="records")

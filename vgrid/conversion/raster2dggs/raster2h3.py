@@ -47,7 +47,7 @@ import numpy as np
 from shapely.geometry import Polygon
 from vgrid.generator.h3grid import fix_h3_antimeridian_cells
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_h3_resolution, convert_to_output_format
 
 # Optional imports for additional output formats
 try:
@@ -128,10 +128,8 @@ def raster2h3(raster_path, resolution=None, output_format=None):
     if resolution is None:
         resolution = get_nearest_h3_resolution(raster_path)
         print(f"Nearest H3 resolution determined: {resolution}")
-
-    # Validate resolution is in valid range
-    if resolution < 0 or resolution > 15:
-        raise ValueError("Resolution must be in range [0..15]")
+    else:
+        resolution = validate_h3_resolution(resolution)
 
     # Open the raster file to get metadata and data
     with rasterio.open(raster_path) as src:
@@ -230,10 +228,7 @@ def raster2h3_cli():
         return
     
     # Validate resolution range if provided
-    if resolution is not None:
-        if resolution < 0 or resolution > 15:
-            print("Error: Resolution must be in range [0..15]. Please try again.")
-            return
+    args.resolution = validate_h3_resolution(args.resolution)
 
     result = raster2h3(raster, resolution, output_format)
     base_name = os.path.splitext(os.path.basename(raster))[0]

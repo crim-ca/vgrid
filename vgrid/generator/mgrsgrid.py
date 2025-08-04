@@ -13,7 +13,7 @@ The module supports:
 - UTM coordinate system transformations
 
 Key Functions:
-- generate_grid(): Creates MGRS grid cells for a given GZD and resolution
+- mgrs_grid(): Creates MGRS grid cells for a given GZD and resolution
 - convert_mgrsgrid_output_format(): Converts grid data to various output formats
 - mgrsgrid_cli(): Command-line interface for grid generation
 """
@@ -29,7 +29,6 @@ from shapely.geometry import shape, Polygon
 from shapely.ops import transform
 from pyproj import CRS, Transformer
 from tqdm import tqdm
-from vgrid.generator.settings import MAX_CELLS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import convert_to_output_format
 from vgrid.dggs import mgrs
@@ -41,7 +40,7 @@ def is_valid_gzd(gzd):
     return bool(re.match(pattern, gzd))
 
 
-def generate_grid(gzd, resolution):  # Define the UTM CRS
+def mgrs_grid(gzd, resolution):  # Define the UTM CRS
     # Reference: https://www.maptools.com/tutorials/utm/details
     cell_size = 100_000 // (10**resolution)
     north_bands = "NPQRSTUVWX"
@@ -145,7 +144,7 @@ def mgrsgrid(gzd, resolution, output_format=None):
         raise ValueError("Invalid GZD. Please input a valid GZD.")
     if resolution < 0 or resolution > 5:
         raise ValueError("Resolution must be in range [0..5].")
-    gdf = generate_grid(gzd, resolution)
+    gdf = mgrs_grid(gzd, resolution)
     base_name = f"mgrs_grid_{resolution}"
     if output_format is None:
         return gdf.to_dict(orient="records")

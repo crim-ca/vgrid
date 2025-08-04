@@ -14,6 +14,7 @@ Key Features:
 """
 
 import sys
+import os
 import re
 import argparse
 from math import sqrt
@@ -288,8 +289,6 @@ def geometry2tilecode(
     Returns:
         geopandas.GeoDataFrame: GeoDataFrame with Tilecode grid cells
     """
-    resolution = validate_tilecode_resolution(resolution)
-
     # Handle single geometry or list of geometries
     if not isinstance(geometries, list):
         geometries = [geometries]
@@ -497,7 +496,7 @@ def vector2tilecode(
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     The internal processing always uses GeoDataFrame format for consistency.
     """
-    import os
+    resolution = validate_tilecode_resolution(resolution)
     gdf = process_input_data_vector(data, **kwargs)
     geometries = list(gdf.geometry)
     properties_list = [row.drop(labels=["geometry"]).to_dict() for idx, row in gdf.iterrows()]
@@ -590,12 +589,7 @@ def vector2tilecode_cli():
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
-    if args.resolution is not None:
-        try:
-            args.resolution = validate_tilecode_resolution(args.resolution)
-        except (ValueError, TypeError) as e:
-            print(f"Error: {e}", file=sys.stderr)
-            sys.exit(1)
+    args.resolution = validate_tilecode_resolution(args.resolution)
     data = args.input
     output_name = args.output
     if not output_name and args.output_format in [

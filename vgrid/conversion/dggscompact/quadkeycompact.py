@@ -24,7 +24,7 @@ from vgrid.dggs import mercantile, tilecode
 from vgrid.dggs.tilecode import quadkey_resolution
 from vgrid.conversion.dggs2geo.quadkey2geo import quadkey2geo   
 
-def quadkey_compact(quadkey_ids):
+def quadkey_compact(quadkey_ids):   
     """Compact a list of Quadkey cell IDs to their minimal covering set."""
     quadkey_ids = set(quadkey_ids)  # Remove duplicates
     
@@ -202,8 +202,8 @@ def quadkeyexpand(
     
     try:
         max_res = max(len(quadkey_id) for quadkey_id in quadkey_ids)
-        if resolution <= max_res:
-            print(f"Target expand resolution ({resolution}) must > {max_res}.")
+        if resolution < max_res:
+            print(f"Target expand resolution ({resolution}) must >= {max_res}.")
             return None
         
         quadkey_ids_expand = quadkey_expand(quadkey_ids, resolution)

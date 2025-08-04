@@ -25,7 +25,7 @@ def calculate_total_cells(resolution, bbox):
     return total_lat_steps * total_lng_steps
 
 
-def generate_grid(resolution, verbose=True):
+def olc_grid(resolution, verbose=True):
     """
     Generate a global grid of Open Location Codes (Plus Codes) at the specified precision
     as a GeoJSON-like feature collection.
@@ -82,7 +82,7 @@ def generate_grid(resolution, verbose=True):
     return gpd.GeoDataFrame(olc_records, geometry="geometry", crs="EPSG:4326")
 
 
-def generate_grid_within_bbox(resolution, bbox):
+def olc_grid_within_bbox(resolution, bbox):
     """
     Generate a grid of Open Location Codes (Plus Codes) within the specified bounding box.
     """
@@ -91,7 +91,7 @@ def generate_grid_within_bbox(resolution, bbox):
 
     # Step 1: Generate base cells at the lowest resolution (e.g., resolution 2)
     base_resolution = 2
-    base_gdf = generate_grid(base_resolution, verbose=False)
+    base_gdf = olc_grid(base_resolution, verbose=False)
 
     # Step 2: Identify seed cells that intersect with the bounding box
     seed_cells = []
@@ -112,7 +112,7 @@ def generate_grid_within_bbox(resolution, bbox):
         else:
             # Refine the seed cell to the output resolution and add it to the output
             refined_records.extend(
-                refine_cell(
+                olc_refine_cell(
                     seed_cell_poly.bounds, base_resolution, resolution, bbox_poly
                 )
             )
@@ -124,7 +124,7 @@ def generate_grid_within_bbox(resolution, bbox):
     return gdf
 
 
-def refine_cell(bounds, current_resolution, target_resolution, bbox_poly):
+def olc_refine_cell(bounds, current_resolution, target_resolution, bbox_poly):
     """
     Refine a cell defined by bounds to the target resolution, recursively refining intersecting cells.
     """
@@ -172,7 +172,7 @@ def refine_cell(bounds, current_resolution, target_resolution, bbox_poly):
                 # Recursively refine the cell if not at target resolution
                 if valid_resolution < target_resolution:
                     olc_records.extend(
-                        refine_cell(
+                            olc_refine_cell(
                             finer_cell_bounds,
                             valid_resolution,
                             target_resolution,
@@ -187,7 +187,7 @@ def refine_cell(bounds, current_resolution, target_resolution, bbox_poly):
     return olc_records
 
 
-def generate_grid_resample(resolution, geojson_features):
+def olc_grid_resample(resolution, geojson_features):
     """
     Generate a grid of Open Location Codes (Plus Codes) within the specified GeoJSON features.
     """
@@ -199,7 +199,7 @@ def generate_grid_resample(resolution, geojson_features):
 
     # Step 2: Generate base cells at the lowest resolution (e.g., resolution 2)
     base_resolution = 2
-    base_gdf = generate_grid(base_resolution, verbose=True)
+    base_gdf = olc_grid(base_resolution, verbose=True)
 
     # Step 3: Identify seed cells that intersect with the unified geometry
     seed_cells = []
@@ -218,7 +218,7 @@ def generate_grid_resample(resolution, geojson_features):
             refined_records.append(seed_cell)
         else:
             refined_records.extend(
-                refine_cell(
+                olc_refine_cell(
                     seed_cell_poly.bounds, base_resolution, resolution, unified_geom
                 )
             )
@@ -248,9 +248,9 @@ def olcgrid(resolution, bbox=None, output_format=None):
 
     if bbox is None:
         bbox = [-180, -90, 180, 90]
-        gdf = generate_grid(resolution)
+        gdf = olc_grid(resolution)
     else:
-        gdf = generate_grid_within_bbox(resolution, bbox)
+        gdf = olc_grid_within_bbox(resolution, bbox)
 
     base_name = f"olc_grid_{resolution}"
     if output_format is None:

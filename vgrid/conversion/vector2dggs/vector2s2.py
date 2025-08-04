@@ -16,6 +16,7 @@ Key Features:
 """
 
 import sys
+import os
 import argparse
 import math
 from tqdm import tqdm
@@ -577,7 +578,7 @@ def vector2s2(
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    import os
+    resolution = validate_s2_resolution(resolution)
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2s2(
         gdf, resolution, predicate, compact, topology, include_properties
@@ -648,12 +649,7 @@ def vector2s2_cli():
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
-    if args.resolution is not None:
-        try:
-            args.resolution = validate_s2_resolution(args.resolution)
-        except (ValueError, TypeError) as e:
-            print(f"Error: {e}", file=sys.stderr)
-            sys.exit(1)
+    args.resolution = validate_s2_resolution(args.resolution)
     data = args.input
     output_name = args.output
     if not output_name and args.output_format in [

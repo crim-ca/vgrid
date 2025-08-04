@@ -165,8 +165,8 @@ def s2expand(
             print(f"No valid S2 tokens found in <{s2_token}> field.")
             return
         max_res = max(cell.level() for cell in s2_cells)
-        if resolution <= max_res:
-            print(f"Target expand resolution ({resolution}) must > {max_res}.")
+        if resolution < max_res:
+            print(f"Target expand resolution ({resolution}) must >= {max_res}.")
             return None
         # Expand each cell to the target resolution
         expanded_cells = []

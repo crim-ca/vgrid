@@ -11,7 +11,7 @@ from vgrid.generator.settings import MAX_CELLS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import convert_to_output_format
 import geopandas as gpd
-from shapely.geometry import shape
+from vgrid.utils.io import validate_georef_resolution
 
 RESOLUTION_DEGREES = {
     0: 15.0,  # 15° x 15°
@@ -21,18 +21,7 @@ RESOLUTION_DEGREES = {
     4: 1 / 6000,  # 0.01-minute
 }
 
-# RESOLUTION_DEGREES = {
-#     0: 15.0,       # 15° x 15°
-#     1: 1.0,        # 1° x 1°
-#     2: 1 / 60,     # 1-minute
-#     3: 1 / 600,    # 0.1-minute
-#     5: 1 / 6000,   # 0.01-minute
-#     5: 1 / 60_000,  # 0.001-minute
-#     # 5: 1 / 600_000  # 0.0001-minute
-# }
-
-
-def generate_grid(bbox, resolution):
+def georef_grid(bbox, resolution):
     lon_min, lat_min, lon_max, lat_max = bbox
     resolution_degrees = RESOLUTION_DEGREES[resolution]
     longitudes = np.arange(lon_min, lon_max, resolution_degrees)
@@ -74,11 +63,10 @@ def georefgrid(resolution, bbox=None, output_format=None):
     Returns:
         dict, list, or str: Output in the requested format or file path.
     """
-    if resolution < 0 or resolution > 4:
-        raise ValueError("Resolution must be in range [0..4]")
+    resolution = validate_georef_resolution(resolution)
     if bbox is None:
         bbox = [-180, -90, 180, 90]
-    gdf = generate_grid(bbox, resolution)
+    gdf = georef_grid(bbox, resolution)
     base_name = f"georef_grid_{resolution}"
     if output_format is None:
         return gdf.to_dict(orient="records")
@@ -130,6 +118,7 @@ def georefgrid_cli():
         help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of GEOREF IDs)",
     )
     args = parser.parse_args()
+    args.resolution = validate_georef_resolution(args.resolution)
     if args.output_format == "None":
         args.output_format = None
     try:

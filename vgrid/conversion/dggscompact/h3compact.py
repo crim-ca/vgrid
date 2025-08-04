@@ -157,8 +157,8 @@ def h3expand(
         return
     try:
         max_res = max(h3.get_resolution(hid) for hid in h3_ids)
-        if resolution <= max_res:
-            print(f"Target expand resolution ({resolution}) must > {max_res}.")
+        if resolution < max_res:
+            print(f"Target expand resolution ({resolution}) must >= {max_res}.")
             return None
         h3_ids_expand = h3.uncompact_cells(h3_ids, resolution)
     except Exception:

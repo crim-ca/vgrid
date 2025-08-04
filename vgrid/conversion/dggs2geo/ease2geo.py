@@ -5,8 +5,7 @@ import argparse
 from shapely.geometry import Polygon
 from vgrid.dggs.easedggs.constants import levels_specs
 from vgrid.dggs.easedggs.dggs.grid_addressing import grid_ids_to_geos
-
-from vgrid.utils.geometry import geodesic_dggs_to_feature
+from vgrid.utils.geometry import geodesic_dggs_to_feature, get_ease_resolution
 
 
 def ease2geo(ease_ids):
@@ -100,7 +99,7 @@ def ease2geojson(ease_ids):
     for ease_id in ease_ids:
         try:
             cell_polygon = ease2geo(ease_id)
-            resolution = int(ease_id[1])
+            resolution = get_ease_resolution(ease_id)
             num_edges = 4
             ease_feature = geodesic_dggs_to_feature(
                 "ease", ease_id, resolution, cell_polygon, num_edges

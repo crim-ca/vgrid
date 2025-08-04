@@ -233,8 +233,8 @@ def a5expand(
         return
     try:
         max_res = max(a5.get_resolution(a5.hex_to_bigint(a5_hex)) for a5_hex in a5_hexes)
-        if resolution <= max_res:
-            print(f"Target expand resolution ({resolution}) must > {max_res}.")
+        if resolution < max_res:
+            print(f"Target expand resolution ({resolution}) must >= {max_res}.")
             return None
         a5_hexes_expand = a5_expand(a5_hexes, resolution)
     except Exception:

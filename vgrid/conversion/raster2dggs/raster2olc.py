@@ -8,7 +8,7 @@ from vgrid.stats.olcstats import olc_metrics
 from math import cos, radians
 from vgrid.conversion.latlon2dggs import latlon2olc
 import csv
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_olc_resolution, convert_to_output_format
 from vgrid.conversion.dggs2geo.olc2geo import olc2geo
 
 # Optional imports for additional output formats
@@ -71,7 +71,8 @@ def raster2olc(raster_path, resolution=None, output_format=None):
     if resolution is None:
         resolution = get_nearest_olc_resolution(raster_path)
         print(f"Nearest olc resolution determined: {resolution}")
-
+    else:
+        resolution = validate_olc_resolution(resolution)
     # Open the raster file to get metadata and data
     with rasterio.open(raster_path) as src:
         raster_data = src.read()  # Read all bands
@@ -189,10 +190,7 @@ def raster2olc_cli():
         print(f"Error: The file {raster} does not exist.")
         return
 
-    if resolution is not None:
-        if resolution < 10 or resolution > 12:
-            print("Please select a resolution in [10..12] range and try again ")
-            return
+    args.resolution = validate_olc_resolution(args.resolution)
 
     result = raster2olc(raster, resolution, output_format)
     base_name = os.path.splitext(os.path.basename(raster))[0]

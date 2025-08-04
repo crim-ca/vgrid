@@ -1,4 +1,5 @@
 import sys
+import os
 import argparse
 from tqdm import tqdm
 import pandas as pd
@@ -107,8 +108,6 @@ def geometry2mgrs(
     topology=False,
     include_properties=True,
 ):
-    resolution = validate_mgrs_resolution(resolution)
-
     # Handle single geometry or list of geometries
     if not isinstance(geometries, list):
         geometries = [geometries]
@@ -281,7 +280,7 @@ def vector2mgrs(
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    import os
+    resolution = validate_mgrs_resolution(resolution)
     if hasattr(data, "geometry") and hasattr(data, "columns"):
         result = geodataframe2mgrs(
             data, resolution, predicate, compact, topology, include_properties
@@ -379,12 +378,7 @@ def vector2mgrs_cli():
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
-    if args.resolution is not None:
-        try:
-            args.resolution = validate_mgrs_resolution(args.resolution)
-        except (ValueError, TypeError) as e:
-            print(f"Error: {e}", file=sys.stderr)
-            sys.exit(1)
+    args.resolution = validate_mgrs_resolution(args.resolution)
     data = args.input
     output_name = args.output
     if not output_name and args.output_format in [

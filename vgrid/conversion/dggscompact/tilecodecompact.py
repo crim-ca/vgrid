@@ -211,8 +211,8 @@ def tilecodeexpand(
         max_res = max(
             int(re.match(r"z(\d+)x(\d+)y(\d+)", tid).group(1)) for tid in tilecode_ids
         )
-        if resolution <= max_res:
-            print(f"Target expand resolution ({resolution}) must > {max_res}.")
+        if resolution < max_res:
+            print(f"Target expand resolution ({resolution}) must >= {max_res}.")
             return None
         
         tilecode_ids_expand = tilecode_expand(tilecode_ids, resolution)

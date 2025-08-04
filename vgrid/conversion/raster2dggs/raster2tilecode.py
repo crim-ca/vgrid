@@ -13,7 +13,7 @@ import rasterio
 from shapely.geometry import Polygon
 from vgrid.dggs import tilecode, mercantile
 from vgrid.stats.tilecodestats import tilecode_metrics
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_tilecode_resolution, convert_to_output_format
 
 # Optional imports for additional output formats
 try:
@@ -87,7 +87,8 @@ def raster2tilecode(raster_path, resolution=None, output_format=None):
     if resolution is None:
         resolution = get_nearest_tilecode_resolution(raster_path)
         print(f"Nearest tilecode resolution determined: {resolution}")
-
+    else:
+        resolution = validate_tilecode_resolution(resolution)
     # Open the raster file to get metadata and data
     with rasterio.open(raster_path) as src:
         raster_data = src.read()  # Read all bands
@@ -210,10 +211,7 @@ def raster2tilecode_cli():
         print(f"Error: The file {raster} does not exist.")
         return
 
-    if resolution is not None:
-        if resolution < 0 or resolution > 26:
-            print("Please select a resolution in [0..26] range and try again ")
-            return
+    args.resolution = validate_tilecode_resolution(args.resolution)
 
     result = raster2tilecode(raster, resolution, output_format)
     base_name = os.path.splitext(os.path.basename(raster))[0]

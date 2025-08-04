@@ -213,8 +213,8 @@ def olcexpand(
     
     try:
         max_res = max(olc.decode(olc_id).codeLength for olc_id in olc_ids)
-        if resolution <= max_res:
-            print(f"Target expand resolution ({resolution}) must > {max_res}.")
+        if resolution < max_res:
+            print(f"Target expand resolution ({resolution}) must >= {max_res}.")
             return None
         
         olc_ids_expand = olc_expand(olc_ids, resolution)

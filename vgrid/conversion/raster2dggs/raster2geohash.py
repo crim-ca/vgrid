@@ -30,7 +30,7 @@ import rasterio
 from vgrid.stats.geohashstats import geohash_metrics
 from vgrid.conversion.latlon2dggs import latlon2geohash
 from vgrid.dggs import geohash
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_geohash_resolution, convert_to_output_format
 from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
 
 # Optional imports for additional output formats
@@ -92,10 +92,8 @@ def raster2geohash(raster_path, resolution=None, output_format=None):
     if resolution is None:
         resolution = get_nearest_geohash_resolution(raster_path)
         print(f"Nearest geohash resolution determined: {resolution}")
-
-    # Validate resolution is in valid range
-    if resolution < 1 or resolution > 10:
-        raise ValueError("Resolution must be in range [1..10]")
+    else:
+        resolution = validate_geohash_resolution(resolution)
 
     # Open the raster file to get metadata and data
     with rasterio.open(raster_path) as src:
@@ -203,10 +201,7 @@ def raster2geohash_cli():
         print(f"Error: The file {raster} does not exist.")
         return
 
-    if resolution is not None:
-        if resolution < 1 or resolution > 10:
-            print("Please select a resolution in [1..10] range and try again ")
-            return
+    args.resolution = validate_geohash_resolution(args.resolution)
 
     result = raster2geohash(raster, resolution, output_format)
     base_name = os.path.splitext(os.path.basename(raster))[0]

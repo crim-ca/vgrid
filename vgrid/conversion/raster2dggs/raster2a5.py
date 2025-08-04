@@ -10,7 +10,7 @@ from vgrid.stats.a5stats import a5_metrics
 from vgrid.utils.antimeridian import fix_polygon
 from vgrid.utils.geometry import geodesic_dggs_metrics
 from math import cos, radians
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_a5_resolution, convert_to_output_format
 
 # Optional imports for additional output formats
 try:
@@ -71,7 +71,8 @@ def raster2a5(raster_path, resolution=None, output_format=None):
     if resolution is None:
         resolution = get_nearest_a5_resolution(raster_path)
         print(f"Nearest a5 resolution determined: {resolution}")
-
+    else:
+        resolution = validate_a5_resolution(resolution)
     # Open the raster file to get metadata and data
     with rasterio.open(raster_path) as src:
         raster_data = src.read()  # Read all bands
@@ -177,10 +178,7 @@ def raster2a5_cli():
         print(f"Error: The file {raster} does not exist.")
         return
 
-    if resolution is not None:
-        if resolution < 0 or resolution > 29:
-            print("Please select a resolution in [0..29] range and try again")
-            return
+    args.resolution = validate_a5_resolution(args.resolution)
 
     result = raster2a5(raster, resolution, output_format)
     base_name = os.path.splitext(os.path.basename(raster))[0]

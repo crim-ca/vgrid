@@ -16,6 +16,7 @@ Key Features:
 """
 
 import sys
+import os
 import argparse
 import math
 from tqdm import tqdm
@@ -33,7 +34,6 @@ from vgrid.utils.geometry import (
 from vgrid.stats.a5stats import a5_metrics
 from vgrid.utils.io import validate_a5_resolution, process_input_data_vector, convert_to_output_format
 from vgrid.conversion.dggs2geo.a52geo import a52geo
-from vgrid.generator.a5grid import generate_grid
 from vgrid.conversion.dggscompact.a5compact import a5compact
 geod = Geod(ellps="WGS84")
 
@@ -190,9 +190,13 @@ def polyline2a5(
         min_lng, min_lat, max_lng, max_lat = polyline.bounds
         
         # Calculate longitude and latitude width based on resolution
-        if resolution == 1:
-            lon_width = 20
-            lat_width = 20
+        if resolution == 0:
+            # For resolution 0, use larger width
+            lon_width = 35
+            lat_width = 35
+        elif resolution == 1:
+            lon_width = 18
+            lat_width = 18
         elif resolution == 2:
             lon_width = 10
             lat_width = 10
@@ -204,11 +208,7 @@ def polyline2a5(
             factor = 0.5 ** (resolution - 3)
             lon_width = base_width * factor
             lat_width = base_width * factor
-        else:
-            # For resolution 0, use larger width
-            lon_width = 40
-            lat_width = 40
-        
+               
         # Generate longitude and latitude arrays
         longitudes = []
         latitudes = []
@@ -343,9 +343,12 @@ def polygon2a5(
         min_lng, min_lat, max_lng, max_lat = polygon.bounds
         
         # Calculate longitude and latitude width based on resolution
-        if resolution == 1:
-            lon_width = 20
-            lat_width = 20
+        if resolution == 0:
+            lon_width = 35
+            lat_width = 35
+        elif resolution == 1:
+            lon_width = 18
+            lat_width = 18
         elif resolution == 2:
             lon_width = 10
             lat_width = 10
@@ -357,11 +360,7 @@ def polygon2a5(
             factor = 0.5 ** (resolution - 3)
             lon_width = base_width * factor
             lat_width = base_width * factor
-        else:
-            # For resolution 0, use larger width
-            lon_width = 40
-            lat_width = 40
-        
+                
         # Generate longitude and latitude arrays
         longitudes = []
         latitudes = []
@@ -464,7 +463,7 @@ def geometry2a5(
         >>> result = geometry2a5(geoms, 10, props, predicate="intersect")
         >>> result["type"]
         'FeatureCollection'
-    """
+    """ 
     # Validate resolution parameter
     if not topology and resolution is None:
         raise ValueError("resolution parameter is required when topology=False")
@@ -705,7 +704,7 @@ def vector2a5(
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    import os
+    resolution = validate_a5_resolution(resolution)
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2a5(
         gdf, resolution, predicate, compact, topology, include_properties
@@ -782,15 +781,7 @@ def vector2a5_cli():
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
-    if args.resolution is not None:
-        try:
-            args.resolution = validate_a5_resolution(args.resolution)
-        except (ValueError, TypeError) as e:
-            print(f"Error: {e}", file=sys.stderr)
-            sys.exit(1)
-    elif not args.topology:
-        print("Error: resolution parameter is required when topology=False", file=sys.stderr)
-        sys.exit(1)
+    args.resolution = validate_a5_resolution(args.resolution)
     data = args.input
     output_name = args.output
     if not output_name and args.output_format in [

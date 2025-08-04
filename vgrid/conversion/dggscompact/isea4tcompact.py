@@ -201,8 +201,8 @@ def isea4texpand(
         return
     try:
         max_res = max(get_isea4t_resolution(isea4t_id) for isea4t_id in isea4t_ids)
-        if resolution <= max_res:
-            print(f"Target expand resolution ({resolution}) must > {max_res}.")
+        if resolution < max_res:
+            print(f"Target expand resolution ({resolution}) must >= {max_res}.")
             return None
         expanded_cells = []
         for isea4t_id in isea4t_ids:

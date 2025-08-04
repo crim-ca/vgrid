@@ -98,8 +98,8 @@ def latlon2s2_cli():
 def latlon2a5(lat, lon, res=18):
     res = validate_a5_resolution(res)
     a5_id = a5.lonlat_to_cell((lon, lat), res)
-    a5_id = a5.bigint_to_hex(a5_id)
-    return a5_id
+    a5_hex = a5.bigint_to_hex(a5_id)
+    return a5_hex
 
 
 def latlon2a5_cli():
@@ -118,8 +118,8 @@ def latlon2a5_cli():
 
     res = validate_a5_resolution(args.res)
 
-    a5_cell = latlon2a5(args.lat, args.lon, res)
-    print(a5_cell)
+    a5_hex = latlon2a5(args.lat, args.lon, res)
+    print(a5_hex)
 
 def latlon2rhealpix(lat, lon, res=14):
     res = validate_rhealpix_resolution(res)

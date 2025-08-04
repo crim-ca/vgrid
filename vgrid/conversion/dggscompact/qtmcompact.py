@@ -206,8 +206,8 @@ def qtmexpand(
     
     try:
         max_res = max(len(qtm_id) for qtm_id in qtm_ids)
-        if resolution <= max_res:
-            print(f"Target expand resolution ({resolution}) must > {max_res}.")
+        if resolution < max_res:
+            print(f"Target expand resolution ({resolution}) must >= {max_res}.")
             return None
         
         qtm_ids_expand = qtm_expand(qtm_ids, resolution)

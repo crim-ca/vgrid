@@ -28,7 +28,7 @@ from tqdm import tqdm
 from vgrid.stats.qtmstats import qtm_metrics
 from vgrid.conversion.latlon2dggs import latlon2qtm
 from vgrid.conversion.dggs2geo.qtm2geo import qtm2geo
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_qtm_resolution, convert_to_output_format
 
 # Optional imports for additional output formats
 try:
@@ -100,7 +100,8 @@ def raster2qtm(raster_path, resolution=None, output_format=None):
     if resolution is None:
         resolution = get_nearest_qtm_resolution(raster_path)
         print(f"Nearest qtm resolution determined: {resolution}")
-
+    else:
+        resolution = validate_qtm_resolution(resolution)
     # Open the raster file to get metadata and data
     with rasterio.open(raster_path) as src:
         raster_data = src.read()  # Read all bands
@@ -206,10 +207,7 @@ def raster2qtm_cli():
     if not os.path.exists(raster):
         print(f"Error: The file {raster} does not exist.")
         return
-    if resolution is not None:
-        if resolution < 1 or resolution > 24:
-            print("Please select a resolution in [1..24] range and try again ")
-            return
+    args.resolution = validate_qtm_resolution(args.resolution)
 
     result = raster2qtm(raster, resolution, output_format)
     base_name = os.path.splitext(os.path.basename(raster))[0]

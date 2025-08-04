@@ -53,7 +53,7 @@ from vgrid.utils.geometry import (
     fix_isea4t_antimeridian_cells,
     geodesic_dggs_metrics,
 )
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_isea4t_resolution, convert_to_output_format
 
 if platform.system() == "Windows":
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
@@ -126,7 +126,8 @@ def raster2isea4t(raster_path, resolution=None, output_format=None):
         if resolution is None:
             resolution = get_nearest_isea4t_resolution(raster_path)
             print(f"Nearest isea4t resolution determined: {resolution}")
-
+        else:
+            resolution = validate_isea4t_resolution(resolution)
         # Open the raster file to get metadata and data
         with rasterio.open(raster_path) as src:
             raster_data = src.read()  # Read all bands
@@ -264,10 +265,7 @@ def raster2isea4t_cli():
         if not os.path.exists(raster):
             print(f"Error: The file {raster} does not exist.")
             return
-        if resolution is not None:
-            if resolution < 0 or resolution > 23:
-                print("Please select a resolution in [0..23] range and try again ")
-                return
+        args.resolution = validate_isea4t_resolution(args.resolution)
 
         result = raster2isea4t(raster, resolution, output_format)
         base_name = os.path.splitext(os.path.basename(raster))[0]

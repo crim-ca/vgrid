@@ -3,6 +3,7 @@ Vector to EASE DGGS Grid Conversion Module
 """
 
 import sys
+import os
 import argparse
 from tqdm import tqdm
 from shapely.geometry import Polygon, box, MultiPoint, MultiLineString, MultiPolygon
@@ -21,7 +22,6 @@ from vgrid.utils.geometry import (
     shortest_polygon_distance,
 )
 from vgrid.utils.io import validate_ease_resolution, process_input_data_vector, convert_to_output_format
-import os
 from vgrid.conversion.dggs2geo.ease2geo import ease2geo
 
 
@@ -298,7 +298,6 @@ def geometry2ease(
     Returns:
         dict: GeoJSON FeatureCollection with EASE grid cells
     """
-    resolution = validate_ease_resolution(resolution)
     # Handle single geometry or list of geometries
     if not isinstance(geometries, list):
         geometries = [geometries]
@@ -514,6 +513,7 @@ def vector2ease(
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
+    resolution = validate_ease_resolution(resolution)
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2ease(
         gdf, resolution, predicate, compact, topology, include_properties
@@ -586,12 +586,7 @@ def vector2ease_cli():
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
-    if args.resolution is not None:
-        try:
-            args.resolution = validate_ease_resolution(args.resolution)
-        except (ValueError, TypeError) as e:
-            print(f"Error: {e}", file=sys.stderr)
-            sys.exit(1)
+    args.resolution = validate_ease_resolution(args.resolution)
     data = args.input
     output_name = args.output
     if not output_name and args.output_format in [

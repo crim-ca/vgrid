@@ -32,7 +32,7 @@ n90_n180, n90_n90, n90_p0, n90_p90, n90_p180 = (
 )
 
 
-def generate_grid(resolution):
+def qtm_grid(resolution):
     levelFacets = {}
     QTMID = {}
     qtm_rows = []
@@ -78,7 +78,7 @@ def generate_grid(resolution):
     return gpd.GeoDataFrame(qtm_rows, geometry="geometry", crs="EPSG:4326")
 
 
-def generate_grid_within_bbox(resolution, bbox):
+def qtm_grid_within_bbox(resolution, bbox):
     levelFacets = {}
     QTMID = {}
     qtm_rows = []
@@ -135,7 +135,7 @@ def generate_grid_within_bbox(resolution, bbox):
     return gpd.GeoDataFrame(qtm_rows, geometry="geometry", crs="EPSG:4326")
 
 
-def generate_grid_resample(resolution, geojson_features):
+def qtm_grid_resample(resolution, geojson_features):
     levelFacets = {}
     QTMID = {}
     qtm_rows = []
@@ -192,14 +192,14 @@ def qtmgrid(resolution, bbox=None, output_format=None):
         raise ValueError("Resolution must be in range [1..24]")
     if bbox is None:
         bbox = [-180, -90, 180, 90]
-        gdf = generate_grid(resolution)
+        gdf = qtm_grid(resolution)
         num_cells = len(gdf)
         if num_cells > MAX_CELLS:
             raise ValueError(
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
     else:
-        gdf = generate_grid_within_bbox(resolution, bbox)
+        gdf = qtm_grid_within_bbox(resolution, bbox)
         num_cells = len(gdf)
         if num_cells > MAX_CELLS:
             raise ValueError(

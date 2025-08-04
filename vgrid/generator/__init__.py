@@ -8,24 +8,25 @@ for various coordinate systems and geographic areas.
 import platform
 
 # Main grid generation functions
-from .h3grid import h3grid, generate_grid as h3_generate_grid, generate_grid_within_bbox as h3_generate_grid_within_bbox, generate_grid_resample as h3_generate_grid_resample
-from .s2grid import s2grid, generate_grid as s2_generate_grid, generate_grid_resample as s2_generate_grid_resample
-from .a5grid import a5grid, generate_grid as a5_generate_grid
-from .rhealpixgrid import rhealpixgrid, generate_grid as rhealpix_generate_grid, generate_grid_within_bbox as rhealpix_generate_grid_within_bbox, generate_grid_resample as rhealpix_generate_grid_resample
-# if platform.system() == "Windows":
-#     from .isea4tgrid import generate_grid as isea4t_generate_grid, generate_grid_within_bbox as isea4t_generate_grid_within_bbox, generate_grid_resample as isea4t_generate_grid_resample
-#     from .isea3hgrid import generate_grid as isea3h_generate_grid, generate_grid_within_bbox as isea3h_generate_grid_within_bbox
+from .h3grid import h3grid, h3_grid, h3_grid_within_bbox, h3_grid_resample
+from .s2grid import s2grid, s2_grid, s2_grid_resample
+from .a5grid import a5grid, a5_grid
+from .rhealpixgrid import rhealpixgrid, rhealpix_grid, rhealpix_grid_within_bbox, rhealpix_grid_resample
 
-from .easegrid import easegrid, generate_grid as ease_generate_grid, generate_grid_within_bbox as ease_generate_grid_within_bbox
-from .qtmgrid import qtmgrid, generate_grid as qtm_generate_grid, generate_grid_within_bbox as qtm_generate_grid_within_bbox
-from .olcgrid import olcgrid, generate_grid as olc_generate_grid, generate_grid_within_bbox as olc_generate_grid_within_bbox
-from .geohashgrid import geohashgrid, generate_grid as geohash_generate_grid, generate_grid_within_bbox as geohash_generate_grid_within_bbox
-from .georefgrid import georefgrid, generate_grid as georef_generate_grid
-from .mgrsgrid import mgrsgrid, generate_grid as mgrs_generate_grid
-from .tilecodegrid import tilecodegrid, generate_grid as tilecode_generate_grid
-from .quadkeygrid import quadkeygrid, generate_grid as quadkey_generate_grid
-from .maidenheadgrid import maidenheadgrid, generate_grid as maidenhead_generate_grid, generate_grid_within_bbox as maidenhead_generate_grid_within_bbox
-from .garsgrid import garsgrid, generate_grid as gars_generate_grid, generate_grid_within_bbox as gars_generate_grid_within_bbox
+# ISEA grid functions (uncommented)
+from .isea4tgrid import isea4tgrid, isea4t_grid, isea4t_grid_within_bbox, isea4t_grid_resample
+from .isea3hgrid import isea3hgrid, isea3h_grid, isea3h_grid_within_bbox
+
+from .easegrid import easegrid, ease_grid, ease_grid_within_bbox
+from .qtmgrid import qtmgrid, qtm_grid, qtm_grid_within_bbox, qtm_grid_resample
+from .olcgrid import olcgrid, olc_grid, olc_grid_within_bbox, olc_grid_resample
+from .geohashgrid import geohashgrid, geohash_grid, geohash_grid_within_bbox, geohash_grid_resample
+from .georefgrid import georefgrid, georef_grid
+from .mgrsgrid import mgrsgrid, mgrs_grid
+from .tilecodegrid import tilecodegrid, tilecode_grid, tilecode_grid_resample
+from .quadkeygrid import quadkeygrid, quadkey_grid, quadkey_grid_resample
+from .maidenheadgrid import maidenheadgrid, maidenhead_grid, maidenhead_grid_within_bbox
+from .garsgrid import garsgrid, gars_grid, gars_grid_within_bbox
 from .settings import (
     MAX_CELLS, CHUNK_SIZE, ISEA4T_BASE_CELLS, ISEA3H_BASE_CELLS,
     ISEA4T_RES_ACCURACY_DICT, ISEA3H_RES_ACCURACY_DICT, ISEA3H_ACCURACY_RES_DICT,
@@ -38,22 +39,22 @@ __all__ = [
     'easegrid', 'qtmgrid', 'olcgrid', 'geohashgrid', 'georefgrid', 'mgrsgrid',
     'tilecodegrid', 'quadkeygrid', 'maidenheadgrid', 'garsgrid',
     # Grid generation with specific parameters
-    'h3_generate_grid', 'h3_generate_grid_within_bbox', 'h3_generate_grid_resample',
-    's2_generate_grid', 's2_generate_grid_resample', 
-    'a5_generate_grid', 
-    'rhealpix_generate_grid', 'rhealpix_generate_grid_within_bbox', 'rhealpix_generate_grid_resample',
-    # 'isea4t_generate_grid', 'isea4t_generate_grid_within_bbox', 'isea4t_generate_grid_resample',
-    # 'isea3h_generate_grid', 'isea3h_generate_grid_within_bbox', 
-    'ease_generate_grid', 'ease_generate_grid_within_bbox',
-    'qtm_generate_grid', 'qtm_generate_grid_within_bbox',
-    'olc_generate_grid', 'olc_generate_grid_within_bbox', 
-    'geohash_generate_grid', 'geohash_generate_grid_within_bbox',
-    'georef_generate_grid',  
-    'mgrs_generate_grid',  
-    'tilecode_generate_grid',
-    'quadkey_generate_grid', 
-    'maidenhead_generate_grid', 'maidenhead_generate_grid_within_bbox',
-    'gars_generate_grid', 'gars_generate_grid_within_bbox',   
+    'h3_grid', 'h3_grid_within_bbox', 'h3_grid_resample',
+    's2_grid', 's2_grid_resample', 
+    'a5_grid', 
+    'rhealpix_grid', 'rhealpix_grid_within_bbox', 'rhealpix_grid_resample',
+    'isea4t_grid', 'isea4t_grid_within_bbox', 'isea4t_grid_resample',
+    'isea3h_grid', 'isea3h_grid_within_bbox', 
+    'ease_grid', 'ease_grid_within_bbox',
+    'qtm_grid', 'qtm_grid_within_bbox', 'qtm_grid_resample',
+    'olc_grid', 'olc_grid_within_bbox', 'olc_grid_resample',
+    'geohash_grid', 'geohash_grid_within_bbox', 'geohash_grid_resample',
+    'georef_grid',  
+    'mgrs_grid',  
+    'tilecode_grid', 'tilecode_grid_resample',
+    'quadkey_grid', 'quadkey_grid_resample',
+    'maidenhead_grid', 'maidenhead_grid_within_bbox',
+    'gars_grid', 'gars_grid_within_bbox',   
 ]
 __all__ += [
     'MAX_CELLS', 'CHUNK_SIZE', 'ISEA4T_BASE_CELLS', 'ISEA3H_BASE_CELLS',

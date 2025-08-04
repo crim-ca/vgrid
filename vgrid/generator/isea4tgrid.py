@@ -75,7 +75,7 @@ def get_isea4t_children_cells_within_bbox(
     return current_cells
 
 
-def generate_grid(resolution):
+def isea4t_grid(resolution):
     children = get_isea4t_children_cells(ISEA4T_BASE_CELLS, resolution)
     isea4t_rows = []
     for child in tqdm(children, desc="Generating ISEA4T DGGS", unit=" cells"):
@@ -90,7 +90,7 @@ def generate_grid(resolution):
     return gpd.GeoDataFrame(isea4t_rows, geometry="geometry", crs="EPSG:4326")
 
 
-def generate_grid_within_bbox(resolution, bbox):
+def isea4t_grid_within_bbox(resolution, bbox):
     accuracy = ISEA4T_RES_ACCURACY_DICT.get(resolution)
     bounding_box = box(*bbox)
     bounding_box_wkt = bounding_box.wkt  # Create a bounding box polygon
@@ -116,7 +116,7 @@ def generate_grid_within_bbox(resolution, bbox):
     return gpd.GeoDataFrame(isea4t_rows, geometry="geometry", crs="EPSG:4326")
 
 
-def generate_grid_resample(resolution, geojson_features):
+def isea4t_grid_resample(resolution, geojson_features):
     accuracy = ISEA4T_RES_ACCURACY_DICT.get(resolution)
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
@@ -162,9 +162,9 @@ def isea4tgrid(resolution, bbox=None, output_format=None):
             raise ValueError(
                 f"Resolution {resolution} will generate {total_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-        gdf = generate_grid(resolution)
+        gdf = isea4t_grid(resolution)
     else:
-        gdf = generate_grid_within_bbox(resolution, bbox)
+        gdf = isea4t_grid_within_bbox(resolution, bbox)
     base_name = f"isea4t_grid_{resolution}"
     if output_format is None:
         return gdf

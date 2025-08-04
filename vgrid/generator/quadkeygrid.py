@@ -16,7 +16,7 @@ from pyproj import Geod
 geod = Geod(ellps="WGS84")
 
 
-def generate_grid(resolution, bbox):
+def quadkey_grid(resolution, bbox):
     quadkey_records = []
     min_lon, min_lat, max_lon, max_lat = bbox
     tiles = mercantile.tiles(min_lon, min_lat, max_lon, max_lat, resolution)
@@ -43,7 +43,7 @@ def generate_grid(resolution, bbox):
     return gpd.GeoDataFrame(quadkey_records, geometry="geometry", crs="EPSG:4326")
 
 
-def generate_grid_resample(resolution, geojson_features):
+def quadkey_grid_resample(resolution, geojson_features):
     quadkey_records = []
 
     geometries = [
@@ -103,9 +103,9 @@ def quadkeygrid(resolution, bbox=None, output_format=None, output_path=None):
             raise ValueError(
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-        gdf = generate_grid(resolution, bbox)
+        gdf = quadkey_grid(resolution, bbox)
     else:
-        gdf = generate_grid(resolution, bbox)
+        gdf = quadkey_grid(resolution, bbox)
 
     return convert_to_output_format(gdf, output_format, output_path)
 
@@ -148,7 +148,7 @@ def quadkeygrid_cli():
                   f"which exceeds the limit of {MAX_CELLS}.")
             print("Please select a smaller resolution and try again.")
             return
-    gdf = generate_grid(resolution, bbox)
+    gdf = quadkey_grid(resolution, bbox)
     try:
         result = convert_to_output_format(gdf, args.output_format, args.output)
         if result is None:

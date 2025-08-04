@@ -16,7 +16,6 @@ Dependencies: geopandas, pandas, shapely, vgrid.dggs.geohash, vgrid DGGS.
 import os
 import argparse
 import geopandas as gpd
-import pandas as pd
 from collections import defaultdict
 
 from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
@@ -204,8 +203,8 @@ def geohashexpand(
     
     try:
         max_res = max(len(geohash_id) for geohash_id in geohash_ids)
-        if resolution <= max_res:
-            print(f"Target expand resolution ({resolution}) must > {max_res}.")
+        if resolution < max_res:
+            print(f"Target expand resolution ({resolution}) must >= {max_res}.")
             return None
         
         geohash_ids_expand = geohash_expand(geohash_ids, resolution)
