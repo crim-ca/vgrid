@@ -13,7 +13,7 @@ Reference:
 
 import json
 import argparse
-from shapely.geometry import shape, Polygon
+from shapely.geometry import shape
 from shapely.ops import unary_union
 import geopandas as gpd
 from tqdm import tqdm
@@ -23,7 +23,7 @@ from vgrid.dggs import s2
 from vgrid.utils.io import convert_to_output_format
 from vgrid.utils.geometry import s2_cell_to_polygon
 
-def generate_grid(resolution, bbox):
+def s2_grid(resolution, bbox):
     """
     Generate an S2 DGGS grid for a given resolution and bounding box.
     """
@@ -67,7 +67,7 @@ def generate_grid(resolution, bbox):
     return gpd.GeoDataFrame(s2_rows, geometry="geometry", crs="EPSG:4326")
 
 
-def generate_grid_resample(resolution, geojson_features):
+def s2_grid_resample(resolution, geojson_features):
     """
     Generate an S2 DGGS grid for a given resolution and GeoJSON features.
     """
@@ -133,7 +133,7 @@ def s2grid(resolution, bbox=None, output_format=None):
             raise ValueError(
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-    gdf = generate_grid(resolution, bbox)
+    gdf = s2_grid(resolution, bbox)
     base_name = f"s2_grid_{resolution}"
     if output_format is None:
         return gdf

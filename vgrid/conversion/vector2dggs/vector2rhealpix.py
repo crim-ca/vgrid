@@ -3,6 +3,7 @@ Vector to rHEALPix DGGS Grid Conversion Module
 """
 
 import sys
+import os
 import argparse
 from shapely.geometry import box, MultiPoint, MultiLineString, MultiPolygon
 import geopandas as gpd
@@ -111,7 +112,7 @@ def polyline2rhealpix(
     Returns:
         list: List of rHEALPix feature dictionaries
     """
-       # If topology preservation is enabled, calculate appropriate resolution
+    # If topology preservation is enabled, calculate appropriate resolution
     if topology:
         if all_polylines is None:
             raise ValueError("all_polylines parameter is required when topology=True")
@@ -325,7 +326,6 @@ def geometry2rhealpix(
     Returns:
         dict: GeoJSON FeatureCollection with rHEALPix features
     """
-    resolution = validate_rhealpix_resolution(resolution)
     # Handle single geometry or list of geometries
     if not isinstance(geometries, list):
         geometries = [geometries]
@@ -539,7 +539,7 @@ def vector2rhealpix(
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    import os
+    resolution = validate_rhealpix_resolution(resolution)
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2rhealpix(
         gdf, resolution, predicate, compact, topology, include_properties
@@ -611,12 +611,7 @@ def vector2rhealpix_cli():
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
-    if args.resolution is not None:
-        try:
-            args.resolution = validate_rhealpix_resolution(args.resolution)
-        except (ValueError, TypeError) as e:
-            print(f"Error: {e}", file=sys.stderr)
-            sys.exit(1)
+    args.resolution = validate_rhealpix_resolution(args.resolution)
     data = args.input
     output_name = args.output
     if not output_name and args.output_format in [

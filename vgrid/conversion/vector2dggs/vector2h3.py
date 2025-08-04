@@ -1,9 +1,9 @@
 """Convert vector data to H3 grid cells."""
 
 import sys
+import os
 import argparse        
 from tqdm import tqdm
-from pyproj import Geod
 import geopandas as gpd
 from shapely.geometry import box,MultiPoint, MultiLineString, MultiPolygon
 from vgrid.conversion.dggs2geo.h32geo import h32geo
@@ -14,8 +14,8 @@ from vgrid.utils.geometry import (
     shortest_point_distance,
     shortest_polyline_distance,
     shortest_polygon_distance,
-    geodesic_dggs_to_geoseries, 
-    fix_h3_antimeridian_cells
+    geodesic_dggs_to_geoseries
+    
 )
 from vgrid.utils.io import process_input_data_vector, convert_to_output_format
 from vgrid.utils.io import validate_h3_resolution
@@ -290,8 +290,6 @@ def geometry2h3(
     Returns:
         dict: GeoJSON FeatureCollection containing H3 grid cells
     """
-    resolution = validate_h3_resolution(resolution)
-
     # Handle single geometry or list of geometries
     if not isinstance(geometries, list):
         geometries = [geometries]
@@ -530,7 +528,7 @@ def vector2h3(
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    import os
+    resolution = validate_h3_resolution(resolution)
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2h3(
         gdf, resolution, predicate, compact, topology, include_properties
@@ -602,12 +600,7 @@ def vector2h3_cli():
     args = parser.parse_args()
 
     # Validate resolution if provided
-    if args.resolution is not None:
-        try:
-            args.resolution = validate_h3_resolution(args.resolution)
-        except (ValueError, TypeError) as e:
-            print(f"Error: {e}", file=sys.stderr)
-            sys.exit(1)
+    args.resolution = validate_h3_resolution(args.resolution)
 
     # Handle input (no stdin support)
     data = args.input

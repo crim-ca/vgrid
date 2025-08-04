@@ -14,12 +14,11 @@ import geopandas as gpd
 from tqdm import tqdm
 from vgrid.generator.settings import MAX_CELLS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
-from shapely.geometry import  Polygon
 from vgrid.stats.maidenheadstats import maidenhead_metrics
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_maidenhead_resolution, convert_to_output_format
 from vgrid.conversion.dggs2geo.maidenhead2geo import maidenhead2geo
 
-def generate_grid(resolution):
+def maidenhead_grid(resolution):
     if resolution == 1:
         lon_width, lat_width = 20, 10
     elif resolution == 2:
@@ -56,7 +55,7 @@ def generate_grid(resolution):
 
     return gpd.GeoDataFrame(maidenhead_records, geometry="geometry", crs="EPSG:4326")
 
-def generate_grid_within_bbox(resolution, bbox):
+def maidenhead_grid_within_bbox(resolution, bbox):
     # Define the grid parameters based on the resolution
     if resolution == 1:
         lon_width, lat_width = 20, 10
@@ -123,9 +122,7 @@ def maidenheadgrid(resolution, bbox=None, output_format=None):
     Returns:
         dict, list, or str: Output depending on output_format
     """
-    if resolution not in [1, 2, 3, 4]:
-        raise ValueError("Resolution must be in [1, 2, 3, 4]")
-
+    resolution = validate_maidenhead_resolution(resolution)
     if bbox is None:
         bbox = [-180, -90, 180, 90]
         num_cells, _, _ = maidenhead_metrics(resolution)
@@ -133,9 +130,9 @@ def maidenheadgrid(resolution, bbox=None, output_format=None):
             raise ValueError(
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-        gdf = generate_grid(resolution)
+        gdf = maidenhead_grid(resolution)
     else:
-        gdf = generate_grid_within_bbox(resolution, bbox)
+        gdf = maidenhead_grid_within_bbox(resolution, bbox)
     base_name = f"maidenhead_grid_{resolution}"
     if output_format is None:
         return gdf.to_dict(orient="records")
@@ -195,6 +192,7 @@ def maidenheadgrid_cli():
         "-o", "--output", type=str, help="Output file path (optional)", default=None
     )
     args = parser.parse_args()
+    args.resolution = validate_maidenhead_resolution(args.resolution)
     if args.output_format == "None":
         args.output_format = None
     resolution = args.resolution
@@ -206,9 +204,9 @@ def maidenheadgrid_cli():
             print(f"which exceeds the limit of {MAX_CELLS}.")
             print("Please select a smaller resolution and try again.")
             return
-        gdf = generate_grid(resolution)
+        gdf = maidenhead_grid(resolution)
     else:
-        gdf = generate_grid_within_bbox(resolution, bbox)
+        gdf = maidenhead_grid_within_bbox(resolution, bbox)
     try:
         result = maidenheadgrid(resolution, bbox, args.output_format)
         if result is None:

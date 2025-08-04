@@ -8,7 +8,7 @@ from shapely.geometry import Polygon
 from vgrid.stats.quadkeystats import quadkey_metrics
 from math import cos, radians
 import csv
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_quadkey_resolution, convert_to_output_format
 
 # Optional imports for additional output formats
 try:
@@ -79,7 +79,8 @@ def raster2quadkey(raster_path, resolution=None, output_format=None):
     if resolution is None:
         resolution = get_nearest_quadkey_resolution(raster_path)
         print(f"Nearest quadkey resolution determined: {resolution}")
-
+    else:
+        resolution = validate_quadkey_resolution(resolution)
     # Open the raster file to get metadata and data
     with rasterio.open(raster_path) as src:
         raster_data = src.read()  # Read all bands
@@ -200,10 +201,7 @@ def raster2quadkey_cli():
         print(f"Error: The file {raster} does not exist.")
         return
 
-    if resolution is not None:
-        if resolution < 0 or resolution > 29:
-            print("Please select a resolution in [0..29] range and try again ")
-            return
+    args.resolution = validate_quadkey_resolution(args.resolution)
 
     result = raster2quadkey(raster, resolution, output_format)
     base_name = os.path.splitext(os.path.basename(raster))[0]

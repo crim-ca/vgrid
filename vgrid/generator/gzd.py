@@ -39,7 +39,7 @@ bands = [
 ]
 
 
-def generate_grid(polar=True):
+def gzd_grid(polar=True):
     features = []
 
     def export_polygon(lon, lat, width, height, gzd):
@@ -100,7 +100,7 @@ def generate_grid(polar=True):
 def main():
     try:
         # Generate gzd grid
-        features = generate_grid()
+        features = gzd_grid()
 
         # Save to GeoJSON
         geojson = {"type": "FeatureCollection", "features": features}

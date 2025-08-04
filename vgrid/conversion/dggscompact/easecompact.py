@@ -15,25 +15,15 @@ Dependencies: geopandas, pandas, shapely, vgrid.dggs.easedggs, vgrid DGGS.
 """
 import os
 import argparse
-import re
 import geopandas as gpd
 from collections import defaultdict
-
+import re
 from vgrid.conversion.dggs2geo.ease2geo import ease2geo
-from vgrid.utils.geometry import geodesic_dggs_to_geoseries
+from vgrid.utils.geometry import geodesic_dggs_to_geoseries, get_ease_resolution
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format
 from vgrid.dggs.easedggs.dggs.hierarchy import _parent_to_children
 
 # --- EASE Compaction/Expansion Logic ---
-def get_ease_resolution(ease_id):
-    """Get the resolution level of an EASE cell ID."""
-    try:
-        match = re.match(r"L(\d+)\.(.+)", ease_id)
-        if not match:
-            raise ValueError(f"Invalid EASE ID format: {ease_id}")
-        return int(match.group(1))
-    except Exception as e:
-        raise ValueError(f"Invalid EASE ID <{ease_id}> : {e}")
 
 def ease_compact(ease_ids):
     """Compact a list of EASE cell IDs to their minimal covering set."""
@@ -224,8 +214,8 @@ def easeexpand(
     
     try:
         max_res = max(int(ease_id[1]) for ease_id in ease_ids)
-        if resolution <= max_res:
-            print(f"Target expand resolution ({resolution}) must > {max_res}.")
+        if resolution < max_res:
+            print(f"Target expand resolution ({resolution}) must >= {max_res}.")
             return None
         
         ease_ids_expand = ease_expand(ease_ids, resolution)

@@ -430,6 +430,45 @@ def validate_quadkey_resolution(resolution):
         )
     return resolution
 
+def validate_georef_resolution(resolution):
+    """
+    Validate that GEOREF resolution is in the valid range [0..4].
+    Args:
+        resolution: Resolution value to validate
+    Returns:
+        int: Validated resolution value
+    Raises:
+        ValueError: If resolution is not in range [0..4]
+        TypeError: If resolution is not an integer
+    """
+    if not isinstance(resolution, int):
+        raise TypeError(
+            f"Resolution must be an integer, got {type(resolution).__name__}"
+        )
+    if resolution < 0 or resolution > 4:
+        raise ValueError("Resolution must be in range [0..4]")
+    return resolution
+
+def validate_maidenhead_resolution(resolution):
+    """
+    Validate that Maidenhead resolution is in the valid range [1..4].
+    Args:
+        resolution: Resolution value to validate
+    Returns:
+        int: Validated resolution value
+    Raises:
+        ValueError: If resolution is not in range [1..4]
+        TypeError: If resolution is not an integer
+    """
+    if not isinstance(resolution, int):
+        raise TypeError(
+            f"Resolution must be an integer, got {type(resolution).__name__}"
+        )
+    if resolution < 1 or resolution > 4:
+        raise ValueError("Resolution must be in range [1..4]")
+    return resolution
+
+
 def validate_rhealpix_resolution(resolution):
     """
     Validate that rHEALPix resolution is in the valid range [0..15].

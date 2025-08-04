@@ -25,7 +25,7 @@ def expand_geohash(gh, target_length, geohashes):
         expand_geohash(gh + char, target_length, geohashes)
 
 
-def generate_grid(resolution):
+def geohash_grid(resolution):
     """Generate GeoJSON for the entire world at the given geohash resolution."""
 
     geohashes = set()
@@ -56,7 +56,7 @@ def expand_geohash_bbox(gh, target_length, geohashes, bbox_polygon):
         expand_geohash_bbox(gh + char, target_length, geohashes, bbox_polygon)
 
 
-def generate_grid_within_bbox(resolution, bbox):
+def geohash_grid_within_bbox(resolution, bbox):
     """Generate GeoJSON for geohashes within a bounding box at the given resolution."""
     geohash_records = []
     bbox_polygon = Polygon.from_bounds(*bbox)
@@ -74,7 +74,7 @@ def generate_grid_within_bbox(resolution, bbox):
     return gpd.GeoDataFrame(geohash_records, geometry="geometry", crs="EPSG:4326")
 
 
-def generate_grid_resample(resolution, geojson_features):
+def geohash_grid_resample(resolution, geojson_features):
     """Generate GeoJSON for geohashes within a GeoJSON feature collection at the given resolution."""
     geohash_records = []
     geometries = [
@@ -115,9 +115,9 @@ def geohashgrid(resolution, bbox=None, output_format=None):
         total_cells = 32 ** resolution
         if total_cells > MAX_CELLS:
             raise ValueError(f"Resolution {resolution} will generate {total_cells} cells which exceeds the limit of {MAX_CELLS}")
-        gdf = generate_grid(resolution)
+        gdf = geohash_grid(resolution)
     else:
-        gdf = generate_grid_within_bbox(resolution, bbox)
+        gdf = geohash_grid_within_bbox(resolution, bbox)
     base_name = f"geohash_grid_{resolution}"
     if output_format is None:
         return gdf.to_dict(orient="records")

@@ -19,7 +19,7 @@ from vgrid.utils.io import convert_to_output_format
 geod = Geod(ellps="WGS84")
 
 
-def generate_grid(resolution, output_format=None):
+def h3_grid(resolution, output_format=None):
     total_cells = h3.get_num_cells(resolution)
     if total_cells > MAX_CELLS:
         raise ValueError(
@@ -89,7 +89,7 @@ def generate_grid(resolution, output_format=None):
                 return convert_to_output_format(gdf, output_format)
 
 
-def generate_grid_within_bbox(resolution, bbox, output_format=None):
+def h3_grid_within_bbox(resolution, bbox, output_format=None):
     bbox_polygon = box(*bbox)  # Create a bounding box polygon
     distance = h3.average_hexagon_edge_length(resolution, unit="m") * 2
     bbox_buffer = geodesic_buffer(bbox_polygon, distance)
@@ -149,7 +149,7 @@ def generate_grid_within_bbox(resolution, bbox, output_format=None):
                 return convert_to_output_format(gdf, output_format)
 
 
-def generate_grid_resample(
+def h3_grid_resample(
     resolution, geojson_features, output_format="geojson"
 ):
     geometries = [
@@ -228,9 +228,9 @@ def h3grid(resolution, bbox=None, output_format=None):
             raise ValueError(
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-        return generate_grid(resolution, output_format)
+        return h3_grid(resolution, output_format)
     else:
-        return generate_grid_within_bbox(resolution, bbox, output_format)
+        return h3_grid_within_bbox(resolution, bbox, output_format)
 
 
 def h3grid_cli():

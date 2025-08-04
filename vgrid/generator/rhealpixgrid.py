@@ -18,7 +18,7 @@ geod = Geod(ellps="WGS84")
 rhealpix_dggs = RHEALPixDGGS()
 
 
-def generate_grid(resolution):
+def rhealpix_grid(resolution):
     rhealpix_rows = []
     total_cells = rhealpix_dggs.num_cells(resolution)
     rhealpix_grid = rhealpix_dggs.grid(resolution)
@@ -39,7 +39,7 @@ def generate_grid(resolution):
     return gpd.GeoDataFrame(rhealpix_rows, geometry="geometry", crs="EPSG:4326")
 
 
-def generate_grid_within_bbox(resolution, bbox):
+def rhealpix_grid_within_bbox(resolution, bbox):
     bbox_polygon = box(*bbox)
     bbox_center_lon = bbox_polygon.centroid.x
     bbox_center_lat = bbox_polygon.centroid.y
@@ -91,7 +91,7 @@ def generate_grid_within_bbox(resolution, bbox):
         return gpd.GeoDataFrame(rhealpix_rows, geometry="geometry", crs="EPSG:4326")
 
 
-def generate_grid_resample(resolution, geojson_features):
+def rhealpix_grid_resample(resolution, geojson_features):
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
     ]
@@ -165,9 +165,9 @@ def rhealpixgrid(resolution, bbox=None, output_format=None):
             raise ValueError(
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-        gdf = generate_grid(resolution)
+        gdf = rhealpix_grid(resolution)
     else:
-        gdf = generate_grid_within_bbox(resolution, bbox)
+        gdf = rhealpix_grid_within_bbox(resolution, bbox)
     base_name = f"rhealpix_grid_{resolution}"
     if output_format is None:
         return gdf

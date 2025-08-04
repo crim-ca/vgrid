@@ -33,7 +33,7 @@ def cell_to_polygon(cell_id):
     # return fixed_polygon
 
 
-def generate_grid():
+def cube_s2_grid():
     # Define the cell level (S2 uses a level system for zoom, where level 30 is the highest resolution)
     level = 0
     # Create a list to store the S2 cell IDs
@@ -79,7 +79,7 @@ def generate_grid():
 
 
 def main():
-    geojson_features = generate_grid()
+    geojson_features = cube_s2_grid()
     # Define the GeoJSON file path
     geojson_path = "cube.geojson"
     with open(geojson_path, "w") as f:

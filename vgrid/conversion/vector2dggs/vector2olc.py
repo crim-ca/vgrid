@@ -1,10 +1,11 @@
 import sys
+import os
 import argparse
 from tqdm import tqdm
 from shapely.geometry import MultiPoint, MultiLineString, MultiPolygon
 import geopandas as gpd
 from vgrid.dggs import olc
-from vgrid.generator.olcgrid import generate_grid, refine_cell
+from vgrid.generator.olcgrid import olc_grid, olc_refine_cell
 from vgrid.utils.geometry import (
     check_predicate,
     shortest_point_distance,
@@ -116,7 +117,7 @@ def polyline2olc(
         return []
     for polyline in polylines:
         base_resolution = 2
-        base_cells = generate_grid(base_resolution, verbose=False)
+        base_cells = olc_grid(base_resolution, verbose=False)
         seed_cells = []
         for idx, base_cell in base_cells.iterrows():
             base_cell_poly = base_cell["geometry"]
@@ -129,7 +130,7 @@ def polyline2olc(
                 refined_features.append(seed_cell)
             else:
                 refined_features.extend(
-                    refine_cell(
+                    olc_refine_cell(
                         seed_cell_poly.bounds, base_resolution, resolution, polyline
                     )
                 )
@@ -210,7 +211,7 @@ def polygon2olc(
         return []
     for polygon in polygons:
         base_resolution = 2
-        base_cells = generate_grid(base_resolution, verbose=False)
+        base_cells = olc_grid(base_resolution, verbose=False)
         seed_cells = []
         for idx, base_cell in base_cells.iterrows():
             base_cell_poly = base_cell["geometry"]
@@ -223,7 +224,7 @@ def polygon2olc(
                 refined_features.append(seed_cell)
             else:
                 refined_features.extend(
-                    refine_cell(
+                    olc_refine_cell(
                         seed_cell_poly.bounds, base_resolution, resolution, polygon
                     )
                 )
@@ -272,8 +273,6 @@ def geometry2olc(
     Convert a list of geometries to OLC grid cells.
     Returns a GeoDataFrame with OLC grid cells.
     """
-    resolution = validate_olc_resolution(resolution)
-
     # Handle single geometry or list of geometries
     if not isinstance(geometries, list):
         geometries = [geometries]
@@ -487,7 +486,7 @@ def vector2olc(
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    import os
+    resolution = validate_olc_resolution(resolution)
     gdf = process_input_data_vector(data)
     geometries = list(gdf.geometry)
     properties_list = [row.drop(labels=["geometry"]).to_dict() for idx, row in gdf.iterrows()]
@@ -585,12 +584,7 @@ def vector2olc_cli():
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
-    if args.resolution is not None:
-        try:
-            args.resolution = validate_olc_resolution(args.resolution)
-        except (ValueError, TypeError) as e:
-            print(f"Error: {e}", file=sys.stderr)
-            sys.exit(1)
+    args.resolution = validate_olc_resolution(args.resolution)
     data = args.input
     output_name = args.output
     if not output_name and args.output_format in [

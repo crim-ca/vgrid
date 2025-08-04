@@ -294,8 +294,8 @@ def isea3hexpand(
     
     try:
         max_res = max(get_isea3h_resolution(isea3h_id) for isea3h_id in isea3h_ids)
-        if resolution <= max_res:
-            print(f"Target expand resolution ({resolution}) must > {max_res}.")
+        if resolution < max_res:
+            print(f"Target expand resolution ({resolution}) must >= {max_res}.")
             return None
         
         isea3h_cells_expand = isea3h_expand(isea3h_ids, resolution)

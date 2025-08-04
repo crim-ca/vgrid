@@ -41,33 +41,17 @@ Grid generation functions support multiple output formats:
 
 ### Generate H3 Grid
 ```python
-from vgrid.generator import h3grid
+from vgrid.generator.h3grid import h3_grid, h3_grid_within_bbox
 
 # Generate global H3 grid at resolution 8
-grid = h3grid(8)
+grid = h3_grid(8)
 
 # Generate H3 grid within bounding box
-bbox = [-180, -90, 180, 90]  # [min_lon, min_lat, max_lon, max_lat]
-grid = h3grid(8, bbox=bbox)
+bbox = [106.699007, 10.762811, 106.717674, 10.778649]  # [min_lon, min_lat, max_lon, max_lat]
+grid = h3_grid_within_bbox(8, bbox=bbox)
 
 # Generate H3 grid as CSV
 grid_csv = h3grid(8, output_format="csv")
-```
-
-### Generate S2 Grid
-```python
-from vgrid.generator import s2_generate_grid
-
-# Generate S2 grid at resolution 15
-grid = s2grid(15, [-180, -90, 180, 90])
-```
-
-### Generate RHEALPix Grid
-```python
-from vgrid.generator import rhealpixgrid
-
-# Generate RHEALPix grid at resolution 10
-grid = rhealpixgrid(10)
 ```
 
 ::: vgrid.generator 

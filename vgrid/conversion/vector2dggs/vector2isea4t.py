@@ -1,4 +1,5 @@
 import sys
+import os
 import argparse
 import platform
 import geopandas as gpd
@@ -11,7 +12,6 @@ def is_windows():
 
 if is_windows():
     from vgrid.dggs.eaggr.eaggr import Eaggr
-    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.dggs.eaggr.enums.model import Model
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
     from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
@@ -20,6 +20,7 @@ if is_windows():
     from vgrid.utils.geometry import geodesic_dggs_to_geoseries
     from vgrid.conversion.dggscompact.isea4tcompact import isea4t_compact
     from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
+    from vgrid.stats.isea4tstats import isea4t_metrics
     isea4t_dggs = Eaggr(Model.ISEA4T)
 
 
@@ -38,8 +39,6 @@ def point2isea4t(
             raise ValueError("all_points parameter is required when topology=True")
         shortest_distance = shortest_point_distance(all_points)
         if shortest_distance > 0:
-            # Import locally to avoid circular import
-            from vgrid.stats.isea4tstats import isea4t_metrics
             for res in range(26):
                 _, avg_edge_length, _ = isea4t_metrics(res)
                 cell_diameter = avg_edge_length * 2
@@ -384,9 +383,9 @@ def vector2isea4t(
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    import os
     if not is_windows():
         raise NotImplementedError("ISEA4T DGGS conversion is only supported on Windows")
+    resolution = validate_isea4t_resolution(resolution)
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2isea4t(
         gdf, resolution, predicate, compact, topology, include_properties
@@ -461,12 +460,7 @@ def vector2isea4t_cli():
     if not is_windows():
         print("ISEA4T DGGS conversion is only supported on Windows", file=sys.stderr)
         sys.exit(1)
-    if args.resolution is not None:
-        try:
-            args.resolution = validate_isea4t_resolution(args.resolution)
-        except (ValueError, TypeError) as e:
-            print(f"Error: {e}", file=sys.stderr)
-            sys.exit(1)
+    args.resolution = validate_isea4t_resolution(args.resolution)
     data = args.input
     output_name = args.output
     if not output_name and args.output_format in [

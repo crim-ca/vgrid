@@ -5,7 +5,7 @@ ISEA3H DGGS Grid Generator Module
 import argparse
 import json
 import platform
-from shapely.geometry import box, mapping, Polygon
+from shapely.geometry import box
 from tqdm import tqdm
 
 if platform.system() == "Windows":
@@ -87,7 +87,7 @@ def get_isea3h_children_cells_within_bbox(
             return None
 
 
-def generate_grid(resolution):
+def isea3h_grid(resolution):
     """
     Generate DGGS cells and convert them to GeoJSON features.
     """
@@ -107,7 +107,7 @@ def generate_grid(resolution):
         return gpd.GeoDataFrame(records, geometry="geometry", crs="EPSG:4326")
 
 
-def generate_grid_within_bbox(resolution, bbox):
+def isea3h_grid_within_bbox(resolution, bbox):
     if platform.system() == "Windows":
         accuracy = ISEA3H_RES_ACCURACY_DICT.get(resolution)
         bounding_box = box(*bbox)
@@ -174,9 +174,9 @@ def isea3hgrid_cli():
                 print(f"which exceeds the limit of {MAX_CELLS}. ")
                 print("Please select a smaller resolution and try again.")
                 return
-            isea3h_features = generate_grid(resolution)
+            isea3h_features = isea3h_grid(resolution)
         else:
-            isea3h_features = generate_grid_within_bbox(resolution, bbox)
+            isea3h_features = isea3h_grid_within_bbox(resolution, bbox)
         try:
             result = convert_to_output_format(isea3h_features["features"], args.output_format, args.output)
             if result is None:
@@ -218,9 +218,9 @@ def isea3hgrid(resolution, bbox=None, output_format=None):
             raise ValueError(
                 f"Resolution {resolution} will generate {total_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-        gdf = generate_grid(resolution)
+        gdf = isea3h_grid(resolution)
     else:
-        gdf = generate_grid_within_bbox(resolution, bbox)
+        gdf = isea3h_grid_within_bbox(resolution, bbox)
     base_name = f"isea3h_grid_{resolution}"
     if output_format is None:
         return gdf.to_dict(orient="records")

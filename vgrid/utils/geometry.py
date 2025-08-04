@@ -1,3 +1,4 @@
+import re
 import geopandas as gpd
 from pyproj import Geod
 from shapely.geometry import LineString, Point, Polygon,mapping
@@ -70,6 +71,16 @@ def isea4t_cell_to_polygon(isea4t_cell):
         return cell_polygon
     else:
         raise NotImplementedError("isea4t_cell_to_polygon is only available on Windows.")
+
+def get_ease_resolution(ease_id):
+    """Get the resolution level of an EASE cell ID."""
+    try:
+        match = re.match(r"L(\d+)\.(.+)", ease_id)
+        if not match:
+            raise ValueError(f"Invalid EASE ID format: {ease_id}")
+        return int(match.group(1))
+    except Exception as e:
+        raise ValueError(f"Invalid EASE ID <{ease_id}> : {e}")
 
 
 def isea3h_cell_to_polygon(isea3h_cell):

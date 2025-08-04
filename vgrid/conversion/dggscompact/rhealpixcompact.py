@@ -52,7 +52,7 @@ def rhealpix_compact(rhealpix_ids):
             )  # Collect subcells as strings
 
             # Check if the current children match the subcells at the next resolution
-            if children == subcells_at_next_res:
+            if children == subcells_at_next_res:    
                 new_rhealpix_ids.difference_update(children)  # Remove children
                 new_rhealpix_ids.add(parent)  # Add the parent
                 changed = True  # A change occurred
@@ -203,8 +203,8 @@ def rhealpixexpand(
     try:
         # Get max resolution in input
         max_res = max(get_rhealpix_resolution(token) for token in rhealpix_ids)
-        if resolution <= max_res:
-            print(f"Target expand resolution ({resolution}) must > {max_res}.")
+        if resolution < max_res:
+            print(f"Target expand resolution ({resolution}) must >= {max_res}.")
             return None
         expanded_cells = rhealpix_expand(rhealpix_ids, resolution)
         rhealpix_tokens_expand = [str(cell) for cell in expanded_cells]

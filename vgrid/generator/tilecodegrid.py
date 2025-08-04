@@ -13,7 +13,7 @@ from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import convert_to_output_format
 
 
-def generate_grid(resolution, bbox):
+def tilecode_grid(resolution, bbox):
     tilecode_records = []
     min_lon, min_lat, max_lon, max_lat = (
         bbox  # or [-180.0, -85.05112878,180.0,85.05112878]
@@ -47,7 +47,7 @@ def generate_grid(resolution, bbox):
     return gpd.GeoDataFrame(tilecode_records, geometry="geometry", crs="EPSG:4326")
 
 
-def generate_grid_resample(resolution, geojson_features):
+def tilecode_grid_resample(resolution, geojson_features):
     tilecode_records = []
 
     geometries = [
@@ -109,9 +109,9 @@ def tilecodegrid(resolution, bbox=None, output_format=None, output_path=None):
             raise ValueError(
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-        gdf = generate_grid(resolution, bbox)
+        gdf = tilecode_grid(resolution, bbox)
     else:
-        gdf = generate_grid(resolution, bbox)
+        gdf = tilecode_grid(resolution, bbox)
 
     return convert_to_output_format(gdf, output_format, output_path)
 
@@ -154,7 +154,7 @@ def tilecodegrid_cli():
                   f"which exceeds the limit of {MAX_CELLS}.")
             print("Please select a smaller resolution and try again.")
             return
-    gdf = generate_grid(resolution, bbox)
+    gdf = tilecode_grid(resolution, bbox)
     try:
         result = convert_to_output_format(gdf, args.output_format, args.output)
         if result is None:

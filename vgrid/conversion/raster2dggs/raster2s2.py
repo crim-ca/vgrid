@@ -10,7 +10,7 @@ from vgrid.stats.s2stats import s2_metrics
 from vgrid.utils.antimeridian import fix_polygon
 from vgrid.utils.geometry import geodesic_dggs_metrics
 from math import cos, radians
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_s2_resolution, convert_to_output_format
 
 # Optional imports for additional output formats
 try:
@@ -71,7 +71,8 @@ def raster2s2(raster_path, resolution=None, output_format=None):
     if resolution is None:
         resolution = get_nearest_s2_resolution(raster_path)
         print(f"Nearest s2 resolution determined: {resolution}")
-
+    else:
+        resolution = validate_s2_resolution(resolution)
     # Open the raster file to get metadata and data
     with rasterio.open(raster_path) as src:
         raster_data = src.read()  # Read all bands
@@ -181,10 +182,7 @@ def raster2s2_cli():
         print(f"Error: The file {raster} does not exist.")
         return
 
-    if resolution is not None:
-        if resolution < 0 or resolution > 24:
-            print("Please select a resolution in [0..24] range and try again")
-            return
+    args.resolution = validate_s2_resolution(args.resolution)
 
     result = raster2s2(raster, resolution, output_format)
     base_name = os.path.splitext(os.path.basename(raster))[0]

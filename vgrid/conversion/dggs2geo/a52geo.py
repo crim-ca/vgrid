@@ -17,15 +17,18 @@ def a52geo(a5_ids):
     # Handle single input (string or int)
     if isinstance(a5_ids, (str, int)):
         a5_ids = [a5_ids]
-    
     a5_polygons = []
     for a5_id in a5_ids:
         try:
             # Handle both hex strings and bigint values
             if isinstance(a5_id, str):
-                # Convert hex string to bigint
-                cell_bigint = a5.hex_to_bigint(a5_id)
-            else:
+                # Try to convert string to int first (for numeric strings)
+                try:
+                    cell_bigint = int(a5_id)
+                except ValueError:
+                    # If it's not a numeric string, treat as hex string
+                    cell_bigint = a5.hex_to_bigint(a5_id)
+            elif isinstance(a5_id, int):
                 # Assume it's already a bigint
                 cell_bigint = a5_id
             
@@ -61,6 +64,7 @@ def a52geojson(a5_ids):
     Skips invalid or error-prone cells.
     """
     # Handle single input (string or int)
+    
     if isinstance(a5_ids, (str, int)):
         a5_ids = [a5_ids]
     
@@ -69,11 +73,18 @@ def a52geojson(a5_ids):
         try:
             cell_polygon = a52geo(a5_id)
             num_edges = 5
-            
+            a5_hex = a5_id
             # Handle both hex strings and bigint values for resolution calculation
             if isinstance(a5_id, str):
-                resolution = a5.get_resolution(a5.hex_to_bigint(a5_id))
-                a5_hex = a5_id
+                # Try to convert string to int first (for numeric strings)
+                try:
+                    cell_bigint = int(a5_id)
+                    resolution = a5.get_resolution(cell_bigint)
+                    a5_hex = a5.bigint_to_hex(cell_bigint)
+                except ValueError:
+                    # If it's not a numeric string, treat as hex string
+                    resolution = a5.get_resolution(a5.hex_to_bigint(a5_id))
+                    a5_hex = a5_id
             else:
                 resolution = a5.get_resolution(a5_id)
                 a5_hex = a5.bigint_to_hex(a5_id)

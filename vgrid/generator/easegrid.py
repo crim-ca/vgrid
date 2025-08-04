@@ -66,7 +66,7 @@ def get_ease_cells_bbox(resolution, bbox):
     return cells_bbox
 
 
-def generate_grid(resolution):
+def ease_grid(resolution):
     ease_rows = []
     level_spec = levels_specs[resolution]
     n_row = level_spec["n_row"]
@@ -99,7 +99,7 @@ def generate_grid(resolution):
     return gpd.GeoDataFrame(ease_rows, geometry="geometry", crs="EPSG:4326")
 
 
-def generate_grid_within_bbox(resolution, bbox):
+def ease_grid_within_bbox(resolution, bbox):
     ease_rows = []
     level_spec = levels_specs[resolution]
     n_row = level_spec["n_row"]
@@ -145,9 +145,9 @@ def easegrid(resolution, bbox=None, output_format=None):
             raise ValueError(
                 f"Resolution {resolution} will generate {total_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
-        gdf = generate_grid(resolution)
+        gdf = ease_grid(resolution)
     else:
-        gdf = generate_grid_within_bbox(resolution, bbox)
+        gdf = ease_grid_within_bbox(resolution, bbox)
     base_name = f"ease_grid_{resolution}"
     if output_format is None:
         return gdf

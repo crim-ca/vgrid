@@ -1,4 +1,5 @@
 import sys
+import os
 import argparse
 import platform
 from tqdm import tqdm
@@ -276,8 +277,6 @@ def geometry2isea3h(
     Returns:
         dict: GeoJSON FeatureCollection with ISEA3H grid cells
     """
-    if not is_windows():
-        raise NotImplementedError("ISEA3H DGGS conversion is only supported on Windows")
 
     resolution = validate_isea3h_resolution(resolution)
     # Handle single geometry or list of geometries
@@ -495,9 +494,9 @@ def vector2isea3h(
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    import os
     if not is_windows():
         raise NotImplementedError("ISEA3H DGGS conversion is only supported on Windows")
+    resolution = validate_isea3h_resolution(resolution)
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2isea3h(
         gdf, resolution, predicate, compact, topology, include_properties
@@ -576,16 +575,13 @@ def vector2isea3h_cli():
         help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
     )
     parser.add_argument("-o", "--output", help="Output file path (optional)")
-    args = parser.parse_args()
+    args = parser.parse_args()  
+    
     if not is_windows():
         print("ISEA3H DGGS conversion is only supported on Windows", file=sys.stderr)
         sys.exit(1)
-    if args.resolution is not None:
-        try:
-            args.resolution = validate_isea3h_resolution(args.resolution)
-        except (ValueError, TypeError) as e:
-            print(f"Error: {e}", file=sys.stderr)
-            sys.exit(1)
+    
+    args.resolution = validate_isea3h_resolution(args.resolution)
     data = args.input
     output_name = args.output
     if not output_name and args.output_format in [
