@@ -6,7 +6,7 @@ import sys
 import os
 import argparse
 from tqdm import tqdm
-from shapely.geometry import Polygon, box, MultiPoint, MultiLineString, MultiPolygon
+from shapely.geometry import  box, MultiPoint, MultiLineString, MultiPolygon
 import geopandas as gpd
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.dggs.easedggs.constants import levels_specs, geo_crs, ease_crs
@@ -23,6 +23,7 @@ from vgrid.utils.geometry import (
 )
 from vgrid.utils.io import validate_ease_resolution, process_input_data_vector, convert_to_output_format
 from vgrid.conversion.dggs2geo.ease2geo import ease2geo
+from vgrid.conversion.latlon2dggs import latlon2ease
 
 
 def point2ease(
@@ -77,11 +78,7 @@ def point2ease(
             # Single point or no distance, use provided resolution
             pass
     ease_rows = []
-    latitude = point.y
-    longitude = point.x
-    ease_id = geos_to_grid_ids([(longitude, latitude)], level=resolution)
-    ease_id = ease_id["result"]["data"][0]
-    # Use ease2geo to get the cell geometry
+    ease_id = latlon2ease(point.y, point.x, resolution)
     cell_polygon = ease2geo(ease_id)
     if cell_polygon:
         num_edges = 4
