@@ -1,5 +1,6 @@
 from vgrid.dggs import s2, olc, geohash, georef, mgrs, maidenhead, tilecode, qtm
 import h3
+import a5       
 
 from vgrid.dggs.gars.garsgrid import GARSGrid
 
@@ -12,7 +13,7 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
     from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.generator.settings import ISEA3H_RES_ACCURACY_DICT, ISEA4T_RES_ACCURACY_DICT
+    from vgrid.utils.constants import ISEA3H_RES_ACCURACY_DICT, ISEA4T_RES_ACCURACY_DICT
     isea4t_dggs = Eaggr(Model.ISEA4T)
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
@@ -22,7 +23,6 @@ if platform.system() == "Linux":
     from vgrid.dggs.dggrid4py.dggrid_runner import output_address_types
 
 from shapely import Point
-import a5
 from vgrid.utils.io import  (
     validate_h3_resolution, 
     validate_s2_resolution, 

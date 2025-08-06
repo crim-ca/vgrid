@@ -7,13 +7,12 @@ import json
 import argparse
 import geopandas as gpd
 from tqdm import tqdm
-from shapely.geometry import box, Polygon
 from vgrid.generator.settings import MAX_CELLS
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import convert_to_output_format
 from vgrid.utils.io import validate_a5_resolution
 from a5.core.cell_info import get_num_cells
-import a5
+from vgrid.conversion.latlon2dggs import latlon2a5
 from vgrid.conversion.dggs2geo.a52geo import a52geo
 
 def a5_grid(resolution, bbox):
@@ -82,12 +81,10 @@ def a5_grid(resolution, bbox):
             
             try:
                 # Convert centroid to A5 cell ID using direct A5 functions
-                cell_id = a5.lonlat_to_cell([centroid_lon, centroid_lat], resolution)
-                cell_polygon = a52geo(cell_id)
+                a5_hex = latlon2a5(centroid_lat, centroid_lon, resolution)
+                cell_polygon = a52geo(a5_hex)
                 
                 if cell_polygon is not None:
-                    a5_hex = a5.bigint_to_hex(cell_id)
-                    
                     # Only add if this A5 hex code hasn't been seen before
                     if a5_hex not in seen_a5_hex:
                         seen_a5_hex.add(a5_hex)

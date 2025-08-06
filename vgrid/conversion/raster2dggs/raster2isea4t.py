@@ -47,7 +47,7 @@ from shapely.wkt import loads
 from tqdm import tqdm
 
 from vgrid.stats.isea4tstats import isea4t_metrics
-from vgrid.generator.settings import  ISEA4T_RES_ACCURACY_DICT
+from vgrid.utils.constants import ISEA4T_RES_ACCURACY_DICT
 from vgrid.utils.geometry import (
     fix_isea4t_wkt,
     fix_isea4t_antimeridian_cells,

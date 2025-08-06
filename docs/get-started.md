@@ -6,12 +6,16 @@ This Get Started guide is intended as a quick way to start programming with **vg
 
 The key functionality of the vgrid Python package is organized into nine modules as shown in the table below.
 
-| Module     | Description                                                                                |
-| ---------- | ------------------------------------------------------------------------------------------ |
-| conversion | Convert latlon to DGGS, DGGS to Geo, vector to DGGS, raster to DGGS, compact, expand DGGS |
-| binning    | Aggregate points into DGGS cells, supporting common statistics like count, min, max,       |
-|            | and category-based groups                                                                  |
-| generator  | Generate DGGS at a specfic bounding box and resolution                                     |
+| Module     | Description                                                                          |
+| ---------- | -------------------------------------------------------------------------------------|
+| conversion | Convert Latlon to DGGS, DGGS to Geometry/ GeoJSON, Vector to DGGS,                   |
+|            | DGGS Compact/ Expand, Raster to DGGS                                                 |
+| binning    | Aggregate points into DGGS cells, supporting common statistics (count, min, max, etc)|
+|            | and category-based groups                                                            |
+| generator  | Generate DGGS at a specfic bounding box and resolution                               |
+| stats      | Show DGGS metrics for each resolution like Number of Cells, Average Edge Length,     |
+|            | and Average Cell Area                                                                |
+
 
 ## Launch Jupyter notebook
 

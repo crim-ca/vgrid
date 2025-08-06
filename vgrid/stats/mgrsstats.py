@@ -1,12 +1,7 @@
 """
 This module provides functions for generating statistics for MGRS DGGS cells.
 """
-import locale
-import argparse
-import csv
-from texttable import Texttable
-
-locale.setlocale(locale.LC_ALL, "")
+import pandas as pd
 
 
 def mgrs_metrics(res):
@@ -48,65 +43,57 @@ def mgrs_metrics(res):
     return num_cells, avg_edge_length, avg_area
 
 
-def mgrsstats(output_file=None):   
+def mgrsstats():
     """
     Generate statistics for MGRS DGGS cells.
+    
+    Returns:
+        pandas.DataFrame: DataFrame containing MGRS DGGS statistics with columns:
+            - Resolution: Resolution level (0-5)
+            - Number_of_Cells: Number of cells at each resolution
+            - Avg_Edge_Length_m: Average edge length in meters
+            - Avg_Cell_Area_sq_m: Average cell area in square meters
     """
     min_res = 0
     max_res = 5
-    # Create a Texttable object for displaying in the terminal
-    t = Texttable()
-
-    # Add header to the table, including the new 'Cell Width' and 'Cell Area' columns
-    t.add_row(
-        ["Resolution", "Number of Cells", "Avg Edge Length (m)", "Avg Cell Area (sq m)"]
-    )
-
-    # Check if an output file is specified (for CSV export)
-    if output_file:
-        # Open the output CSV file for writing
-        with open(output_file, mode="w", newline="", encoding="utf-8") as file:
-            writer = csv.writer(file)
-            writer.writerow(
-                [
-                    "Resolution",
-                    "Number of Cells",
-                    "Avg Edge Length (m)",
-                    "Avg Cell Area (sq m)",
-                ]
-            )
-            for res in range(min_res, max_res + 1):
-                num_cells, avg_edge_length, avg_area = mgrs_metrics(res)
-                writer.writerow([res, num_cells, avg_edge_length, avg_area])
-    else:
-        for res in range(min_res, max_res + 1):
-            num_cells, avg_edge_length, avg_area = mgrs_metrics(res)
-            formatted_num_cells = locale.format_string("%d", num_cells, grouping=True)
-            formatted_edge_length = locale.format_string(
-                "%.3f", avg_edge_length, grouping=True
-            )
-            formatted_area = locale.format_string("%.3f", avg_area, grouping=True)
-
-            t.add_row([res, formatted_num_cells, formatted_edge_length, formatted_area])
-
-        print(t.draw())
+    
+    # Initialize lists to store data
+    resolutions = []
+    num_cells_list = []
+    avg_edge_lengths = []
+    avg_areas = []
+    
+    for res in range(min_res, max_res + 1):
+        num_cells, avg_edge_length, avg_area = mgrs_metrics(res)
+        resolutions.append(res)
+        num_cells_list.append(num_cells)
+        avg_edge_lengths.append(avg_edge_length)
+        avg_areas.append(avg_area)
+    
+    # Create DataFrame
+    df = pd.DataFrame({
+        'Resolution': resolutions,
+        'Number_of_Cells': num_cells_list,
+        'Avg_Edge_Length_m': avg_edge_lengths,
+        'Avg_Cell_Area_sq_m': avg_areas
+    })
+    
+    return df
 
 
 def mgrsstats_cli():
     """
     Command-line interface for generating MGRS DGGS statistics.
     """
-    # Set up command-line argument parsing
-    parser = argparse.ArgumentParser(description="Export or display mgrs stats.")
-    parser.add_argument("-o", "--output", help="Output CSV file name.")
-    args = parser.parse_args()
-
     print("Resolution 0: 100 x 100 km")
     print("Resolution 1: 10 x 10 km")
     print("2 <= Resolution <= 5 = Finer subdivisions (1 x 1 km, 0.1 x 0.11 km, etc.)")
 
-    # Call the function with the provided output file (if any)
-    mgrsstats(args.output)
+    # Get the DataFrame
+    df = mgrsstats()
+    
+    # Display the DataFrame
+    print(df.to_string(index=False))
 
 
 if __name__ == "__main__":

@@ -23,14 +23,17 @@ pip install vgrid --upgrade
 
 ## Key Features
 
-- **DGGS Conversion:** Convert latlon to DGGS, vector to DGGS, raster to DGGS, CSV to DGGS, compact, expand DGGS.
-- **DGGS Binning:** Aggregate points into DGGS cells, supporting common statistics like count, min, max, and category-based groups.
+- **DGGS Conversion:** Convert Latlon to DGGS, DGGS cell to Geometry/ GeoJSON, Vector to DGGS, DGGS Compact/ Expand, Raster to DGGS.
+  
+- **DGGS Binning:** Aggregate points into DGGS cells, supporting common statistics (count, min, max, etc) and category-based groups.
 
 - **DGGS Generator:** Generate DGGS at a specfic bounding box and resolution.
+  
+- **DGGS Stats:** Show DGGS metrics for each resolution like Number of Cells, Average Edge Length, Average Cell Area.
 
 ## Usage examples
 
-### Latlong to DGGS
+### Latlon to DGGS
 
 ```python
 >>> from vgrid.conversion.latlon2dggs import latlon2h3
@@ -39,10 +42,23 @@ pip install vgrid --upgrade
 >>> res = 10
 h3_id = latlon2h3(lat, lon, res)
 h3_id
+
 '8a65b56628e7fff'
 ```
 
+### DGGS to Shapely Polygon
+
+```python
+import geopandas as gpd
+from vgrid.conversion.dggs2geo.h32geo import h32geo
+h3_geo = h32geo(h3_id)
+h3_geo
+
+POLYGON ((106.70713615426936 10.774978441229653, 106.70721514572995 10.775713374905791, 106.70661718075799 10.776150587194028, 106.70594022237229 10.77585286364977, 106.70586123315323 10.77511792678204, 106.70645920007833 10.774680716650128, 106.70713615426936 10.774978441229653))
+```
+
 ### DGGS to GeoJSON
+
 ```python
 >>> from vgrid.conversion.dggs2geo.h32geo import h32geojson
 >>> h3_geojson = h32geojson(h3_id)
@@ -50,6 +66,96 @@ h3_id
 
 {'type': 'FeatureCollection', 'features': [{'type': 'Feature', 'geometry': {'type': 'Polygon', 'coordinates': (((106.70713615426936, 10.774978441229653), (106.70721514572995, 10.775713374905791), (106.70661718075799, 10.776150587194028), (106.70594022237229, 10.77585286364977), (106.70586123315323, 10.77511792678204), (106.70645920007833, 10.774680716650128), (106.70713615426936, 10.774978441229653)),)}, 'properties': {'h3': '8a65b56628e7fff', 'resolution': 10, 'center_lat': 10.7754157, 'center_lon': 106.7065382, 'avg_edge_len': 81.374, 'cell_area': 17202.984}}]}
 ```
+
+### Vector to DGGS
+
+```python
+from vgrid.conversion.vector2dggs.vector2isea4t import vector2isea4t
+
+file_path = (
+    "https://raw.githubusercontent.com/opengeoshub/vopendata/main/shape/polygon.geojson"
+)
+vector_to_isea4t = vector2isea4t(file_path, resolution=16, compact=False, 
+                predicate = "centroid_within", output_format="gpd")
+```
+
+### DGGS Compact
+
+```python
+from vgrid.conversion.dggscompact.h3compact import h3compact
+
+h3_compacted = h3compact(vector_to_h3,output_format="gpd")
+```
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggscompact_isea4t.png">
+</div>
+
+
+### DGGS Expand
+
+```python
+from vgrid.conversion.dggscompact.h3compact import h3expand
+
+h3_expanded = h3expand(h3_compacted, resolution=17, output_format="gpd")   
+```
+
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsexpand_isea4t.png">
+</div>
+
+### DGGS Binning
+
+```python
+from vgrid.binning.h3bin import h3bin
+file_path = ("https://raw.githubusercontent.com/opengeoshub/vopendata/main/csv/dist1_pois.csv")
+stats="count"
+h3_bin = h3bin(file_path, resolution=10, stats=stats, 
+                # numeric_field="confidence",
+                # category="category",
+                output_format="gpd")
+```
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsbinning_h3.png">
+</div>
+
+
+### Raster to DGGS
+
+```python
+from vgrid.conversion.raster2dggs.raster2h3 import raster2h3
+from vgrid.utils.io import download_file
+
+raster_url = ("https://raw.githubusercontent.com/opengeoshub/vopendata/main/raster/rgb.tif")
+raster_file = download_file(raster_url)
+raster_to_h3 =  raster2h3(raster_file,output_format="gpd")
+```
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/raster2dggs_h3.png">
+</div>
+
+
+### DGGS Generator
+
+```python
+from vgrid.generator.h3grid import h3grid
+
+h3_grid = h3grid(resolution=0, output_format="gpd")
+```
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsgenerator_h3.png">
+</div>
+
+
+### DGGS Stats
+```python
+from vgrid.stats.h3stats import h3stats
+h3stats()
+```
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsstats.png">
+</div>
+
+
 
 ### Further examples
 For more examples, see the 
