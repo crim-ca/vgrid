@@ -1,5 +1,5 @@
 site_name: Vgrid DGGS
-site_description: A Python package to work with popular geodesic DGGS and graticule_based DGGS 
+site_description: A Python package to work with popular geodesic DGGS and graticule-based DGGS 
 site_author: Thang Quach
 site_url: https://vgrid.gishub.vn
 

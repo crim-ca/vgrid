@@ -1,5 +1,5 @@
 # Vgrid
-**Vgrid -  A Python package for working with popular geodesic DGGS and graticule_based DGGS**
+**Vgrid -  A Python package for working with popular geodesic DGGS and graticule-based DGGS**
 
 Vgrid supports a wide range of popular geodesic DGGS including H3, S2, A5, rHEALPix, Open-EAGGR ISEA4T, EASE-DGGS, QTM, as well as graticule-based systems such as OLC, Geohash, MGRS, GEOREF, Tilecode, Quadkey, Maidenhead, and GARS.
 
