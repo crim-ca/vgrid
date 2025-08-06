@@ -23,7 +23,7 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.eaggr import Eaggr
     from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.generator.settings import ISEA3H_ACCURACY_RES_DICT
+    from vgrid.utils.constants import ISEA3H_ACCURACY_RES_DICT
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
 from vgrid.conversion.dggs2geo.isea3h2geo import isea3h2geo

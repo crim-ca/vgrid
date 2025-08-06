@@ -1,12 +1,7 @@
 import argparse
-import os
 import statistics
-import json
 from collections import defaultdict, Counter
-from shapely.geometry import Point, Polygon
 from tqdm import tqdm
-import a5
-import pandas as pd
 import geopandas as gpd
 from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_value
 from vgrid.conversion.latlon2dggs import latlon2a5
@@ -50,8 +45,7 @@ def a5_bin(data, resolution, stats, category=None, numeric_field=None, lat_col="
     for a5_hex, categories in a5_bins.items():
         try:
             # Convert hex string to bigint for A5 operations
-            a5_id = a5.hex_to_bigint(a5_hex)
-            cell_polygon = a52geo(a5_id)            
+            cell_polygon = a52geo(a5_hex)            
             if not cell_polygon.is_valid:
                 continue
                 

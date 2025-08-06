@@ -2,16 +2,7 @@
 This module provides functions for generating statistics for OLC DGGS cells.
 """
 import math
-import csv
-import argparse
-import locale
-from texttable import Texttable
-from vgrid.generator.olcgrid import calculate_total_cells
-from pyproj import Geod
-
-geod = Geod(ellps="WGS84")
-
-locale.setlocale(locale.LC_ALL, "")
+import pandas as pd
 
 
 def olc_metrics(res):
@@ -19,68 +10,59 @@ def olc_metrics(res):
     Calculate metrics for OLC DGGS cells.
     """
     earth_surface_area_km2 = 510_065_621.724  # 510.1 million square kilometers
-    bbox = [-180, -90, 180, 90]
-    num_cells = calculate_total_cells(res, bbox)
+    num_cells = 20 ** res
     avg_area = (earth_surface_area_km2 / num_cells) * (10**6)
     avg_edge_length = math.sqrt(avg_area)
     return num_cells, avg_edge_length, avg_area
 
 
-def olcstats(output_file=None):
+def olcstats():
     """
     Generate statistics for OLC DGGS cells.
-    """
     
-    t = Texttable()
-    t.add_row(
-        ["Resolution", "Number of Cells", "Avg Edge Length (m)", "Avg Cell Area (sq m)"]
-    )
-
-    # List of specific resolutions
-    resolutions = [2, 4, 6, 8, 10, 11, 12, 13, 14, 15]
-
-    # Prepare CSV output if specified
-    if output_file:
-        with open(output_file, mode="w", newline="", encoding="utf-8") as file:
-            writer = csv.writer(file)
-            writer.writerow(
-                [
-                    "Resolution",
-                    "Number of Cells",
-                    "Avg Edge Length (m)",
-                    "Avg Cell Area (sq m)",
-                ]
-            )
-            for res in resolutions:
-                num_cells, avg_edge_len, avg_area = olc_metrics(res)
-                writer.writerow([res, num_cells, avg_edge_len, avg_area])
-    else:
-        # Display in terminal
-        for res in resolutions:
-            num_cells, avg_edge_len, avg_area = olc_metrics(res)
-            formatted_num_cells = locale.format_string("%d", num_cells, grouping=True)
-            formatted_avg_edge_len = locale.format_string(
-                "%.3f", avg_edge_len, grouping=True
-            )
-            formatted_avg_area = locale.format_string("%.3f", avg_area, grouping=True)
-            t.add_row(
-                [res, formatted_num_cells, formatted_avg_edge_len, formatted_avg_area]
-            )
-        print(t.draw())
+    Returns:
+        pandas.DataFrame: DataFrame containing OLC DGGS statistics with columns:
+            - Resolution: Resolution level (0-15)
+            - Number_of_Cells: Number of cells at each resolution
+            - Avg_Edge_Length_m: Average edge length in meters
+            - Avg_Cell_Area_sq_m: Average cell area in square meters
+    """
+    min_res = 0
+    max_res = 15
+    
+    # Initialize lists to store data
+    resolutions = []
+    num_cells_list = []
+    avg_edge_lengths = []
+    avg_areas = []
+    
+    for res in range(min_res, max_res + 1):
+        num_cells, avg_edge_length, avg_area = olc_metrics(res)
+        resolutions.append(res)
+        num_cells_list.append(num_cells)
+        avg_edge_lengths.append(avg_edge_length)
+        avg_areas.append(avg_area)
+    
+    # Create DataFrame
+    df = pd.DataFrame({
+        'Resolution': resolutions,
+        'Number_of_Cells': num_cells_list,
+        'Avg_Edge_Length_m': avg_edge_lengths,
+        'Avg_Cell_Area_sq_m': avg_areas
+    })
+    
+    return df
 
 
 def olcstats_cli():
     """
-    Main function to handle command-line arguments and invoke OLC stats generation.
+    Command-line interface for generating OLC DGGS statistics.
     """
-    parser = argparse.ArgumentParser(
-        description="Generate statistics for Open Location Code (OLC)."
-    )
-    parser.add_argument("-o", "--output", help="Output CSV file name.")
-    args = parser.parse_args()
-
-    # Generate stats
-    olcstats(args.output)
+    # Get the DataFrame
+    df = olcstats()
+    
+    # Display the DataFrame
+    print(df.to_string(index=False))
 
 
 if __name__ == "__main__":

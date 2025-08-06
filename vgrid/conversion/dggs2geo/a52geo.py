@@ -19,9 +19,7 @@ def a52geo(a5_hexes):
     a5_polygons = []
     for a5_hex in a5_hexes:
         try:
-            print('a5_hex', a5_hex)
             cell_bigint = a5.hex_to_bigint(a5_hex)
-            print('cell_bigint:', cell_bigint)
             cell_boundary = a5.cell_to_boundary(cell_bigint)
             if cell_boundary:
                 cell_polygon = Polygon(cell_boundary)
@@ -74,13 +72,13 @@ def a52geojson(a5_hexes):
 
 def a52geojson_cli():
     """
-    Command-line interface for a52geojson supporting multiple a5 cell IDs.
+    Command-line interface for a52geojson supporting multiple A5 cell hex.
     """
-    parser = argparse.ArgumentParser(description="Convert a5 cell ID(s) to GeoJSON")
+    parser = argparse.ArgumentParser(description="Convert A5 cell hex to GeoJSON")
     parser.add_argument(
         "a5",
         nargs="+",
-        help="Input a5 cell ID(s), e.g., a52geojson 8e65b56628e0d07 8e65b56628e6adf",
+        help="Input a5 cell hex, e.g., a52geojson 8e65b56628e0d07 8e65b56628e6adf",
     )
     args = parser.parse_args()
     geojson_data = json.dumps(a52geojson(args.a5))

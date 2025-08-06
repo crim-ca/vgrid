@@ -24,7 +24,7 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.dggs.eaggr.enums.model import Model
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.generator.settings import ISEA4T_RES_ACCURACY_DICT
+    from vgrid.utils.constants import ISEA4T_RES_ACCURACY_DICT
     isea4t_dggs = Eaggr(Model.ISEA4T)
     from vgrid.generator.settings import MAX_CELLS, ISEA4T_BASE_CELLS
 

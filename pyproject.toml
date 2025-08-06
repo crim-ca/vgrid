@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "vgrid"
-version = "1.3.21"
+version = "1.3.22"
 description = "Vgrid - DGGS and Cell-based Geocoding Utilites"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -15,21 +15,16 @@ authors = [
 ]
 urls = {Homepage = "https://github.com/thangqd/vgrid"}
 dependencies = [
-    "tqdm>=4.66.2,<4.68.0",
-    "protobuf~=5.26.1",
-    "pyclipper~=1.3.0",
+    "tqdm~=4.66.2",
     "h3~=4.1.1",
     "pya5~=0.4.1",
     "geopandas",
     "scipy",
     "future",
-    "texttable",
     "rasterio",
     "requests",
     "gdown",
-    "fiona",
-    "pyproj",
-    "pyarrow",
+    "pyarrow"
 ]
 
 [project.scripts]

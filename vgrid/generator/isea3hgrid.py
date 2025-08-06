@@ -19,6 +19,8 @@ from vgrid.utils.geometry import isea3h_cell_to_polygon, geodesic_dggs_to_geoser
 from vgrid.generator.settings import (
     MAX_CELLS,
     ISEA3H_BASE_CELLS,
+)
+from vgrid.utils.constants import (
     ISEA3H_ACCURACY_RES_DICT,
     ISEA3H_RES_ACCURACY_DICT,
 )

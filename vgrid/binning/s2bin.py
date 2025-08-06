@@ -1,12 +1,9 @@
 import argparse
-import os
 import statistics
-import json
 from collections import defaultdict, Counter
-from shapely.geometry import Point, Polygon
+from shapely.geometry import Polygon
 from tqdm import tqdm
 from vgrid.dggs import s2
-import pandas as pd
 import geopandas as gpd
 from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_value
 from vgrid.conversion.latlon2dggs import latlon2s2

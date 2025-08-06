@@ -27,9 +27,11 @@ if is_windows():
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
     from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
     from vgrid.stats.isea3hstats import isea3h_metrics
-    from vgrid.generator.isea3hgrid import (
+    from vgrid.utils.constants import (
         ISEA3H_RES_ACCURACY_DICT,
         ISEA3H_ACCURACY_RES_DICT,
+    )
+    from vgrid.generator.isea3hgrid import (
         get_isea3h_children_cells_within_bbox,
     )
     from vgrid.conversion.dggscompact.isea3hcompact import isea3h_compact

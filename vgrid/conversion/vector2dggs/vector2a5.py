@@ -31,10 +31,11 @@ from vgrid.utils.geometry import (
     shortest_polyline_distance,
     shortest_polygon_distance
 )
-from vgrid.stats.a5stats import a5_metrics
 from vgrid.utils.io import validate_a5_resolution, process_input_data_vector, convert_to_output_format
+from vgrid.conversion.latlon2dggs import latlon2a5
 from vgrid.conversion.dggs2geo.a52geo import a52geo
 from vgrid.conversion.dggscompact.a5compact import a5compact
+from vgrid.stats.a5stats import a5_metrics
 geod = Geod(ellps="WGS84")
 
 
@@ -102,10 +103,9 @@ def point2a5(
             pass
 
     a5_rows = []
-    a5_id = a5.lonlat_to_cell((point.x, point.y), resolution)
-    cell_polygon = a52geo(a5_id)
-    a5_hex = a5.bigint_to_hex(a5_id)  
-    resolution = a5.get_resolution(a5_id)
+    a5_hex = latlon2a5(point.y, point.x, resolution)
+    cell_polygon = a52geo(a5_hex)     
+    resolution = a5.get_resolution(a5.hex_to_bigint(a5_hex))
     num_edges = 4
     row = geodesic_dggs_to_geoseries(
         "a5", a5_hex, resolution, cell_polygon, num_edges
@@ -239,23 +239,19 @@ def polyline2a5(
                 
                 try:
                     # Convert centroid to A5 cell ID using direct A5 functions
-                    cell_id = a5.lonlat_to_cell([centroid_lon, centroid_lat], resolution)
-                    cell_polygon = a52geo(cell_id)
+                    a5_hex = latlon2a5(centroid_lat, centroid_lon, resolution)
+                    cell_polygon = a52geo(a5_hex)
                     
-                    if cell_polygon is not None:
-                        a5_hex = a5.bigint_to_hex(cell_id)
-                        
+                    if cell_polygon is not None:                        
                         # Only process if this A5 hex code hasn't been seen before
                         if a5_hex not in seen_a5_hex:
-                            seen_a5_hex.add(a5_hex)
-                            
+                            seen_a5_hex.add(a5_hex)                            
                             # Check if cell intersects with polyline
                             if cell_polygon.intersects(polyline):
-                                cell_token = a5_hex
-                                cell_resolution = a5.get_resolution(cell_id)
+                                cell_resolution = a5.get_resolution(a5.hex_to_bigint(a5_hex))
                                 num_edges = 4
                                 row = geodesic_dggs_to_geoseries(
-                                    "a5", cell_token, cell_resolution, cell_polygon, num_edges
+                                    "a5", a5_hex, cell_resolution, cell_polygon, num_edges
                                 )
                                 if include_properties and feature_properties:
                                     row.update(feature_properties)
@@ -391,9 +387,8 @@ def polygon2a5(
                 
                 try:
                     # Convert centroid to A5 cell ID using direct A5 functions
-                    cell_id = a5.lonlat_to_cell([centroid_lon, centroid_lat], resolution)
-                    cell_polygon = a52geo(cell_id)                    
-                    a5_hex = a5.bigint_to_hex(cell_id)
+                    a5_hex = latlon2a5(centroid_lat, centroid_lon, resolution)
+                    cell_polygon = a52geo(a5_hex)
                     
                     # Only process if this A5 hex code hasn't been seen before
                     if a5_hex not in seen_a5_hex:
@@ -401,11 +396,10 @@ def polygon2a5(
                         
                         # Check if cell satisfies the predicate with polygon
                         if check_predicate(cell_polygon, polygon, predicate):
-                            cell_token = a5_hex
-                            cell_resolution = a5.get_resolution(cell_id)
+                            cell_resolution = a5.get_resolution(a5.hex_to_bigint(a5_hex))
                             num_edges = 4
                             row = geodesic_dggs_to_geoseries(
-                                "a5", cell_token, cell_resolution, cell_polygon, num_edges
+                                "a5", a5_hex, cell_resolution, cell_polygon, num_edges
                             )
                             if include_properties and feature_properties:
                                 row.update(feature_properties)

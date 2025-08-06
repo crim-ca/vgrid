@@ -51,8 +51,7 @@ def a5_compact(a5_hexes):
         # Group cells by their parent
         for a5_hex in a5_hexes:
             try:
-                a5_id = a5.hex_to_bigint(a5_hex)
-                parent = a5.cell_to_parent(a5_id)
+                parent = a5.cell_to_parent(a5.hex_to_bigint(a5_hex))
                 if parent is not None:
                     grouped_by_parent[parent].add(a5_hex)
             except Exception:
@@ -97,8 +96,7 @@ def a5_expand(a5_hexes, resolution):
     """Expands a list of A5 cells to the target resolution."""
     expanded_cells = []
     for a5_hex in a5_hexes:
-        a5_id = a5.hex_to_bigint(a5_hex)
-        children = a5.cell_to_children(a5_id, resolution)
+        children = a5.cell_to_children(a5.hex_to_bigint(a5_hex), resolution)
         if children:
             expanded_cells.extend(a5.bigint_to_hex(child) for child in children)
         else:

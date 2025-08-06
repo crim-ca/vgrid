@@ -1,86 +1,68 @@
 """
-This module provides functions for generating statistics for RHEALPix DGGS cells.
+This module provides functions for generating statistics for rHEALPix DGGS cells.
 """
-import locale
-import argparse
-import csv
-from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
-from texttable import Texttable
-
-locale.setlocale(locale.LC_ALL, "")
-
-rdggs = RHEALPixDGGS()
+import math
+import pandas as pd
 
 
 def rhealpix_metrics(res):
     """
-    Calculate metrics for RHEALPix DGGS cells.
+    Calculate metrics for rHEALPix DGGS cells.
     """
-    num_cells = rdggs.num_cells(res)
-    avg_edge_length = rdggs.cell_width(res)
-    avg_area = rdggs.cell_area(res)
+    earth_surface_area_km2 = 510_065_621.724  # 510.1 million square kilometers
+    num_cells = 12 * 4 ** res
+    avg_area = (earth_surface_area_km2 / num_cells) * (10**6)
+    avg_edge_length = math.sqrt(avg_area)
     return num_cells, avg_edge_length, avg_area
 
 
-def rhealpixstats(output_file=None):
+def rhealpixstats():
     """
-    Generate statistics for RHEALPix DGGS cells.
+    Generate statistics for rHEALPix DGGS cells.
+    
+    Returns:
+        pandas.DataFrame: DataFrame containing rHEALPix DGGS statistics with columns:
+            - Resolution: Resolution level (0-30)
+            - Number_of_Cells: Number of cells at each resolution
+            - Avg_Edge_Length_m: Average edge length in meters
+            - Avg_Cell_Area_sq_m: Average cell area in square meters
     """
     min_res = 0
-    max_res = 15
-    # Create a Texttable object for displaying in the terminal
-    t = Texttable()
-
-    # Add header to the table, including the new 'Cell Width' and 'Cell Area' columns
-    t.add_row(
-        ["Resolution", "Number of Cells", "Avg Edge Length (m)", "Cell Area (sq m)"]
-    )
-
-    # Check if an output file is specified (for CSV export)
-    if output_file:
-        # Open the output CSV file for writing
-        with open(output_file, mode="w", newline="", encoding="utf-8") as file:
-            writer = csv.writer(file)
-            writer.writerow(
-                [
-                    "Resolution",
-                    "Number of Cells",
-                    "Avg Edge Length (m)",
-                    "Cell Area (sq m)",
-                ]
-            )
-            for res in range(min_res, max_res + 1):
-                num_cells, avg_edge_length, avg_area = rhealpix_metrics(res)
-                writer.writerow([res, num_cells, avg_edge_length, avg_area])
-        print(f"RHEALPix stats saved to {output_file}.")
-
-    else:
-        for res in range(min_res, max_res + 1):
-            num_cells, avg_edge_length, avg_area = rhealpix_metrics(res)
-            formatted_num_cells = locale.format_string("%d", num_cells, grouping=True)
-            formatted_edge_length = locale.format_string(
-                "%.3f", avg_edge_length, grouping=True
-            )
-            formatted_area = locale.format_string("%.3f", avg_area, grouping=True)
-
-            t.add_row([res, formatted_num_cells, formatted_edge_length, formatted_area])
-
-        print(t.draw())
+    max_res = 30
+    
+    # Initialize lists to store data
+    resolutions = []
+    num_cells_list = []
+    avg_edge_lengths = []
+    avg_areas = []
+    
+    for res in range(min_res, max_res + 1):
+        num_cells, avg_edge_length, avg_area = rhealpix_metrics(res)
+        resolutions.append(res)
+        num_cells_list.append(num_cells)
+        avg_edge_lengths.append(avg_edge_length)
+        avg_areas.append(avg_area)
+    
+    # Create DataFrame
+    df = pd.DataFrame({
+        'Resolution': resolutions,
+        'Number_of_Cells': num_cells_list,
+        'Avg_Edge_Length_m': avg_edge_lengths,
+        'Avg_Cell_Area_sq_m': avg_areas
+    })
+    
+    return df
 
 
 def rhealpixstats_cli():
     """
-    Command-line interface for generating RHEALPix DGGS statistics.
+    Command-line interface for generating rHEALPix DGGS statistics.
     """
-    # Set up command-line argument parsing
-    parser = argparse.ArgumentParser(
-        description="Export or display RHEALPix DGGS stats."
-    )
-    parser.add_argument("-o", "--output", help="Output CSV file name.")
-    args = parser.parse_args()
-
-    # Call the function with the provided output file (if any)
-    rhealpixstats(args.output)
+    # Get the DataFrame
+    df = rhealpixstats()
+    
+    # Display the DataFrame
+    print(df.to_string(index=False))
 
 
 if __name__ == "__main__":
