@@ -72,19 +72,16 @@ POLYGON ((106.70713615426936 10.774978441229653, 106.70721514572995 10.775713374
 ```python
 from vgrid.conversion.vector2dggs.vector2isea4t import vector2isea4t
 
-file_path = (
-    "https://raw.githubusercontent.com/opengeoshub/vopendata/main/shape/polygon.geojson"
-)
-vector_to_isea4t = vector2isea4t(file_path, resolution=16, compact=False, 
-                predicate = "centroid_within", output_format="gpd")
+file_path = ("https://raw.githubusercontent.com/opengeoshub/vopendata/main/shape/polygon.geojson")
+vector_to_isea4t = vector2isea4t(file_path, resolution=16, compact=False, predicate = "centroid_within", output_format="gpd")
 ```
 
 ### DGGS Compact
 
 ```python
-from vgrid.conversion.dggscompact.h3compact import h3compact
+from vgrid.conversion.dggscompact.isea4tcompact import isea4tcompact
 
-h3_compacted = h3compact(vector_to_h3,output_format="gpd")
+isea4t_compacted = isea4tcompact(vector_to_isea4t,output_format="gpd")
 ```
 <div align="center">
   <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggscompact_isea4t.png">
@@ -94,9 +91,9 @@ h3_compacted = h3compact(vector_to_h3,output_format="gpd")
 ### DGGS Expand
 
 ```python
-from vgrid.conversion.dggscompact.h3compact import h3expand
+from vgrid.conversion.dggscompact.isea4tcompact import isea4texpand
 
-h3_expanded = h3expand(h3_compacted, resolution=17, output_format="gpd")   
+isea4t_expanded = isea4texpand(isea4t_compacted, resolution=17, output_format="gpd")   
 ```
 
 <div align="center">
