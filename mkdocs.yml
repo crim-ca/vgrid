@@ -108,8 +108,8 @@ nav:
           - notebooks/08_qtm.ipynb
           - notebooks/09_olc.ipynb
           - notebooks/10_geohash.ipynb
-          - notebooks/11_mgrs.ipynb
-          - notebooks/12_georef.ipynb
+          - notebooks/11_georef.ipynb
+          - notebooks/12_mgrs.ipynb
           - notebooks/13_tilecode.ipynb
           - notebooks/14_quadkey.ipynb
           - notebooks/15_maidenhead.ipynb
