@@ -9,7 +9,7 @@ You can try out vgrid by using [![image](https://colab.research.google.com/asset
 jupyter lab
 ```
 
-## Import vgrid
+## Try vgrid
 
 ```python
 ### Latlon to DGGS
