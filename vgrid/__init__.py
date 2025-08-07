@@ -25,11 +25,6 @@ from . import generator
 from . import stats
 
 # Import key functions from each module for easy access
-from .binning import (
-    h3bin, s2bin, a5bin, rhealpixbin, isea4tbin, qtmbin, olcbin, geohashbin,
-    tilecodebin, quadkeybin, polygonbin
-)
-
 from .conversion import (
     latlon2h3, latlon2s2, latlon2a5, latlon2rhealpix, latlon2isea4t, latlon2isea3h,
     latlon2dggrid, latlon2ease, latlon2qtm, latlon2olc, latlon2geohash,
@@ -49,6 +44,12 @@ from .conversion import (
     raster2h3, raster2s2, raster2a5, raster2rhealpix, raster2isea4t, raster2qtm,
     raster2olc, raster2geohash, raster2tilecode, raster2quadkey
 )
+
+from .binning import (
+    h3bin, s2bin, a5bin, rhealpixbin, isea4tbin, qtmbin, olcbin, geohashbin,
+    tilecodebin, quadkeybin, polygonbin
+)
+
 
 from .generator import (
     h3grid, s2grid, a5grid, rhealpixgrid, easegrid, qtmgrid, olcgrid, geohashgrid,

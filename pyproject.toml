@@ -15,7 +15,7 @@ authors = [
 ]
 urls = {Homepage = "https://github.com/thangqd/vgrid"}
 dependencies = [
-    "tqdm~=4.66.2",
+    "tqdm~=4.67.1",
     "h3~=4.1.1",
     "pya5~=0.4.1",
     "geopandas",
