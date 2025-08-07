@@ -100,10 +100,3 @@ ISEA3H_BASE_CELLS = [
     "18000,0",
     "19000,0",
 ]
-
-MGRS_GZD_LON_DICT = {
-    "01": 1,
-    "02": 2,
-}
-
-MGRS_GZD_LAT_DICT = {"C": 1, "D": 2, "E": 3, "F": 4, "G": 5, "H": 6}

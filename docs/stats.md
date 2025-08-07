@@ -56,9 +56,6 @@ from vgrid.stats import h3_stats
 
 # Display H3 statistics in terminal
 h3_stats()
-
-# Export H3 statistics to CSV
-h3_stats("h3_statistics.csv")
 ```
 
 ### S2 Metrics
@@ -91,8 +88,7 @@ rhp_cells, rhp_edge, rhp_area = rhealpix_metrics(10)
 
 Statistics can be displayed in multiple formats:
 
-- **Terminal Tables**: Formatted tables for console display
-- **CSV Export**: Tabular data for analysis in other tools
+- **Terminal Tables**: Dataframe for console display
 - **Metrics Arrays**: Python arrays for programmatic use
 
 ::: vgrid.stats 

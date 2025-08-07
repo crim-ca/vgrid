@@ -34,6 +34,7 @@ The module supports binning with the following discrete global grid systems:
 
 - **H3**: Uber's hexagonal hierarchical geospatial indexing system
 - **S2**: Google's spherical geometry library
+- **A5**: Pentagonal DGGS
 - **RHEALPix**: Equal-area hierarchical triangular mesh
 - **ISEA4T**: Icosahedral Snyder Equal Area Aperture 4 Triangle
 - **QTM**: Quaternary Triangular Mesh
@@ -61,7 +62,6 @@ The module supports binning with the following discrete global grid systems:
 ::: vgrid.binning.a5bin
     options:
       show_source: false
-
 
 ### RHEALPix Binning
 
