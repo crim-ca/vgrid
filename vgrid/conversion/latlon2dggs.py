@@ -18,6 +18,7 @@ if platform.system() == "Windows":
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
 if platform.system() == "Linux":
+    from vgrid.dggs.healpy_helper import _latlon2cellid
     from vgrid.dggs.dggrid4py import DGGRIDv7, dggs_types
     import geopandas as gpd
     from vgrid.dggs.dggrid4py.dggrid_runner import output_address_types
@@ -154,6 +155,55 @@ def latlon2rhealpix_cli():
     rhealpix_cell = latlon2rhealpix(args.lat, args.lon, res)
     print(rhealpix_cell)
 
+def latlon2healpix(lat, lon, res=9):
+    """
+    Convert latitude and longitude to HEALPix cell ID.
+    
+    Args:
+        lat (float): Latitude in decimal degrees
+        lon (float): Longitude in decimal degrees  
+        res (int): Resolution/order [0..29] (0=12 pixels, 1=48 pixels, etc.)
+    
+    Returns:
+        int: HEALPix cell ID
+    """
+    if platform.system() != "Linux":
+        raise RuntimeError("HEALPix is only supported on Linux systems")
+    
+    if res < 0 or res > 29:
+        raise ValueError(
+            f"Invalid resolution {res}. Please input a valid resolution in [0..29]."
+        )
+    
+    # Calculate nside from resolution order
+    nside = 2 ** res
+    healpix_id = _latlon2cellid(lat, lon, nside)
+    return healpix_id
+
+def latlon2healpix_cli():
+    """
+    Command-line interface for latlon2healpix.
+    """
+    parser = argparse.ArgumentParser(
+        description="Convert Lat, Long to HEALPix ID at a specific resolution [0..29]. \
+                                     Usage: latlon2healpix <lat> <lon> <res> [0..29]. \
+                                     Ex: latlon2healpix 10.775275567242561 106.70679737574993 9"
+    )
+    parser.add_argument("lat", type=float, help="Input Latitude")
+    parser.add_argument("lon", type=float, help="Input Longitude")
+    parser.add_argument("res", type=int, help="Input Resolution [0..29]")
+    args = parser.parse_args()
+
+    res = args.res
+    if res < 0 or res > 29:
+        print(
+            f"Error: Invalid resolution {res}. Please input a valid resolution in [0..29]."
+        )
+        return
+
+    healpix_id = latlon2healpix(args.lat, args.lon, res)
+    print(healpix_id)
+  
 
 def latlon2isea4t(lat, lon, res=21):
     if platform.system() == "Windows":

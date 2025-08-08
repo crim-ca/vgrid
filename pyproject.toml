@@ -25,7 +25,8 @@ dependencies = [
     "rasterio",
     "requests",
     "gdown",
-    "pyarrow"
+    "pyarrow",
+    "healpy; sys_platform == 'linux'"
 ]
 
 [project.scripts]
@@ -33,6 +34,7 @@ dependencies = [
 latlon2h3 = "vgrid.conversion.latlon2dggs:latlon2h3_cli"
 latlon2s2 = "vgrid.conversion.latlon2dggs:latlon2s2_cli"
 latlon2a5 = "vgrid.conversion.latlon2dggs:latlon2a5_cli"
+latlon2healpix = "vgrid.conversion.latlon2dggs:latlon2healpix_cli"
 latlon2rhealpix = "vgrid.conversion.latlon2dggs:latlon2rhealpix_cli"
 latlon2isea4t = "vgrid.conversion.latlon2dggs:latlon2isea4t_cli"
 latlon2isea3h = "vgrid.conversion.latlon2dggs:latlon2isea3h_cli"
@@ -181,6 +183,7 @@ rhombic_icosahedron = "vgrid.generator.polyhedra.rhombic_icosahedron:main"
 
 # DGGS Stats
 h3stats = "vgrid.stats.h3stats:h3stats_cli"
+h3inspect = "vgrid.stats.h3stats:h3inspect_cli"
 s2stats = "vgrid.stats.s2stats:s2stats_cli"
 a5stats = "vgrid.stats.a5stats:a5stats_cli"
 rhealpixstats = "vgrid.stats.rhealpixstats:rhealpixstats_cli"
