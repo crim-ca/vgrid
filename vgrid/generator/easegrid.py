@@ -14,6 +14,7 @@ from vgrid.dggs.easedggs.dggs.grid_addressing import (
 from vgrid.generator.settings import MAX_CELLS
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_ease_resolution
 
 # Initialize the geodetic model
 
@@ -132,8 +133,7 @@ def ease_grid_within_bbox(resolution, bbox):
 
 
 def easegrid(resolution, bbox=None, output_format=None):
-    if resolution < 0 or resolution > 6:
-        raise ValueError("Resolution must be in range [0..6]")
+    resolution = validate_ease_resolution(resolution)
     import geopandas as gpd
     if bbox is None:
         bbox = [min_longitude, min_lattitude, max_longitude, max_latitude]

@@ -19,6 +19,9 @@ RESOLUTION_DEGREES = {
     2: 1 / 60,  # 1-minute
     3: 1 / 600,  # 0.1-minute
     4: 1 / 6000,  # 0.01-minute
+    5: 1 / 60000,  # 0.001-minute
+    6: 1 / 600000,  # 0.0001-minute
+    7: 1 / 6000000,  # 0.00001-minute  
 }
 
 def georef_grid(bbox, resolution):

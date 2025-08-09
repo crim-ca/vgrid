@@ -10,10 +10,10 @@ from tqdm import tqdm
 from vgrid.generator.settings import MAX_CELLS
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import convert_to_output_format
-from vgrid.utils.io import validate_a5_resolution
 from a5.core.cell_info import get_num_cells
 from vgrid.conversion.latlon2dggs import latlon2a5
 from vgrid.conversion.dggs2geo.a52geo import a52geo
+from vgrid.utils.io import validate_a5_resolution
 
 def a5_grid(resolution, bbox):
     """

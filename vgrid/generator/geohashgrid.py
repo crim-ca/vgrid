@@ -12,10 +12,9 @@ from tqdm import tqdm
 from vgrid.generator.settings import MAX_CELLS, INITIAL_GEOHASHES
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 import geopandas as gpd
-from vgrid.dggs import geohash
 from vgrid.utils.io import convert_to_output_format
 from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
-
+from vgrid.utils.io import validate_geohash_resolution  
 
 def expand_geohash(gh, target_length, geohashes):
     if len(gh) == target_length:
@@ -107,9 +106,7 @@ def geohashgrid(resolution, bbox=None, output_format=None):
     Returns:
         dict, list, or str: Output in the requested format or file path.
     """
-    if not (1 <= resolution <= 10):
-        raise ValueError("Resolution must be between 1 and 10.")
-    from vgrid.generator.settings import MAX_CELLS
+    resolution = validate_geohash_resolution(resolution)
     if bbox is None:
         bbox = [-180, -90, 180, 90]
         total_cells = 32 ** resolution

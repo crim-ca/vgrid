@@ -333,40 +333,40 @@ def validate_isea3h_resolution(resolution):
 
 def validate_isea4t_resolution(resolution):
     """
-    Validate that ISEA4T resolution is in the valid range [0..25].
+    Validate that ISEA4T resolution is in the valid range [0..39].
     Args:
         resolution: Resolution value to validate
     Returns:
         int: Validated resolution value
     Raises:
-        ValueError: If resolution is not in range [0..25]
+        ValueError: If resolution is not in range [0..39]
         TypeError: If resolution is not an integer
     """
     if not isinstance(resolution, int):
         raise TypeError(
             f"Resolution must be an integer, got {type(resolution).__name__}"
         )
-    if resolution < 0 or resolution > 25:
-        raise ValueError(f"Resolution must be in range [0..25], got {resolution}")
+    if resolution < 0 or resolution > 39:
+        raise ValueError(f"Resolution must be in range [0..39], got {resolution}")
     return resolution
 
-def validate_mgrs_resolution(resolution):
+def validate_qtm_resolution(resolution):
     """
-    Validate that MGRS resolution is in the valid range [0..5] (0=coarsest, 5=finest).
+    Validate that QTM resolution is in the valid range [1..24].
     Args:
-        resolution: Resolution value to validate
+        resolution (int): Resolution value to validate
     Returns:
         int: Validated resolution value
     Raises:
-        ValueError: If resolution is not in range [0..5]
+        ValueError: If resolution is not in range [1..24]
         TypeError: If resolution is not an integer
     """
     if not isinstance(resolution, int):
         raise TypeError(
             f"Resolution must be an integer, got {type(resolution).__name__}"
         )
-    if resolution < 0 or resolution > 5:
-        raise ValueError(f"Resolution must be in range [0..5], got {resolution}")
+    if resolution < 1 or resolution > 24:
+        raise ValueError(f"Resolution must be in range [1..24], got {resolution}")
     return resolution
 
 def validate_olc_resolution(resolution):
@@ -390,23 +390,80 @@ def validate_olc_resolution(resolution):
         )
     return resolution
 
-def validate_qtm_resolution(resolution):
+def validate_geohash_resolution(resolution):
     """
-    Validate that QTM resolution is in the valid range [1..24].
+    Validate that Geohash resolution is in the valid range [0..12] (0=coarsest, 12=finest).
     Args:
-        resolution (int): Resolution value to validate
+        resolution: Resolution value to validate
     Returns:
         int: Validated resolution value
     Raises:
-        ValueError: If resolution is not in range [1..24]
+        ValueError: If resolution is not in range [0..12]
         TypeError: If resolution is not an integer
     """
     if not isinstance(resolution, int):
         raise TypeError(
             f"Resolution must be an integer, got {type(resolution).__name__}"
         )
-    if resolution < 1 or resolution > 24:
-        raise ValueError(f"Resolution must be in range [1..24], got {resolution}")
+    if resolution < 0 or resolution > 12:
+        raise ValueError(f"Resolution must be in range [0..12], got {resolution}")
+    return resolution
+
+def validate_georef_resolution(resolution):
+    """
+    Validate that Georef resolution is in the valid range [0..7] (0=coarsest, 7=finest).
+    Args:       
+        resolution: Resolution value to validate
+    Returns:
+        int: Validated resolution value
+    Raises:
+        ValueError: If resolution is not in range [0..7]
+        TypeError: If resolution is not an integer  
+    """
+    if not isinstance(resolution, int):
+        raise TypeError(
+            f"Resolution must be an integer, got {type(resolution).__name__}"
+        )
+    if resolution < 0 or resolution > 7:
+        raise ValueError(f"Resolution must be in range [0..7], got {resolution}")
+    return resolution
+
+def validate_mgrs_resolution(resolution):
+    """
+    Validate that MGRS resolution is in the valid range [0..5] (0=coarsest, 5=finest).
+    Args:
+        resolution: Resolution value to validate
+    Returns:
+        int: Validated resolution value
+    Raises:
+        ValueError: If resolution is not in range [0..5]
+        TypeError: If resolution is not an integer
+    """
+    if not isinstance(resolution, int):
+        raise TypeError(
+            f"Resolution must be an integer, got {type(resolution).__name__}"
+        )
+    if resolution < 0 or resolution > 5:
+        raise ValueError(f"Resolution must be in range [0..5], got {resolution}")
+    return resolution
+
+def validate_tilecode_resolution(resolution):
+    """
+    Validate that Tilecode resolution is in the valid range [0..29] (0=coarsest, 29=finest).
+    Args:
+        resolution (int): Resolution value to validate
+    Returns:
+        int: Validated resolution value
+    Raises:
+        ValueError: If resolution is not in range [0..29]
+        TypeError: If resolution is not an integer
+    """
+    if not isinstance(resolution, int):
+        raise TypeError(
+            f"Resolution must be an integer, got {type(resolution).__name__}"
+        )
+    if resolution < 0 or resolution > 29:
+        raise ValueError(f"Resolution must be in range [0..29], got {resolution}")
     return resolution
 
 def validate_quadkey_resolution(resolution):
@@ -430,26 +487,26 @@ def validate_quadkey_resolution(resolution):
         )
     return resolution
 
-def validate_georef_resolution(resolution):
+def validate_maidenhead_resolution(resolution):
     """
-    Validate that GEOREF resolution is in the valid range [0..4].
+    Validate that Maidenhead resolution is in the valid range [1..4].
     Args:
         resolution: Resolution value to validate
     Returns:
         int: Validated resolution value
     Raises:
-        ValueError: If resolution is not in range [0..4]
+        ValueError: If resolution is not in range [1..4]    
         TypeError: If resolution is not an integer
     """
     if not isinstance(resolution, int):
-        raise TypeError(
+        raise TypeError(    
             f"Resolution must be an integer, got {type(resolution).__name__}"
         )
-    if resolution < 0 or resolution > 4:
-        raise ValueError("Resolution must be in range [0..4]")
+    if resolution < 1 or resolution > 4:
+        raise ValueError("Resolution must be in range [1..4]")
     return resolution
 
-def validate_maidenhead_resolution(resolution):
+def validate_gars_resolution(resolution):
     """
     Validate that Maidenhead resolution is in the valid range [1..4].
     Args:
@@ -468,6 +525,24 @@ def validate_maidenhead_resolution(resolution):
         raise ValueError("Resolution must be in range [1..4]")
     return resolution
 
+def validate_healpix_resolution(resolution):
+    """
+    Validate that HEALPix resolution is in the valid range [0..29].
+    Args:
+        resolution: Resolution value to validate
+    Returns:
+        int: Validated resolution value
+    Raises:
+        ValueError: If resolution is not in range [0..29]
+        TypeError: If resolution is not an integer
+    """
+    if not isinstance(resolution, int):
+        raise TypeError(
+            f"Resolution must be an integer, got {type(resolution).__name__}"
+        )
+    if resolution < 0 or resolution > 29:
+        raise ValueError(f"Resolution must be in range [0..29], got {resolution}")
+    return resolution
 
 def validate_rhealpix_resolution(resolution):
     """
@@ -486,25 +561,6 @@ def validate_rhealpix_resolution(resolution):
         )
     if resolution < 0 or resolution > 15:
         raise ValueError(f"Resolution must be in range [0..15], got {resolution}")
-    return resolution
-
-def validate_tilecode_resolution(resolution):
-    """
-    Validate that Tilecode resolution is in the valid range [0..29] (0=coarsest, 29=finest).
-    Args:
-        resolution (int): Resolution value to validate
-    Returns:
-        int: Validated resolution value
-    Raises:
-        ValueError: If resolution is not in range [0..29]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 0 or resolution > 29:
-        raise ValueError(f"Resolution must be in range [0..29], got {resolution}")
     return resolution
 
 def validate_s2_resolution(resolution):

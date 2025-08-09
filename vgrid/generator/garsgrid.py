@@ -8,7 +8,7 @@ from tqdm import tqdm
 from shapely.geometry import Polygon, box
 import numpy as np
 from vgrid.dggs.gars.garsgrid import GARSGrid  # Ensure the correct import path
-
+from vgrid.utils.io import validate_gars_resolution
 from vgrid.generator.settings import MAX_CELLS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import convert_to_output_format
@@ -36,7 +36,7 @@ def get_gars_resolution_minutes(resolution):
         1: 30,  # 30 minutes
         2: 15,  # 15 minutes
         3: 5,  # 5 minutes
-        4: 1,  # 1 minute
+        4: 1,  # 1 minute           
     }
     return minutes_map[resolution]
 
@@ -127,8 +127,7 @@ def garsgrid(resolution, bbox=None, output_format=None):
     Returns:
         dict, list, or str: Output depending on output_format
     """
-    if resolution not in [1, 2, 3, 4]:
-        raise ValueError("Resolution must be in [1, 2, 3, 4]")
+    resolution = validate_gars_resolution(resolution)
 
     if bbox is None:
         lon_min, lat_min, lon_max, lat_max = -180, -90, 180, 90

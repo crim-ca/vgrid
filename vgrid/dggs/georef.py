@@ -184,16 +184,12 @@ def georefcell(georef_id):
     )  # True for center point, not bottom-left
     if resolution == 0:
         grid_size = 15
-    elif resolution == 1:
+    if resolution == 1:
         grid_size = 1
-    elif resolution == 2:
-        grid_size = 1 / 60
-    elif resolution == 3:
-        grid_size = 1 / 600
-    elif resolution == 4:
-        grid_size = 1 / 6000
-    elif resolution == 5:
-        grid_size = 1 / 60000
+    elif resolution > 1:
+        grid_size = 1 / (6 * 10**(resolution - 1))
+    else:
+        raise ValueError(f"Invalid resolution: {resolution}")
 
     min_lon = float(int(center_lon // grid_size) * grid_size)
     max_lon = min_lon + grid_size

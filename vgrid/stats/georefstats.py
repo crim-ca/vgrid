@@ -5,21 +5,47 @@ import math
 import pandas as pd
 
 
-def georef_metrics(res):
+def _georef_grid_size(resolution: int) -> float:
+    """
+    Return GEOREF grid size in degrees for a given resolution.
+    Resolution mapping:
+      - 0 -> 15 degrees
+      - 1 -> 1 degree
+      - >1 -> 1 / (6 * 10**(resolution - 1)) degrees
+    """
+    if resolution == 0:
+        return 15.0
+    if resolution == 1:
+        return 1.0
+    return 1.0 / (6 * (10 ** (resolution - 1)))
+
+
+def georef_metrics(res: int):
     """
     Calculate metrics for GEOREF DGGS cells.
+
+    Returns:
+        (num_cells, avg_edge_length_m, avg_area_sq_m)
     """
+    if res < 0:
+        raise ValueError("Resolution must be >= 0")
+
     earth_surface_area_km2 = 510_065_621.724  # 510.1 million square kilometers
-    
-    # GEOREF grid has 3600 (60x60) cells at base level
-    # Each subdivision adds 10x10 = 100 cells per parent cell
-    if res == 0:
-        num_cells = 3600  # 60x60 base grid
-    else:
-        num_cells = 3600 * (100 ** res)
-    
-    avg_area = (earth_surface_area_km2 / num_cells) * (10**6)
+
+    # Compute grid size in degrees per your formula
+    grid_size_deg = _georef_grid_size(res)
+
+    # Number of cells across longitude and latitude
+    num_lon = int(round(360.0 / grid_size_deg))
+    num_lat = int(round(180.0 / grid_size_deg))
+    num_cells = num_lon * num_lat
+
+    # Average area (very rough, assumes equal-area partitioning)
+    avg_area = (earth_surface_area_km2 / num_cells) * (10 ** 6)
+
+    # Edge length approximated from area (square cell approximation)
     avg_edge_length = math.sqrt(avg_area)
+
     return num_cells, avg_edge_length, avg_area
 
 
@@ -35,7 +61,7 @@ def georefstats():
             - Avg_Cell_Area_sq_m: Average cell area in square meters
     """
     min_res = 0
-    max_res = 10
+    max_res = 7
     
     # Initialize lists to store data
     resolutions = []

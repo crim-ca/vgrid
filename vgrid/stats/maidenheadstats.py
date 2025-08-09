@@ -34,8 +34,8 @@ def maidenheadstats():
             - Avg_Edge_Length_m: Average edge length in meters
             - Avg_Cell_Area_sq_m: Average cell area in square meters
     """
-    min_res = 0
-    max_res = 10
+    min_res = 1
+    max_res = 4
     
     # Initialize lists to store data
     resolutions = []

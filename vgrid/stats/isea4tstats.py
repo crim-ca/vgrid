@@ -56,7 +56,7 @@ def isea4tstats():
     avg_edge_lengths = []
     avg_areas = []
     
-    for res in range(min_res, max_res):
+    for res in range(min_res, max_res + 1):
         num_cells, avg_edge_length, avg_area = isea4t_metrics(res)
         resolutions.append(res)
         num_cells_list.append(num_cells)
