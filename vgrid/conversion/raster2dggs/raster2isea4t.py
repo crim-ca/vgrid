@@ -48,11 +48,9 @@ from tqdm import tqdm
 
 from vgrid.stats.isea4tstats import isea4t_metrics
 from vgrid.utils.constants import ISEA4T_RES_ACCURACY_DICT
-from vgrid.utils.geometry import (
-    fix_isea4t_wkt,
-    fix_isea4t_antimeridian_cells,
-    geodesic_dggs_metrics,
-)
+from vgrid.utils.geometry import geodesic_dggs_metrics  
+from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
+
 from vgrid.utils.io import validate_isea4t_resolution, convert_to_output_format
 
 if platform.system() == "Windows":
@@ -151,21 +149,8 @@ def raster2isea4t(raster_path, resolution=None, output_format=None):
         isea4t_data = []
 
         for isea4t_id in tqdm(isea4t_ids, desc="Resampling", unit=" cells"):
-            cell_to_shape = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
-                DggsCell(isea4t_id), ShapeStringFormat.WKT
-            )
-            cell_to_shape_fixed = loads(fix_isea4t_wkt(cell_to_shape))
-            if (
-                isea4t_id.startswith("00")
-                or isea4t_id.startswith("09")
-                or isea4t_id.startswith("14")
-                or isea4t_id.startswith("04")
-                or isea4t_id.startswith("19")
-            ):
-                cell_to_shape_fixed = fix_isea4t_antimeridian_cells(cell_to_shape_fixed)
-
+            cell_polygon = isea4t2geo(isea4t_id)
             num_edges = 3
-            cell_polygon = Polygon(list(cell_to_shape_fixed.exterior.coords))
             centroid_lat, centroid_lon, avg_edge_len, cell_area = geodesic_dggs_metrics(
                 cell_polygon, num_edges
             )
@@ -190,19 +175,7 @@ def raster2isea4t(raster_path, resolution=None, output_format=None):
         properties = []
         for data in tqdm(isea4t_data, desc="Converting to GeoDataFrame", unit=" cells"):
             isea4t_id = data["isea4t"]
-            cell_to_shape = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
-                DggsCell(isea4t_id), ShapeStringFormat.WKT
-            )
-            cell_to_shape_fixed = loads(fix_isea4t_wkt(cell_to_shape))
-            if (
-                isea4t_id.startswith("00")
-                or isea4t_id.startswith("09")
-                or isea4t_id.startswith("14")
-                or isea4t_id.startswith("04")
-                or isea4t_id.startswith("19")
-            ):
-                cell_to_shape_fixed = fix_isea4t_antimeridian_cells(cell_to_shape_fixed)
-            cell_polygon = Polygon(list(cell_to_shape_fixed.exterior.coords))
+            cell_polygon = isea4t2geo(isea4t_id)
             geometries.append(cell_polygon)
             props = {"isea4t": isea4t_id}
             props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})

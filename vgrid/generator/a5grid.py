@@ -7,7 +7,7 @@ import json
 import argparse
 import geopandas as gpd
 from tqdm import tqdm
-from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import convert_to_output_format
 from a5.core.cell_info import get_num_cells
@@ -16,6 +16,7 @@ from vgrid.conversion.dggs2geo.a52geo import a52geo
 from vgrid.utils.io import validate_a5_resolution
 
 def a5_grid(resolution, bbox):
+    resolution = validate_a5_resolution(resolution)
     """
     Generate an A5 DGGS grid for a given resolution and bounding box.
     Based on JavaScript logic that creates a regular grid and converts centroids to A5 cells.
@@ -119,7 +120,6 @@ def a5grid(resolution, bbox=None, output_format=None):
     Returns:
         dict or list: GeoJSON FeatureCollection, list of A5 tokens, or file path depending on output_format
     """
-    resolution = validate_a5_resolution(resolution)
     if bbox is None:
         bbox = [-180, -90, 180, 90]
         num_cells = get_num_cells(resolution)

@@ -5,7 +5,7 @@ import json
 import argparse
 import h3
 from shapely.geometry import Polygon
-from vgrid.generator.h3grid import fix_h3_antimeridian_cells
+from vgrid.utils.geometry import fix_h3_antimeridian_cells
 from vgrid.utils.geometry import geodesic_dggs_to_feature
 
 def h32geo(h3_ids):

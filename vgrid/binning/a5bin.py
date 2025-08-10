@@ -94,7 +94,6 @@ def a5_bin(data, resolution, stats, category=None, numeric_field=None, lat_col="
     result_gdf = gpd.GeoDataFrame(records, geometry="geometry", crs="EPSG:4326")
     return result_gdf
 
-
 def a5bin(
     data,
     resolution,

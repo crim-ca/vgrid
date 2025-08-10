@@ -12,13 +12,14 @@ import argparse
 from vgrid.dggs import maidenhead
 import geopandas as gpd
 from tqdm import tqdm
-from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.stats.maidenheadstats import maidenhead_metrics
 from vgrid.utils.io import validate_maidenhead_resolution, convert_to_output_format
 from vgrid.conversion.dggs2geo.maidenhead2geo import maidenhead2geo
 
 def maidenhead_grid(resolution):
+    resolution = validate_maidenhead_resolution(resolution)
     if resolution == 1:
         lon_width, lat_width = 20, 10
     elif resolution == 2:
@@ -56,6 +57,7 @@ def maidenhead_grid(resolution):
     return gpd.GeoDataFrame(maidenhead_records, geometry="geometry", crs="EPSG:4326")
 
 def maidenhead_grid_within_bbox(resolution, bbox):
+    resolution = validate_maidenhead_resolution(resolution)
     # Define the grid parameters based on the resolution
     if resolution == 1:
         lon_width, lat_width = 20, 10
@@ -192,7 +194,7 @@ def maidenheadgrid_cli():
         "-o", "--output", type=str, help="Output file path (optional)", default=None
     )
     args = parser.parse_args()
-    args.resolution = validate_maidenhead_resolution(args.resolution)
+
     if args.output_format == "None":
         args.output_format = None
     resolution = args.resolution

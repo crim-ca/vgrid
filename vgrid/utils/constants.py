@@ -3,6 +3,13 @@ Constants module for vgrid.
 
 This module contains constants and dictionaries used across the vgrid package
 """
+import math
+
+MAX_CELLS = 10_000_000
+CHUNK_SIZE = 100_000
+
+AUTHALIC_RADIUS = 6371.0072  # km
+AUTHALIC_AREA = 4 * math.pi * AUTHALIC_RADIUS * AUTHALIC_RADIUS  # km^2
 
 # ISEA4T Resolution to Accuracy mapping
 ISEA4T_RES_ACCURACY_DICT = {
@@ -139,3 +146,105 @@ ISEA3H_ACCURACY_RES_DICT = {
     # For resolutions 33-40, accuracy returns 0.0, so we map 0.0 to the highest resolution
     0.0: 40,
 }
+GEOREF_RESOLUTION_DEGREES = {
+    0: 15.0,  # 15° x 15°
+    1: 1.0,  # 1° x 1°
+    2: 1 / 60,  # 1-minute
+    3: 1 / 600,  # 0.1-minute
+    4: 1 / 6000,  # 0.01-minute
+    5: 1 / 60000,  # 0.001-minute
+    6: 1 / 600000,  # 0.0001-minute
+    7: 1 / 6000000,  # 0.00001-minute  
+    8: 1 / 60000000,  # 0.000001-minute
+    9: 1 / 600000000,  # 0.0000001-minute
+    10: 1 / 6000000000,  # 0.00000001-minute
+}
+
+GARS_RESOLUTION_MINUTES = {
+        1: 30,  # 30 minutes
+        2: 15,  # 15 minutes
+        3: 5,  # 5 minutes
+        4: 1,  # 1 minute           
+    }
+
+INITIAL_GEOHASHES = [
+    "b",
+    "c",
+    "f",
+    "g",
+    "u",
+    "v",
+    "y",
+    "z",
+    "8",
+    "9",
+    "d",
+    "e",
+    "s",
+    "t",
+    "w",
+    "x",
+    "0",
+    "1",
+    "2",
+    "3",
+    "p",
+    "q",
+    "r",
+    "k",
+    "m",
+    "n",
+    "h",
+    "j",
+    "4",
+    "5",
+    "6",
+    "7",
+]
+
+
+ISEA4T_BASE_CELLS = [
+    "00",
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08",
+    "09",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+]
+
+ISEA3H_BASE_CELLS = [
+    "00000,0",
+    "01000,0",
+    "02000,0",
+    "03000,0",
+    "04000,0",
+    "05000,0",
+    "06000,0",
+    "07000,0",
+    "08000,0",
+    "09000,0",
+    "10000,0",
+    "11000,0",
+    "12000,0",
+    "13000,0",
+    "14000,0",
+    "15000,0",
+    "16000,0",
+    "17000,0",
+    "18000,0",
+    "19000,0",
+]

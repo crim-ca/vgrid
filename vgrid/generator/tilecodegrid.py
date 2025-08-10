@@ -5,15 +5,17 @@ Tilecode DGGS Grid Generator Module
 import argparse
 import json
 from shapely.geometry import shape, Polygon
+import geopandas as gpd
 from tqdm import tqdm
 from shapely.ops import unary_union
 from vgrid.dggs import mercantile
-from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_tilecode_resolution, convert_to_output_format
 
 
 def tilecode_grid(resolution, bbox):
+    resolution = validate_tilecode_resolution(resolution)
     tilecode_records = []
     min_lon, min_lat, max_lon, max_lat = (
         bbox  # or [-180.0, -85.05112878,180.0,85.05112878]
@@ -43,11 +45,11 @@ def tilecode_grid(resolution, bbox):
             )
             tilecode_records.append(tilecode_record)
 
-    import geopandas as gpd
     return gpd.GeoDataFrame(tilecode_records, geometry="geometry", crs="EPSG:4326")
 
 
 def tilecode_grid_resample(resolution, geojson_features):
+    resolution = validate_tilecode_resolution(resolution)
     tilecode_records = []
 
     geometries = [
@@ -99,9 +101,6 @@ def tilecodegrid(resolution, bbox=None, output_format=None, output_path=None):
     Returns:
         dict, list, or str: Output depending on output_format
     """
-    if resolution < 0 or resolution > 26:
-        raise ValueError("Resolution must be in range [0..26]")
-
     if bbox is None:
         bbox = [-180.0, -85.05112878, 180.0, 85.05112878]
         num_cells = 4 ** resolution
@@ -119,7 +118,7 @@ def tilecodegrid(resolution, bbox=None, output_format=None, output_path=None):
 def tilecodegrid_cli():
     parser = argparse.ArgumentParser(description="Generate Tilecode DGGS.")
     parser.add_argument(
-        "-r", "--resolution", type=int, required=True, help="resolution [0..26]"
+        "-r", "--resolution", type=int, required=True, help="resolution [0..29]"
     )
     parser.add_argument(
         "-b",
@@ -144,9 +143,7 @@ def tilecodegrid_cli():
         args.output_format = None
     resolution = args.resolution
     bbox = args.bbox if args.bbox else [-180.0, -85.05112878, 180.0, 85.05112878]
-    if resolution < 0 or resolution > 26:
-        print("Please select a resolution in [0..26] range and try again ")
-        return
+
     if bbox == [-180.0, -85.05112878, 180.0, 85.05112878]:
         num_cells = 4**resolution
         if num_cells > MAX_CELLS:

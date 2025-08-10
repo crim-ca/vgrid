@@ -9,12 +9,11 @@ import json
 from shapely.geometry import Polygon, shape
 from shapely.ops import unary_union
 from tqdm import tqdm
-from vgrid.generator.settings import MAX_CELLS, INITIAL_GEOHASHES
+from vgrid.utils.constants import MAX_CELLS, INITIAL_GEOHASHES
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 import geopandas as gpd
-from vgrid.utils.io import convert_to_output_format
 from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
-from vgrid.utils.io import validate_geohash_resolution  
+from vgrid.utils.io import validate_geohash_resolution, convert_to_output_format
 
 def expand_geohash(gh, target_length, geohashes):
     if len(gh) == target_length:
@@ -26,7 +25,7 @@ def expand_geohash(gh, target_length, geohashes):
 
 def geohash_grid(resolution):
     """Generate GeoJSON for the entire world at the given geohash resolution."""
-
+    resolution = validate_geohash_resolution(resolution)
     geohashes = set()
     for gh in INITIAL_GEOHASHES:
         expand_geohash(gh, resolution, geohashes)
@@ -57,6 +56,7 @@ def expand_geohash_bbox(gh, target_length, geohashes, bbox_polygon):
 
 def geohash_grid_within_bbox(resolution, bbox):
     """Generate GeoJSON for geohashes within a bounding box at the given resolution."""
+    resolution = validate_geohash_resolution(resolution)
     geohash_records = []
     bbox_polygon = Polygon.from_bounds(*bbox)
     intersected_geohashes = {
@@ -75,6 +75,7 @@ def geohash_grid_within_bbox(resolution, bbox):
 
 def geohash_grid_resample(resolution, geojson_features):
     """Generate GeoJSON for geohashes within a GeoJSON feature collection at the given resolution."""
+    resolution = validate_geohash_resolution(resolution)
     geohash_records = []
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
@@ -106,7 +107,6 @@ def geohashgrid(resolution, bbox=None, output_format=None):
     Returns:
         dict, list, or str: Output in the requested format or file path.
     """
-    resolution = validate_geohash_resolution(resolution)
     if bbox is None:
         bbox = [-180, -90, 180, 90]
         total_cells = 32 ** resolution

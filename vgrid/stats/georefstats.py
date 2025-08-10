@@ -3,96 +3,118 @@ This module provides functions for generating statistics for GEOREF DGGS cells.
 """
 import math
 import pandas as pd
+import argparse
+from vgrid.utils.constants import GEOREF_RESOLUTION_DEGREES
+from vgrid.utils.constants import AUTHALIC_AREA
 
-
-def _georef_grid_size(resolution: int) -> float:
-    """
-    Return GEOREF grid size in degrees for a given resolution.
-    Resolution mapping:
-      - 0 -> 15 degrees
-      - 1 -> 1 degree
-      - >1 -> 1 / (6 * 10**(resolution - 1)) degrees
-    """
-    if resolution == 0:
-        return 15.0
-    if resolution == 1:
-        return 1.0
-    return 1.0 / (6 * (10 ** (resolution - 1)))
-
-
-def georef_metrics(res: int):
+def georef_metrics(res: int, unit: str = "m"):
     """
     Calculate metrics for GEOREF DGGS cells.
-
+    
+    Args:
+        res: Resolution level (0-7)
+        unit: 'm' or 'km' for length; area will be 'm^2' or 'km^2'
+    
     Returns:
-        (num_cells, avg_edge_length_m, avg_area_sq_m)
+        tuple: (num_cells, avg_edge_len_in_unit, avg_cell_area_in_unit_squared)
     """
+    # normalize and validate unit
+    unit = unit.strip().lower()
+    if unit not in {"m", "km"}:
+        raise ValueError("unit must be one of {'m','km'}")
+    
     if res < 0:
         raise ValueError("Resolution must be >= 0")
 
-    earth_surface_area_km2 = 510_065_621.724  # 510.1 million square kilometers
-
     # Compute grid size in degrees per your formula
-    grid_size_deg = _georef_grid_size(res)
+    grid_size_deg = GEOREF_RESOLUTION_DEGREES.get(res)
 
     # Number of cells across longitude and latitude
     num_lon = int(round(360.0 / grid_size_deg))
     num_lat = int(round(180.0 / grid_size_deg))
     num_cells = num_lon * num_lat
 
-    # Average area (very rough, assumes equal-area partitioning)
-    avg_area = (earth_surface_area_km2 / num_cells) * (10 ** 6)
+    # Calculate area in km² first
+    avg_cell_area_km2 = AUTHALIC_AREA / num_cells
+    avg_edge_len_km = math.sqrt(avg_cell_area_km2)
 
-    # Edge length approximated from area (square cell approximation)
-    avg_edge_length = math.sqrt(avg_area)
+    # Convert to requested unit
+    if unit == "m":
+        avg_cell_area = avg_cell_area_km2 * (10**6)  # Convert km² to m²
+        avg_edge_len = avg_edge_len_km * 1000  # Convert km to m
+    else:  # unit == "km"
+        avg_cell_area = avg_cell_area_km2
+        avg_edge_len = avg_edge_len_km
 
-    return num_cells, avg_edge_length, avg_area
+    return num_cells, avg_edge_len, avg_cell_area
 
 
-def georefstats():
+def georefstats(unit: str = "m"):
     """
     Generate statistics for GEOREF DGGS cells.
     
+    Args:
+        unit: 'm' or 'km' for length; area will be 'm^2' or 'km^2'
+    
     Returns:
         pandas.DataFrame: DataFrame containing GEOREF DGGS statistics with columns:
-            - Resolution: Resolution level (0-10)
-            - Number_of_Cells: Number of cells at each resolution
-            - Avg_Edge_Length_m: Average edge length in meters
-            - Avg_Cell_Area_sq_m: Average cell area in square meters
+            - resolution: Resolution level (0-7)
+            - number_of_cells: Number of cells at each resolution
+            - avg_edge_len_{unit}: Average edge length in the given unit
+            - avg_cell_area_{unit}2: Average cell area in the squared unit
     """
+    # normalize and validate unit
+    unit = unit.strip().lower()
+    if unit not in {"m", "km"}:
+        raise ValueError("unit must be one of {'m','km'}")
+    
     min_res = 0
-    max_res = 7
+    max_res = 10
     
     # Initialize lists to store data
     resolutions = []
     num_cells_list = []
-    avg_edge_lengths = []
-    avg_areas = []
+    avg_edge_lens = []
+    avg_cell_areas = []
     
     for res in range(min_res, max_res + 1):
-        num_cells, avg_edge_length, avg_area = georef_metrics(res)
+        num_cells, avg_edge_len, avg_cell_area = georef_metrics(res, unit=unit)
         resolutions.append(res)
         num_cells_list.append(num_cells)
-        avg_edge_lengths.append(avg_edge_length)
-        avg_areas.append(avg_area)
+        avg_edge_lens.append(avg_edge_len)
+        avg_cell_areas.append(avg_cell_area)
     
     # Create DataFrame
+    # Build column labels with unit awareness (lower case)
+    length_col = f"avg_edge_len_{unit}"
+    unit_area_label = {"m": "m2", "km": "km2"}[unit]
+    area_col = f"avg_cell_area_{unit_area_label}"
+
     df = pd.DataFrame({
-        'Resolution': resolutions,
-        'Number_of_Cells': num_cells_list,
-        'Avg_Edge_Length_m': avg_edge_lengths,
-        'Avg_Cell_Area_sq_m': avg_areas
+        'resolution': resolutions,
+        'number_of_cells': num_cells_list,
+        length_col: avg_edge_lens,
+        area_col: avg_cell_areas
     })
     
     return df
 
 
-def georefstats_cli():
+def georefstats_cli(unit: str = "m"):
     """
     Command-line interface for generating GEOREF DGGS statistics.
+
+    CLI options:
+      -unit, --unit {m,km}
     """
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    args, _ = parser.parse_known_args()
+
+    unit = args.unit if args.unit is not None else unit
+
     # Get the DataFrame
-    df = georefstats()
+    df = georefstats(unit=unit)
     
     # Display the DataFrame
     print(df.to_string(index=False))

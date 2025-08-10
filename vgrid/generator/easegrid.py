@@ -11,11 +11,9 @@ from vgrid.dggs.easedggs.dggs.grid_addressing import (
     grid_ids_to_geos,
     geo_polygon_to_grid_ids,
 )
-from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
-from vgrid.utils.io import convert_to_output_format
-from vgrid.utils.io import validate_ease_resolution
-
+from vgrid.utils.io import validate_ease_resolution, convert_to_output_format
 # Initialize the geodetic model
 
 geo_bounds = grid_spec["geo"]
@@ -68,6 +66,7 @@ def get_ease_cells_bbox(resolution, bbox):
 
 
 def ease_grid(resolution):
+    resolution = validate_ease_resolution(resolution)
     ease_rows = []
     level_spec = levels_specs[resolution]
     n_row = level_spec["n_row"]
@@ -101,6 +100,7 @@ def ease_grid(resolution):
 
 
 def ease_grid_within_bbox(resolution, bbox):
+    resolution = validate_ease_resolution(resolution)
     ease_rows = []
     level_spec = levels_specs[resolution]
     n_row = level_spec["n_row"]
@@ -133,8 +133,6 @@ def ease_grid_within_bbox(resolution, bbox):
 
 
 def easegrid(resolution, bbox=None, output_format=None):
-    resolution = validate_ease_resolution(resolution)
-    import geopandas as gpd
     if bbox is None:
         bbox = [min_longitude, min_lattitude, max_longitude, max_latitude]
         level_spec = levels_specs[resolution]

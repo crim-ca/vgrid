@@ -12,7 +12,7 @@ from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
 from vgrid.dggs import geohash
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.generator.geohashgrid import  expand_geohash_bbox
-from vgrid.generator.settings import INITIAL_GEOHASHES
+from vgrid.utils.constants import INITIAL_GEOHASHES
 
 from vgrid.conversion.dggscompact.geohashcompact import geohashcompact
 from vgrid.utils.geometry import (

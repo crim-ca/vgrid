@@ -9,43 +9,18 @@ from shapely.geometry import Polygon, box
 import numpy as np
 from vgrid.dggs.gars.garsgrid import GARSGrid  # Ensure the correct import path
 from vgrid.utils.io import validate_gars_resolution
-from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_gars_resolution, convert_to_output_format
 import geopandas as gpd
-
-
-def get_gars_resolution_minutes(resolution):
-    """Convert resolution level to minutes.
-
-    Parameters
-    ----------
-    resolution : int
-        Resolution level (1-4):
-        1 = 30 minutes (minimum resolution)
-        2 = 15 minutes
-        3 = 5 minutes
-        4 = 1 minute (maximum resolution)
-
-    Returns
-    -------
-    int
-        Resolution in minutes
-    """
-    minutes_map = {
-        1: 30,  # 30 minutes
-        2: 15,  # 15 minutes
-        3: 5,  # 5 minutes
-        4: 1,  # 1 minute           
-    }
-    return minutes_map[resolution]
-
+from vgrid.utils.constants import GARS_RESOLUTION_MINUTES
 
 def gars_grid(resolution):
+    resolution = validate_gars_resolution(resolution)
     # Default to the whole world if no bounding box is provided
     lon_min, lat_min, lon_max, lat_max = -180, -90, 180, 90
 
-    resolution_minutes = get_gars_resolution_minutes(resolution)
+    resolution_minutes = GARS_RESOLUTION_MINUTES.get(resolution)
     resolution_degrees = resolution_minutes / 60.0
 
     # Generate ranges for longitudes and latitudes
@@ -77,11 +52,11 @@ def gars_grid(resolution):
 
 
 def gars_grid_within_bbox(bbox, resolution):
+    resolution = validate_gars_resolution(resolution)
     # Default to the whole world if no bounding box is provided
     bbox_polygon = box(*bbox)
     lon_min, lat_min, lon_max, lat_max = bbox
-
-    resolution_minutes = get_gars_resolution_minutes(resolution)
+    resolution_minutes = GARS_RESOLUTION_MINUTES.get(resolution)
     resolution_degrees = resolution_minutes / 60.0
 
     longitudes = np.arange(
@@ -127,11 +102,9 @@ def garsgrid(resolution, bbox=None, output_format=None):
     Returns:
         dict, list, or str: Output depending on output_format
     """
-    resolution = validate_gars_resolution(resolution)
-
     if bbox is None:
         lon_min, lat_min, lon_max, lat_max = -180, -90, 180, 90
-        resolution_minutes = get_gars_resolution_minutes(resolution)
+        resolution_minutes = GARS_RESOLUTION_MINUTES.get(resolution)
         resolution_degrees = resolution_minutes / 60.0
         longitudes = np.arange(lon_min, lon_max, resolution_degrees)
         latitudes = np.arange(lat_min, lat_max, resolution_degrees)

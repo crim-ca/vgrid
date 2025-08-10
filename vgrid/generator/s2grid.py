@@ -17,16 +17,17 @@ from shapely.geometry import shape
 from shapely.ops import unary_union
 import geopandas as gpd
 from tqdm import tqdm
-from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.dggs import s2
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_s2_resolution, convert_to_output_format
 from vgrid.utils.geometry import s2_cell_to_polygon
 
 def s2_grid(resolution, bbox):
     """
     Generate an S2 DGGS grid for a given resolution and bounding box.
     """
+    resolution = validate_s2_resolution(resolution)
     min_lng, min_lat, max_lng, max_lat = bbox
     # Define the cell level (S2 uses a level system for zoom, where level 30 is the highest resolution)
     level = resolution
@@ -71,6 +72,7 @@ def s2_grid_resample(resolution, geojson_features):
     """
     Generate an S2 DGGS grid for a given resolution and GeoJSON features.
     """
+    resolution = validate_s2_resolution(resolution)
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
     ]
@@ -123,9 +125,6 @@ def s2grid(resolution, bbox=None, output_format=None):
     Returns:
         dict or list: GeoJSON FeatureCollection, list of S2 tokens, or file path depending on output_format
     """
-    if resolution < 0 or resolution > 30:
-        raise ValueError("Resolution must be in range [0..30]")
-
     if bbox is None:
         bbox = [-180, -90, 180, 90]
         num_cells = 6 * (4 ** resolution)
