@@ -7,7 +7,7 @@ import a5
 import numpy as np
 import math
 from shapely.geometry import Polygon
-from a5.core.cell_info import get_num_cells, cell_area
+from a5.core.cell_info import cell_area
 from vgrid.utils.antimeridian import fix_polygon
 from vgrid.utils.geometry import geodesic_dggs_metrics
 from math import cos, radians
@@ -45,7 +45,6 @@ def get_nearest_a5_resolution(raster_path):
 
     # Check resolutions from 0 to 29
     for res in range(30):
-        num_cells = get_num_cells(res)
         avg_area = cell_area(res)
         diff = abs(avg_area - cell_size)
         # If the difference is smaller than the current minimum, update the nearest resolution

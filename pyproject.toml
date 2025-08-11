@@ -26,7 +26,8 @@ dependencies = [
     "requests",
     "gdown",
     "pyarrow",
-    "healpy; sys_platform == 'linux'"
+    "healpy; sys_platform == 'linux'",
+    "contextily>=1.6.2",
 ]
 
 [project.scripts]

@@ -3,19 +3,22 @@ This module provides functions for generating statistics for H3 DGGS cells.
 """
 
 import pandas as pd
+import numpy as np
+# pd.set_option('display.float_format', '{:,.3f}'.format)
 import argparse
 import h3
-from vgrid.utils.geometry import zsc_calculation
 from vgrid.generator.h3grid import h3_grid
+from vgrid.utils.geometry import check_crossing_gdf
+
 def h3_metrics(res, unit: str = "m"):
     """
     Return comprehensive metrics for a resolution including number of cells, 
     average edge length, average area, and area extrema analysis.
-
+    
     Args:
         res: H3 resolution (0-15)
         unit: 'm' or 'km' for length; area will be 'm^2' or 'km^2'
-
+    
     Returns:
         dict: Dictionary containing all metrics for the resolution
     """
@@ -148,68 +151,24 @@ def h3stats_cli(unit: str = "m"):
 
     unit = args.unit if args.unit is not None else unit
 
-    # Get the DataFrame
-    df = h3stats(unit=unit)
-    
-    # Display the DataFrame
+    df = h3stats(unit=unit)    
+    df['number_of_cells'] = df['number_of_cells'].apply(lambda x: '{:,.0f}'.format(x))    
     print(df.to_string(index=False))
 
-def h3_inspect(df, res):
-    # Filter out invalid geometry
-    try:
-        # Create a copy to avoid SettingWithCopyWarning
-        df_filtered = df.copy()
-        
-        # Calculate quantiles for filtering
-        q_low = df_filtered['cell_area'].quantile(0.005)
-        q_high = df_filtered['cell_area'].quantile(0.995)
-        
-        # Count anomalies before filtering
-        geom_anomalies = len(df_filtered[(df_filtered['cell_area'] < q_low) | (df_filtered['cell_area'] > q_high)])
-        
-        # Filter the data
-        df_filtered = df_filtered[(df_filtered['cell_area'] > q_low) & (df_filtered['cell_area'] < q_high)]
-        
-        if len(df_filtered) == 0:
-            # Return empty DataFrame if no data after filtering
-            stats_pd = pd.DataFrame({'resolution':[],'min_area':[],'max_area':[],\
-                                    'std':[],'mean':[],'num_cells':[], 'std_area_std':[],\
-                                    'std_area_range':[], 'zsc_std':[], 'zsc_std_range':[],\
-                                    'geom_anomalies':[]})
-            return stats_pd
-        
-        # Add new columns to the filtered DataFrame using .loc to avoid warnings
-        df_filtered.loc[:, 'std_area'] = df_filtered['cell_area'] / df_filtered['cell_area'].mean()
-        df_filtered.loc[:, 'zsc'] = df_filtered.apply(zsc_calculation, axis=1)
 
-        area_min = df_filtered['cell_area'].min()
-        area_max = df_filtered['cell_area'].max()
-        area_std = df_filtered['cell_area'].std()
-        area_mean = df_filtered['cell_area'].mean()
-        std_area_std = df_filtered['std_area'].std()
-        std_area_range = df_filtered['std_area'].max() - df_filtered['std_area'].min()
-        zsc_std = df_filtered['zsc'].std()
-        zsc_std_range = df_filtered['zsc'].max() - df_filtered['zsc'].min()
-        num_cells = len(df_filtered)
-
-        stats_pd = pd.DataFrame({'resolution':[res],'min_area':[area_min],'max_area':[area_max],\
-                                'std':[area_std],'mean':[area_mean],'num_cells':[num_cells], 'std_area_std':[std_area_std],\
-                                'std_area_range':[std_area_range], 'zsc_std':[zsc_std], 'zsc_std_range':[zsc_std_range],\
-                                'geom_anomalies':[geom_anomalies]})
-
-        return stats_pd
-    except Exception as ex:
-        print(ex)
-        print(len(df))
-        stats_pd = pd.DataFrame({'resolution':[],'min_area':[],'max_area':[],\
-                                'std':[],'mean':[],'num_cells':[], 'std_area_std':[],\
-                                'std_area_range':[], 'zsc_std':[], 'zsc_std_range':[],\
-                                'geom_anomalies':[]})
-        return stats_pd
+def h3_inspect(resolution):
+    h3_gdf = h3_grid(resolution, output_format="gpd")
+    mean_area = h3_gdf['cell_area'].mean()
+    h3_gdf['cell_area_norm'] = h3_gdf['cell_area'] / mean_area  
+    h3_gdf['cell_area_norm_log'] = np.log(h3_gdf['cell_area_norm'])
+    # Calculate compactness using the standard formula: CI = 4πA/P²
+    h3_gdf['cell_compactness'] = 4 * np.pi * h3_gdf['cell_area'] / (h3_gdf['cell_perimeter'] ** 2)
+    # Add crossing detection for antimeridian
+    h3_gdf = check_crossing_gdf(h3_gdf)
+    return h3_gdf
 
 def h3inspect(res):
-    h3_grid_gdf = h3_grid(res, output_format='gpd')
-    return h3_inspect(h3_grid_gdf, res)
+    return h3_inspect(res)
 
 def h3inspect_cli():
     parser = argparse.ArgumentParser(add_help=False)

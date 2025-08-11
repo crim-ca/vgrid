@@ -31,7 +31,7 @@ def h3_grid(resolution, output_format=None):
         h3_records = []
         # Progress bar for base cells
         with tqdm(
-            total=num_base_cells, desc="Processing base cells", unit=" cells"
+            total=num_base_cells, desc="Generating H3 DGGS", unit=" cells"
         ) as pbar:
             for cell in base_cells:
                 child_cells = h3.cell_to_children(cell, resolution)

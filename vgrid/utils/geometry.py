@@ -1,9 +1,5 @@
 import re
 import math
-import numpy as np
-import pyproj
-from shapely.ops import transform
-import pandas as pd 
 import geopandas as gpd
 from pyproj import Geod
 from shapely.geometry import LineString, Point, Polygon,mapping
@@ -11,6 +7,7 @@ from shapely.wkt import loads
 from vgrid.dggs.rhealpixdggs.utils import my_round
 import shapely
 from vgrid.dggs import s2
+import h3
 import platform
 if platform.system() == "Windows":
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
@@ -25,6 +22,7 @@ if platform.system() == "Windows":
 
 # Initialize Geod with WGS84 ellipsoid
 geod = Geod(ellps="WGS84")
+# geod = Geod(a=6371007.181, f=0)  # sphere
 
 def fix_h3_antimeridian_cells(hex_boundary, threshold=-128):
     if any(lon < threshold for _, lon in hex_boundary):
@@ -144,13 +142,10 @@ def geodesic_dggs_metrics(cell_polygon, num_edges):
     cell_centroid = cell_polygon.centroid
     center_lat = round(cell_centroid.y, 7)
     center_lon = round(cell_centroid.x, 7)
-    cell_area = round(abs(geod.geometry_area_perimeter(cell_polygon)[0]), 3)
+    cell_area = round(
+        abs(geod.geometry_area_perimeter(cell_polygon)[0]), 3
+    )
     cell_perimeter = round(abs(geod.geometry_area_perimeter(cell_polygon)[1]), 3)       
-    # Calculate area and perimeter using Lambert azimuthal projection
-    # area_perimeter_series = get_area_perimeter_from_lambert(cell_polygon)
-    # cell_area = round(area_perimeter_series[0], 3)
-    # cell_perimeter = round(area_perimeter_series[1], 3)
-    
     avg_edge_len = round(cell_perimeter / num_edges, 3)
     return center_lat, center_lon, avg_edge_len, cell_area, cell_perimeter
 
@@ -530,55 +525,6 @@ def check_predicate(cell_polygon, input_geometry, predicate=None):
         # None or other types, default to intersects
         return cell_polygon.intersects(input_geometry)
 
-def get_area_perimeter_from_lambert(geom):
-    '''Area from cell's lambert azimutal projection'''
-    perimeter = np.nan
-    area = np.nan
-    try:
-        # if (-180 <= geom.centroid.x <= 180) and (-90 <= geom.centroid.y <= 90):
-        proj_str = f"+proj=laea +lat_0={geom.centroid.y} +lon_0={geom.centroid.x}"
-        project = pyproj.Transformer.from_crs('EPSG:4236', proj_str, always_xy=True).transform
-        perimeter = transform(project, geom).length
-        area = transform(project, geom).area
-        # else:
-        #     print(f'invalid centroid {geom.centroid}')
-    except Exception as ex:
-        print(f'invalid centroid Exception')
-        print(ex)
-    # return (area, perimeter)
-    return pd.Series([area, perimeter])
-
-
-def zsc_calculation(df):
-    zsc = math.sqrt(4*math.pi*df['cell_area'] - math.pow(df['cell_area'],2)/math.pow(6378137,2))/df['cell_perimeter']
-    return zsc
-
-
-def zsc_calculation_np(df, spherical=False):
-    np_area = df['cell_area'].values
-    np_peri = df['cell_perimeter'].values
-
-    if not spherical:
-        top = 4*np.pi*np_area
-        bottom = np.square(np_peri)
-        c_orig = top / bottom
-
-        return c_orig
-    else:
-        t1 = 4*np.pi*np_area
-        t2 = np.square(np_area)
-        t3 = np.square(6378137.0)
-        top = np.sqrt( t1 - t2/t3 )
-        bottom = np_peri
-        zsc_np = top / bottom
-
-        # zsc_orig = df.apply(lambda row: math.sqrt(  4*math.pi*row['area'] - math.pow(row['area'],2) / math.pow(6378137,2)  )  /   row['perimeter'], axis=1).values
-        # diffs = np.sum(zsc_np - zsc_orig)
-        # ma = max_error(zsc_orig, zsc_np)
-        # mae = mean_absolute_error(zsc_orig, zsc_np)
-        # print(f"ma={ma} mae={mae} diffs={diffs}")
-
-        return zsc_np
 
 def check_crossing(lon1: float, lon2: float, validate: bool = True):
     """
@@ -607,54 +553,7 @@ def check_crossing_geom(geom):
 
     return crossed
 
-def get_lambert_area(geom):
-    '''Area from cell's lambert azimutal projection'''
 
-    # if (-180 <= geom.centroid.x <= 180) and (-90 <= geom.centroid.y <= 90):
-    proj_str = f"+proj=laea +lat_0={geom.centroid.y} +lon_0={geom.centroid.x}"
-    project = pyproj.Transformer.from_crs('EPSG:4236', proj_str, always_xy=True).transform
-    area = transform(project, geom).area
-# else:
-    #     print(f'invalid centroid {geom.centroid}')
-    #     area = None
-    # return area
-
-
-def convert_wgs_to_utm(lon, lat):
-    '''Get UTM zone from lat lon'''
-
-    utm_band = str((math.floor((lon + 180) / 6 ) % 60) + 1)
-    if len(utm_band) == 1:
-        utm_band = '0'+utm_band
-    if lat >= 0:
-        epsg_code = '326' + utm_band
-    else:
-        epsg_code = '327' + utm_band
-    return epsg_code
-
-
-def get_utm_area(geom):
-    '''Area from cell's UTM zone'''
-    if (-180 <= geom.centroid.x <= 180) and (-90 <= geom.centroid.y <= 90):
-        utm_epsg = convert_wgs_to_utm(geom.centroid.x, geom.centroid.y)
-        project = pyproj.Transformer.from_crs('EPSG:4236', f'EPSG:{utm_epsg}', always_xy=True).transform
-        area = transform(project, geom).area
-    else:
-        print(f'invalid centroid {geom.centroid}')
-        area = None
-    return area
-
-def get_cells_area(gdf,crs):
-    '''Get cells area for crs'''
-
-    if crs =='UTM':
-        gdf['cell_area'] = gdf['geometry'].apply(get_utm_area)
-
-    elif crs =='LAEA':
-        # gdf['area'],gdf['perimeter'] = zip(*gdf['geometry'].apply(get_area_perimeter_from_lambert))
-        gdf[['cell_area','cell_perimeter']] = gdf['geometry'].apply(get_area_perimeter_from_lambert)
-
-    else:
-        gdf = gdf.to_crs(crs)
-        gdf['cell_area'] = gdf['geometry'].area
+def check_crossing_gdf(gdf):
+    gdf['crossed'] = gdf['geometry'].apply(check_crossing_geom)
     return gdf

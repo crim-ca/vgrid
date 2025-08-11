@@ -59,7 +59,7 @@ def h32geojson(h3_ids):
     for h3_id in h3_ids:
         try:
             cell_polygon = h32geo(h3_id)
-            resolution = h3.get_resolution(h3_id)
+            resolution = (h3_id)
             num_edges = 6
             if h3.is_pentagon(h3_id):
                 num_edges = 5
