@@ -26,8 +26,7 @@ dependencies = [
     "requests",
     "gdown",
     "pyarrow",
-    "healpy; sys_platform == 'linux'",
-    "contextily>=1.6.2",
+    "healpy; sys_platform == 'linux'"
 ]
 
 [project.scripts]
@@ -188,9 +187,13 @@ rhombic_icosahedron = "vgrid.generator.polyhedra.rhombic_icosahedron:main"
 h3stats = "vgrid.stats.h3stats:h3stats_cli"
 h3inspect = "vgrid.stats.h3stats:h3inspect_cli"
 s2stats = "vgrid.stats.s2stats:s2stats_cli"
+s2inspect = "vgrid.stats.s2stats:s2inspect_cli"     
 a5stats = "vgrid.stats.a5stats:a5stats_cli"
+a5inspect = "vgrid.stats.a5stats:a5inspect_cli"
 rhealpixstats = "vgrid.stats.rhealpixstats:rhealpixstats_cli"
+rhealpixinspect = "vgrid.stats.rhealpixstats:rhealpixinspect_cli"
 isea4tstats = "vgrid.stats.isea4tstats:isea4tstats_cli"
+isea4tinspect = "vgrid.stats.isea4tstats:isea4tinspect_cli"
 isea3hstats = "vgrid.stats.isea3hstats:isea3hstats_cli"
 easestats = "vgrid.stats.easestats:easestats_cli"
 qtmstats = "vgrid.stats.qtmstats:qtmstats_cli"

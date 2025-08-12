@@ -127,7 +127,7 @@ def raster2rhealpix(raster_path, resolution=None, output_format=None):
         num_edges = 4
         if rhealpix_cell.ellipsoidal_shape() == "dart":
             num_edges = 3
-        centroid_lat, centroid_lon, avg_edge_len, cell_area = geodesic_dggs_metrics(
+        centroid_lat, centroid_lon, avg_edge_len, cell_area, cell_perimeter = geodesic_dggs_metrics(
             cell_polygon, num_edges
         )
         col, row = ~transform * (centroid_lon, centroid_lat)
@@ -140,6 +140,7 @@ def raster2rhealpix(raster_path, resolution=None, output_format=None):
                 "center_lon": centroid_lon,
                 "avg_edge_len": avg_edge_len,
                 "cell_area": cell_area,
+                "cell_perimeter": cell_perimeter,
                 "geometry": cell_polygon,
             }
             band_properties = {f"band_{i + 1}": values[i] for i in range(band_count)}

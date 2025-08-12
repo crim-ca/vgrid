@@ -3,8 +3,15 @@ This module provides functions for generating statistics for ISEA4T DGGS cells.
 """
 import platform
 import pandas as pd
+import numpy as np
 import argparse
-from vgrid.utils.constants import AUTHALIC_AREA
+import geopandas as gpd
+import matplotlib.pyplot as plt
+from mpl_toolkits.axes_grid1 import make_axes_locatable
+from matplotlib.colors import TwoSlopeNorm
+from vgrid.utils.constants import AUTHALIC_AREA, VMIN_TRI, VMAX_TRI, VCENTER_TRI
+from vgrid.generator.isea4tgrid import isea4tgrid
+from vgrid.utils.geometry import check_crossing_geom
 import math
 
 if platform.system() == "Windows":
@@ -115,6 +122,115 @@ def isea4tstats_cli(unit: str = "m"):
         
         # Display the DataFrame
         print(df.to_string(index=False))
+
+
+def isea4tinspect(res):
+    """
+    Generate comprehensive inspection data for ISEA4T DGGS cells at a given resolution.
+    
+    This function creates a detailed analysis of ISEA4T cells including area variations,
+    compactness measures, and dateline crossing detection.
+    
+    Args:
+        res: ISEA4T resolution level (0-15)
+    
+    Returns:
+        geopandas.GeoDataFrame: DataFrame containing ISEA4T cell inspection data with columns:
+            - isea4t: ISEA4T cell ID
+            - resolution: Resolution level
+            - geometry: Cell geometry
+            - cell_area: Cell area in square meters
+            - cell_perimeter: Cell perimeter in meters
+            - crossed: Whether cell crosses the dateline
+            - norm_area: Normalized area (cell_area / mean_area)
+            - ipq: Isoperimetric Quotient compactness
+            - zsc: Zonal Standardized Compactness
+    """
+    if platform.system() != "Windows":
+        raise RuntimeError("ISEA4T inspection is only supported on Windows due to EAGGR dependency")
+    
+    isea4t_gpd = isea4tgrid(res, output_format="gpd")
+    isea4t_gpd['crossed'] = isea4t_gpd['geometry'].apply(check_crossing_geom)
+    mean_area = isea4t_gpd['cell_area'].mean()
+    # Calculate normalized area
+    isea4t_gpd['norm_area'] = isea4t_gpd['cell_area'] / mean_area  
+    # Calculate IPQ compactness using the standard formula: CI = 4πA/P²
+    isea4t_gpd['ipq'] = 4 * np.pi * isea4t_gpd['cell_area'] / (isea4t_gpd['cell_perimeter'] ** 2)    
+    # Calculate zonal standardized compactness
+    isea4t_gpd['zsc'] = np.sqrt(4*np.pi*isea4t_gpd['cell_area'] - np.power(isea4t_gpd['cell_area'],2)/np.power(6378137,2))/isea4t_gpd['cell_perimeter']
+    return isea4t_gpd
+
+def isea4t_norm_area(isea4t_gpd):
+    """
+    Plot normalized area map for ISEA4T cells.
+    
+    This function creates a visualization showing how ISEA4T cell areas vary relative
+    to the mean area across the globe, highlighting areas of distortion.
+    
+    Args:
+        isea4t_gpd: GeoDataFrame from isea4tinspect function
+    """
+    fig, ax = plt.subplots(figsize=(10,5))
+    divider = make_axes_locatable(ax)
+    cax = divider.append_axes("bottom", size="5%", pad=0.1)
+    vmin, vmax, vcenter = isea4t_gpd['norm_area'].min(), isea4t_gpd['norm_area'].max(), 1
+    norm = TwoSlopeNorm(vmin=vmin, vcenter=vcenter, vmax=vmax)
+    isea4t_gpd = isea4t_gpd[~isea4t_gpd['crossed']] # remove cells that cross the dateline
+    isea4t_gpd.to_crs('proj=moll').plot(column='norm_area', ax=ax, norm=norm, legend=True,cax=cax, cmap='RdYlBu_r', legend_kwds={'label': "cell area/mean cell area",'orientation': "horizontal"})
+    world_countries = gpd.read_file('https://raw.githubusercontent.com/opengeoshub/vopendata/refs/heads/main/shape/world_countries.geojson')
+    world_countries.boundary.to_crs('proj=moll').plot(color=None, edgecolor='black',linewidth = 0.2,ax=ax)
+    ax.axis('off')
+    cb_ax = fig.axes[1] 
+    cb_ax.tick_params(labelsize=14)
+    cb_ax.set_xlabel(xlabel= "ISEA4T Normalized Area",fontsize=14)
+    ax.margins(0)
+    ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+    plt.tight_layout()
+
+def isea4t_compactness(isea4t_gpd):
+    """
+    Plot IPQ compactness map for ISEA4T cells.
+    
+    This function creates a visualization showing the Isoperimetric Quotient (IPQ)
+    compactness of ISEA4T cells across the globe. IPQ measures how close each cell
+    is to being circular, with values closer to 0.907 indicating more regular hexagons.
+    
+    Args:
+        isea4t_gpd: GeoDataFrame from isea4tinspect function
+    """
+    fig, ax = plt.subplots(figsize=(10,5))
+    divider = make_axes_locatable(ax)
+    cax = divider.append_axes("bottom", size="5%", pad=0.1)
+    # vmin, vmax, vcenter = isea4t_gpd['ipq'].min(), isea4t_gpd['ipq'].max(), np.mean([isea4t_gpd['ipq'].min(), isea4t_gpd['ipq'].max()])
+    norm = TwoSlopeNorm(vmin=VMIN_TRI, vcenter=VCENTER_TRI, vmax=VMAX_TRI)
+    isea4t_gpd = isea4t_gpd[~isea4t_gpd['crossed']] # remove cells that cross the dateline
+    isea4t_gpd.to_crs('proj=moll').plot(column='ipq', ax=ax, norm=norm, legend=True,cax=cax, cmap='viridis', legend_kwds={'orientation': "horizontal" }) 
+    world_countries = gpd.read_file('https://raw.githubusercontent.com/opengeoshub/vopendata/refs/heads/main/shape/world_countries.geojson')
+    world_countries.boundary.to_crs('proj=moll').plot(color=None, edgecolor='black',linewidth = 0.2,ax=ax)
+    ax.axis('off')
+    cb_ax = fig.axes[1] 
+    cb_ax.tick_params(labelsize=14)
+    cb_ax.set_xlabel(xlabel= "ISEA4T IPQ Compactness",fontsize=14)
+    ax.margins(0)
+    ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+    plt.tight_layout()
+
+def isea4tinspect_cli():
+    """
+    Command-line interface for ISEA4T cell inspection.
+    
+    CLI options:
+      -r, --resolution: ISEA4T resolution level (0-15)
+    """
+    if platform.system() != "Windows":
+        print("ISEA4T inspection is only supported on Windows due to EAGGR dependency")
+        return
+        
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument('-r', '--resolution', dest='resolution', type=int, default=None)
+    args, _ = parser.parse_known_args()
+    res = args.resolution if args.resolution is not None else 0
+    print(isea4tinspect(res))
 
 
 if __name__ == "__main__":

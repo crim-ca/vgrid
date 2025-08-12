@@ -3,8 +3,15 @@ This module provides functions for generating statistics for rHEALPix DGGS cells
 """
 import math
 import pandas as pd
+import numpy as np
 import argparse
-from vgrid.utils.constants import AUTHALIC_AREA
+import geopandas as gpd
+from vgrid.utils.constants import AUTHALIC_AREA, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
+from vgrid.generator.rhealpixgrid import rhealpixgrid
+from vgrid.utils.geometry import check_crossing_geom
+import matplotlib.pyplot as plt
+from mpl_toolkits.axes_grid1 import make_axes_locatable
+from matplotlib.colors import TwoSlopeNorm
 
 def rhealpix_metrics(res, unit: str = "m"):
     """
@@ -22,8 +29,7 @@ def rhealpix_metrics(res, unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
     
-    earth_surface_area_km2 = AUTHALIC_AREA  # 510.1 million square kilometers
-    num_cells = 12 * 4 ** res
+    num_cells = 6 * 9 ** (res)
     
     # Calculate area in km² first
     avg_cell_area_km2 = AUTHALIC_AREA / num_cells
@@ -60,7 +66,7 @@ def rhealpixstats(unit: str = "m"):
         raise ValueError("unit must be one of {'m','km'}")
 
     min_res = 0
-    max_res = 30
+    max_res = 15
     
     # Initialize lists to store data
     resolutions = []
@@ -110,6 +116,107 @@ def rhealpixstats_cli(unit: str = "m"):
     # Display the DataFrame
     print(df.to_string(index=False))
 
+
+def rhealpixinspect(res):
+    """
+    Generate comprehensive inspection data for rHEALPix DGGS cells at a given resolution.
+    
+    This function creates a detailed analysis of rHEALPix cells including area variations,
+    compactness measures, and dateline crossing detection.
+    
+    Args:
+        res: rHEALPix resolution level (0-15)
+    
+    Returns:
+        geopandas.GeoDataFrame: DataFrame containing rHEALPix cell inspection data with columns:
+            - rhealpix: rHEALPix cell ID
+            - resolution: Resolution level
+            - geometry: Cell geometry
+            - cell_area: Cell area in square meters
+            - cell_perimeter: Cell perimeter in meters
+            - crossed: Whether cell crosses the dateline
+            - norm_area: Normalized area (cell_area / mean_area)
+            - ipq: Isoperimetric Quotient compactness
+            - zsc: Zonal Standardized Compactness
+    """
+    rhealpix_gpd = rhealpixgrid(res, output_format="gpd")
+    rhealpix_gpd['crossed'] = rhealpix_gpd['geometry'].apply(check_crossing_geom)
+    mean_area = rhealpix_gpd['cell_area'].mean()
+    # Calculate normalized area
+    rhealpix_gpd['norm_area'] = rhealpix_gpd['cell_area'] / mean_area  
+    # Calculate IPQ compactness using the standard formula: CI = 4πA/P²
+    rhealpix_gpd['ipq'] = 4 * np.pi * rhealpix_gpd['cell_area'] / (rhealpix_gpd['cell_perimeter'] ** 2)    
+    # Calculate zonal standardized compactness
+    rhealpix_gpd['zsc'] = np.sqrt(4*np.pi*rhealpix_gpd['cell_area'] - np.power(rhealpix_gpd['cell_area'],2)/np.power(6378137,2))/rhealpix_gpd['cell_perimeter']
+    return rhealpix_gpd
+
+def rhealpix_norm_area(rhealpix_gpd):
+    """
+    Plot normalized area map for rHEALPix cells.
+    
+    This function creates a visualization showing how rHEALPix cell areas vary relative
+    to the mean area across the globe, highlighting areas of distortion.
+    
+    Args:
+        rhealpix_gpd: GeoDataFrame from rhealpixinspect function
+    """
+    fig, ax = plt.subplots(figsize=(10,5))
+    divider = make_axes_locatable(ax)
+    cax = divider.append_axes("bottom", size="5%", pad=0.1)
+    vmin, vmax, vcenter = rhealpix_gpd['norm_area'].min(), rhealpix_gpd['norm_area'].max(), 1
+    norm = TwoSlopeNorm(vmin=vmin, vcenter=vcenter, vmax=vmax)
+    rhealpix_gpd = rhealpix_gpd[~rhealpix_gpd['crossed']] # remove cells that cross the dateline
+    rhealpix_gpd.to_crs('proj=moll').plot(column='norm_area', ax=ax, norm=norm, legend=True,cax=cax, cmap='RdYlBu_r', legend_kwds={'label': "cell area/mean cell area",'orientation': "horizontal"})
+    world_countries = gpd.read_file('https://raw.githubusercontent.com/opengeoshub/vopendata/refs/heads/main/shape/world_countries.geojson')
+    world_countries.boundary.to_crs('proj=moll').plot(color=None, edgecolor='black',linewidth = 0.2,ax=ax)
+    ax.axis('off')
+    cb_ax = fig.axes[1] 
+    cb_ax.tick_params(labelsize=14)
+    cb_ax.set_xlabel(xlabel= "rHEALPix Normalized Area",fontsize=14)
+    ax.margins(0)
+    ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+    plt.tight_layout()
+
+def rhealpix_compactness(rhealpix_gpd):
+    """
+    Plot IPQ compactness map for rHEALPix cells.
+    
+    This function creates a visualization showing the Isoperimetric Quotient (IPQ)
+    compactness of rHEALPix cells across the globe. IPQ measures how close each cell
+    is to being circular, with values closer to 0.907 indicating more regular hexagons.
+    
+    Args:
+        rhealpix_gpd: GeoDataFrame from rhealpixinspect function
+    """
+    fig, ax = plt.subplots(figsize=(10,5))
+    divider = make_axes_locatable(ax)
+    cax = divider.append_axes("bottom", size="5%", pad=0.1)
+    # vmin, vmax, vcenter = rhealpix_gpd['ipq'].min(), rhealpix_gpd['ipq'].max(), np.mean([rhealpix_gpd['ipq'].min(), rhealpix_gpd['ipq'].max()])
+    norm = TwoSlopeNorm(vmin=VMIN_QUAD, vcenter=VCENTER_QUAD, vmax=VMAX_QUAD)
+    rhealpix_gpd = rhealpix_gpd[~rhealpix_gpd['crossed']] # remove cells that cross the dateline
+    rhealpix_gpd.to_crs('proj=moll').plot(column='ipq', ax=ax, norm=norm, legend=True,cax=cax, cmap='viridis', legend_kwds={'orientation': "horizontal" }) 
+    world_countries = gpd.read_file('https://raw.githubusercontent.com/opengeoshub/vopendata/refs/heads/main/shape/world_countries.geojson')
+    world_countries.boundary.to_crs('proj=moll').plot(color=None, edgecolor='black',linewidth = 0.2,ax=ax)
+    ax.axis('off')
+    cb_ax = fig.axes[1] 
+    cb_ax.tick_params(labelsize=14)
+    cb_ax.set_xlabel(xlabel= "rHEALPix IPQ Compactness",fontsize=14)
+    ax.margins(0)
+    ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+    plt.tight_layout()
+
+def rhealpixinspect_cli():
+    """
+    Command-line interface for rHEALPix cell inspection.
+    
+    CLI options:
+      -r, --resolution: rHEALPix resolution level (0-15)
+    """
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument('-r', '--resolution', dest='resolution', type=int, default=None)
+    args, _ = parser.parse_known_args()
+    res = args.resolution if args.resolution is not None else 0
+    print(rhealpixinspect(res))
 
 if __name__ == "__main__":
     rhealpixstats_cli()

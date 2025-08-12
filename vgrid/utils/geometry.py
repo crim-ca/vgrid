@@ -1,14 +1,12 @@
 import re
-import math
 import geopandas as gpd
+import platform
+import shapely
 from pyproj import Geod
 from shapely.geometry import LineString, Point, Polygon,mapping
 from shapely.wkt import loads
 from vgrid.dggs.rhealpixdggs.utils import my_round
-import shapely
 from vgrid.dggs import s2
-import h3
-import platform
 if platform.system() == "Windows":
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
     from vgrid.dggs.eaggr.eaggr import Eaggr
@@ -537,23 +535,39 @@ def check_crossing(lon1: float, lon2: float, validate: bool = True):
 
 
 def check_crossing_geom(geom):
+    """
+    Check if a geometry crosses the antimeridian (180th meridian).
+    
+    Args:
+        geom: Shapely geometry (Polygon, MultiPolygon)
+    
+    Returns:
+        bool: True if any part of the geometry crosses the antimeridian, False otherwise
+    """
     crossed = False
-    p_init = geom.exterior.coords[0]
-
-    for p in range(1, len(geom.exterior.coords)):
-        px = geom.exterior.coords[p]
-        # print(px)
-        try:
-            if check_crossing(p_init[0], px[0]):
+    
+    # Handle multi-geometries
+    if hasattr(geom, 'geoms'):
+        # MultiPolygon
+        for sub_geom in geom.geoms:
+            if check_crossing_geom(sub_geom):
                 crossed = True
-        except ValueError:
-            crossed = True
-
-        p_init = px
-
+                break
+        return crossed
+    
+    # Handle single Polygon
+    if geom.geom_type == 'Polygon':
+        # Check exterior ring only
+        p_init = geom.exterior.coords[0]
+        for p in range(1, len(geom.exterior.coords)):
+            px = geom.exterior.coords[p]
+            try:
+                if check_crossing(p_init[0], px[0]):
+                    crossed = True
+                    break
+            except ValueError:
+                crossed = True
+                break
+            p_init = px
+    
     return crossed
-
-
-def check_crossing_gdf(gdf):
-    gdf['crossed'] = gdf['geometry'].apply(check_crossing_geom)
-    return gdf

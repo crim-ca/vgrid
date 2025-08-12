@@ -151,7 +151,7 @@ def raster2isea4t(raster_path, resolution=None, output_format=None):
         for isea4t_id in tqdm(isea4t_ids, desc="Resampling", unit=" cells"):
             cell_polygon = isea4t2geo(isea4t_id)
             num_edges = 3
-            centroid_lat, centroid_lon, avg_edge_len, cell_area = geodesic_dggs_metrics(
+            centroid_lat, centroid_lon, avg_edge_len, cell_area, cell_perimeter = geodesic_dggs_metrics(
                 cell_polygon, num_edges
             )
             col, row = ~transform * (centroid_lon, centroid_lat)
@@ -162,6 +162,11 @@ def raster2isea4t(raster_path, resolution=None, output_format=None):
                 isea4t_data.append(
                     {
                         "isea4t": isea4t_id,
+                        "centroid_lat": centroid_lat,
+                        "centroid_lon": centroid_lon,
+                        "avg_edge_len": avg_edge_len,
+                        "cell_area": cell_area,
+                        "cell_perimeter": cell_perimeter,
                         **{
                             f"band_{i + 1}": values[i] for i in range(band_count)
                         },

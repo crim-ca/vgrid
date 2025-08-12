@@ -3,8 +3,15 @@ This module provides functions for generating statistics for S2 DGGS cells.
 """
 import math
 import pandas as pd
+import numpy as np
 import argparse
-from vgrid.utils.constants import AUTHALIC_AREA
+import geopandas as gpd
+import matplotlib.pyplot as plt
+from mpl_toolkits.axes_grid1 import make_axes_locatable
+from matplotlib.colors import TwoSlopeNorm
+from vgrid.utils.constants import AUTHALIC_AREA, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
+from vgrid.generator.s2grid import s2grid
+from vgrid.utils.geometry import check_crossing_geom
 
 def s2_metrics(res, unit: str = "m"):
     """
@@ -108,6 +115,95 @@ def s2stats_cli(unit: str = "m"):
     
     # Display the DataFrame
     print(df.to_string(index=False))
+
+
+def s2inspect(res):
+    """
+    Generate comprehensive inspection data for S2 DGGS cells at a given resolution.
+    
+    Args:
+        res: S2 resolution level (0-30)
+    
+    Returns:
+        geopandas.GeoDataFrame: DataFrame containing S2 cell inspection data with columns:
+            - s2: S2 cell ID
+            - resolution: Resolution level
+            - geometry: Cell geometry
+            - cell_area: Cell area in square meters
+            - cell_perimeter: Cell perimeter in meters
+            - crossed: Whether cell crosses the dateline
+            - norm_area: Normalized area (cell_area / mean_area)
+            - ipq: Isoperimetric Quotient compactness
+            - zsc: Zonal Standardized Compactness
+    """
+    s2_gpd = s2grid(res, output_format="gpd")
+    s2_gpd['crossed'] = s2_gpd['geometry'].apply(check_crossing_geom)
+    mean_area = s2_gpd['cell_area'].mean()
+    # Calculate normalized area
+    s2_gpd['norm_area'] = s2_gpd['cell_area'] / mean_area  
+    # Calculate IPQ compactness using the standard formula: CI = 4πA/P²
+    s2_gpd['ipq'] = 4 * np.pi * s2_gpd['cell_area'] / (s2_gpd['cell_perimeter'] ** 2)    
+    # Calculate zonal standardized compactness
+    s2_gpd['zsc'] = np.sqrt(4*np.pi*s2_gpd['cell_area'] - np.power(s2_gpd['cell_area'],2)/np.power(6378137,2))/s2_gpd['cell_perimeter']
+    return s2_gpd
+
+def s2_norm_area(s2_gpd):
+    """
+    Plot normalized area map for S2 cells.
+    
+    Args:
+        s2_gpd: GeoDataFrame from s2inspect function
+    """
+    fig, ax = plt.subplots(figsize=(10,5))
+    divider = make_axes_locatable(ax)
+    cax = divider.append_axes("bottom", size="5%", pad=0.1)
+    vmin, vmax, vcenter = s2_gpd['norm_area'].min(), s2_gpd['norm_area'].max(), 1
+    norm = TwoSlopeNorm(vmin=vmin, vcenter=vcenter, vmax=vmax)
+    s2_gpd = s2_gpd[~s2_gpd['crossed']] # remove cells that cross the dateline
+    s2_gpd.to_crs('proj=moll').plot(column='norm_area', ax=ax, norm=norm, legend=True,cax=cax, cmap='RdYlBu_r', legend_kwds={'label': "cell area/mean cell area",'orientation': "horizontal"})
+    world_countries = gpd.read_file('https://raw.githubusercontent.com/opengeoshub/vopendata/refs/heads/main/shape/world_countries.geojson')
+    world_countries.boundary.to_crs('proj=moll').plot(color=None, edgecolor='black',linewidth = 0.2,ax=ax)
+    ax.axis('off')
+    cb_ax = fig.axes[1] 
+    cb_ax.tick_params(labelsize=14)
+    cb_ax.set_xlabel(xlabel= "S2 Normalized Area",fontsize=14)
+    ax.margins(0)
+    ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+    plt.tight_layout()
+
+def s2_compactness(s2_gpd):
+    """
+    Plot IPQ compactness map for S2 cells.
+    
+    Args:
+        s2_gpd: GeoDataFrame from s2inspect function
+    """
+    fig, ax = plt.subplots(figsize=(10,5))
+    divider = make_axes_locatable(ax)
+    cax = divider.append_axes("bottom", size="5%", pad=0.1)
+    # vmin, vmax, vcenter = s2_gpd['ipq'].min(), s2_gpd['ipq'].max(),np.mean([s2_gpd['ipq'].min(), s2_gpd['ipq'].max()])
+    norm = TwoSlopeNorm(vmin=VMIN_QUAD, vcenter=VCENTER_QUAD, vmax=VMAX_QUAD)
+    s2_gpd = s2_gpd[~s2_gpd['crossed']] # remove cells that cross the dateline
+    s2_gpd.to_crs('proj=moll').plot(column='ipq', ax=ax, norm=norm, legend=True,cax=cax, cmap='viridis', legend_kwds={'orientation': "horizontal" }) 
+    world_countries = gpd.read_file('https://raw.githubusercontent.com/opengeoshub/vopendata/refs/heads/main/shape/world_countries.geojson')
+    world_countries.boundary.to_crs('proj=moll').plot(color=None, edgecolor='black',linewidth = 0.2,ax=ax)
+    ax.axis('off')
+    cb_ax = fig.axes[1] 
+    cb_ax.tick_params(labelsize=14)
+    cb_ax.set_xlabel(xlabel= "S2 IPQ Compactness",fontsize=14)
+    ax.margins(0)
+    ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+    plt.tight_layout()
+
+def s2inspect_cli():
+    """
+    Command-line interface for S2 cell inspection.
+    """
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument('-r', '--resolution', dest='resolution', type=int, default=None)
+    args, _ = parser.parse_known_args()
+    res = args.resolution if args.resolution is not None else 0
+    print(s2inspect(res))
 
 
 if __name__ == "__main__":
