@@ -189,7 +189,7 @@ def geodesic_dggs_to_feature(dggs_name, cell_id, resolution, cell_polygon, num_e
 
 
 def graticule_dggs_to_geoseries(dggs_name, cell_id, resolution, cell_polygon):
-    center_lat, center_lon, cell_width, cell_height, cell_area = graticule_dggs_metrics(
+    center_lat, center_lon, cell_width, cell_height, cell_area, cell_perimeter = graticule_dggs_metrics(
         cell_polygon
     )
     return {
@@ -200,6 +200,7 @@ def graticule_dggs_to_geoseries(dggs_name, cell_id, resolution, cell_polygon):
         "cell_width": cell_width,
         "cell_height": cell_height,
         "cell_area": cell_area,
+        "cell_perimeter": cell_perimeter,
         "geometry": cell_polygon,
     }
 
