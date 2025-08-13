@@ -9,4 +9,5 @@ rasterio
 requests
 gdown
 pyarrow
+matplotlib
 healpy; sys_platform == 'linux'
