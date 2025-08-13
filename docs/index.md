@@ -162,6 +162,28 @@ h3stats()
   <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsstats.png">
 </div>
 
+## DGGS Inspect
+```python
+from vgrid.stats.a5stats import a5inspect
+a5inspect()
+```
+
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/a5_inspect.png">
+</div>
+
+### Distribution of DGGS Area Distortions visualized from DGGS Inspect
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/a5_norm_area.png">
+</div>
+
+
+### Visualization of DGGS IPQ Compactness visualized from DGGS Inspect
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/a5_compactness.png">
+</div>
+
+
 
 
 ### Further examples

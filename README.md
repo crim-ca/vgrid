@@ -12,6 +12,9 @@
 <details open="open">
   <summary>Vgrid User Guide</summary>  
   <ol>
+   <li>
+      <a href="#vgrid-introduction">Vgrid Introduction</a>     
+    </li>
     <li>
       <a href="#vgrid-installation">Vgrid Installation</a>     
     </li>
@@ -28,6 +31,7 @@
         <li><a href="#dggs-binning">DGGS Binning</a></li>
         <li><a href="#dggs-generator">DGGS Generator</a></li>
         <li><a href="#dggs-stats">DGGS Stats</a></li>
+        <li><a href="#dggs-inspect">DGGS Inspect</a></li>
         <li><a href="#polyhedra-generator">Polyhedra Generator</a></li>
     </li>   
   </ol>
@@ -39,6 +43,10 @@
 [![image](https://jupyterlite.rtfd.io/en/latest/_static/badge.svg)](https://demo.gishub.vn/lab/index.html?path=notebooks/vgrid/00_intro.ipynb)[![PyPI version](https://badge.fury.io/py/vgrid.svg)](https://badge.fury.io/py/vgrid)
 [![image](https://static.pepy.tech/badge/vgrid)](https://pepy.tech/project/vgrid)
 [![image](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+## Vgrid Introduction
+
+Vgrid DGGS is a python package for working with popular geodesic DGGS and graticule-based DGGS.
 
 Vgrid supports a wide range of popular geodesic DGGS including H3, S2, A5, rHEALPix, Open-EAGGR ISEA4T, EASE-DGGS, QTM, as well as graticule-based DGGS such as OLC, Geohash, MGRS, GEOREF, TileCode, Quadkey, Maidenhead, and GARS.
 
@@ -52,6 +60,23 @@ To visualize DGGS in Maplibre GL JS, try the [vgrid-maplibre](https://www.npmjs.
 
 For an interactive demo, visit the [Vgrid Homepage](https://vgrid.vn).
 
+### References:
+- [s2sphere](https://github.com/sidewalklabs/s2sphere) by [Sidewalk Labs](https://github.com/sidewalklabs).
+- [h3-py](https://github.com/uber/h3-py) by [Uber](https://github.com/uber).
+- [a5-py](https://github.com/felixpalmer/a5-py) by [Felix Palmer](https://github.com/felixpalmer) and [Thang Quach](https://github.com/thangqd) (contributor).
+- [rhealpixdggs-py](https://github.com/manaakiwhenua/rhealpixdggs-py) by [Manaaki Whenua – Landcare Research](https://github.com/manaakiwhenua).
+- [open-eaggr](https://github.com/riskaware-ltd/open-eaggr) by [Riskaware](https://github.com/riskaware-ltd).
+- [EASE-DGGS](https://github.com/GEMS-UMN/EASE-DGGS) by [GEMS-UMN](https://github.com/GEMS-UMN).
+- [QTM](https://github.com/opengeoshub/vgrid/blob/main/vgrid/dggs/qtm.py) by [Thang Quach](https://github.com/thangqd), with reference to [QTM](https://github.com/paulojraposo/QTM) by [Paulo Raposo](https://github.com/paulojraposo).
+- [dggrid4py](https://github.com/allixender/dggrid4py) by [Alex Kmoch](https://github.com/allixender).
+- [Lat Lon Tools QGIS Plugin](https://github.com/hamiltoncj/qgis-latlontools-plugin) by [Calvin Hamilton](https://github.com/hamiltoncj).
+- [gars-field](https://github.com/corteva/gars-field) by [Corteva Agriscience](https://github.com/corteva).
+- [Tilecode & Quadkey](https://github.com/opengeoshub/vgrid/blob/main/vgrid/dggs/tilecode.py) by [Thang Quach](https://github.com/thangqd), utilizing [mercantile](https://github.com/mapbox/mercantile) by [Mapbox](https://github.com/mapbox).
+- The DGGS Inspect feature in Vgrid is inspired by [Area and shape distortions in open-source discrete global grid systems](https://www.tandfonline.com/doi/full/10.1080/20964471.2022.2094926#abstract) by [Alex Kmoch](https://github.com/allixender) et al. (2022) ([resources](https://github.com/LandscapeGeoinformatics/dggs_comparisons)).
+- The [Vgrid Document](https://vgrid.gishub.vn/) is inspired by [leafmap](https://leafmap.org/) developed by [Qiusheng Wu
+](https://github.com/giswqs) from [Open Geospatial Solutions](https://github.com/opengeos)
+
+
 ## Vgrid Installation
 - Using pip:   
     ``` bash 
@@ -62,10 +87,6 @@ For an interactive demo, visit the [Vgrid Homepage](https://vgrid.vn).
 ### Lat lon to DGGS
 
 Convert lat, long in WGS84 CRS to DGGS cellID (H3, S2, A5, rHEALPix, OpenEaggr ISEA4T and ISEA3H (Windows only), EASE-DGGS, QTM, OLC/ OpenLocationCode/ Google Plus Code, Geohash, GEOREF, MGRS, Tilecode, Quadkey, Maidenhead, GARS).
-
-<div align="center">
-  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/latlon2dggs.png">
-</div>
 
 ``` bash
 > latlon2h3 10.775276 106.706797 13 # latlon2h3 <lat> <lon> <resolution> [0..15] 
@@ -86,13 +107,12 @@ Convert lat, long in WGS84 CRS to DGGS cellID (H3, S2, A5, rHEALPix, OpenEaggr I
 > latlon2maidenhead 10.775276 106.706797 4 # latlon2maidenhead <lat> <lon> <resolution> [1..4]
 > latlon2gars 10.775276 106.706797 1 # latlon2gars <lat> <lon> <resolution> [1..4] (30,15,5,1 minutes)
 ```
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/latlon2dggs.png">
+</div>
 
 ### DGGS to GeoJSON
 Convert DGGS cell IDs to GeoJSON.
-
-```geojson
-{"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[106.70789209957029, 10.77601109480422], [106.70745212203926, 10.777918172217145], [106.7055792173179, 10.778494886227104], [106.70414629547702, 10.777164500398262], [106.70458630070586, 10.775257408234628], [106.70645920007833, 10.774680716650128], [106.70789209957029, 10.77601109480422]]]}, "properties": {"h3": "8965b56628fffff", "resolution": 9, "center_lat": 10.7765878, "center_lon": 106.7060192, "avg_edge_len": 215.295, "cell_area": 120421.396}}]}
-```
 
 ``` bash
 > h32geojson 8d65b56628e46bf 
@@ -116,19 +136,12 @@ Convert DGGS cell IDs to GeoJSON.
 > gars2geojson 574JK1918
 ```
 
+```geojson
+{"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[106.70789209957029, 10.77601109480422], [106.70745212203926, 10.777918172217145], [106.7055792173179, 10.778494886227104], [106.70414629547702, 10.777164500398262], [106.70458630070586, 10.775257408234628], [106.70645920007833, 10.774680716650128], [106.70789209957029, 10.77601109480422]]]}, "properties": {"h3": "8965b56628fffff", "resolution": 9, "center_lat": 10.7765878, "center_lon": 106.7060192, "avg_edge_len": 215.295, "cell_area": 120421.396}}]}
+```
+
 ### Vector to DGGS
 Convert Vector layers (Point/ Multipoint, Linestring/ Multilinestring, polygon/ Multipolygon) in GeoJSON to DGGS.
-
-- **Uncompact:**
-<div align="center">
-  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/vertor2dggs_compact.png">
-</div>
-
-- **Compact:**
-<div align="center">
-  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/vertor2dggs_uncompact.png">
-</div>
-
 
 ``` bash
 > geojson2h3 -r 11 -geojson polygon.geojson # geojson2h3 -r <resolution>[0..15] -geojson <GeoJSON file> -compact [optional]
@@ -147,10 +160,17 @@ Convert Vector layers (Point/ Multipoint, Linestring/ Multilinestring, polygon/ 
 > geojson2tilecode -r 18 -geojson polygon.geojson # geojson2tilecode -r <resolution>[0..29] -geojson <GeoJSON file> -compact [optional]
 > geojson2quadkey -r 18 -geojson polygon.geojson # geojson2quadkey -r <resolution>[0..29] -geojson <GeoJSON file> -compact [optional]
 ```
-### DGGS Compact
+- **Uncompact:**
 <div align="center">
-  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggscompact_isea4t.png">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/vertor2dggs_compact.png">
 </div>
+
+- **Compact:**
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/vertor2dggs_uncompact.png">
+</div>
+
+### DGGS Compact
 
 ``` bash
 > h3compact -geojson h3.geojson -cellid h3  # h3compact -geojson <H3 in GeoJSON> -cellid [optional, 'h3' by default]
@@ -166,11 +186,12 @@ Convert Vector layers (Point/ Multipoint, Linestring/ Multilinestring, polygon/ 
 > tilecodecompact -geojson tilecode.geojson -cellid tilecode  # tilecodecompact -geojson <Tilecode in GeoJSON> -cellid [optional, 'tilecode' by default]
 > quadkeycompact -geojson quadkey.geojson -cellid quadkey  # quadkeycompact -geojson <quadkey in GeoJSON> -cellid [optional, 'quadkey' by default]
 ```
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggscompact_isea4t.png">
+</div>
+
 
 ### DGGS Expand
-<div align="center">
-  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsexpand_isea4t.png">
-</div>
 
 ``` bash
 > h3expand -geojson h3_11.geojson -r 12 -cellid h3 # h3expand -geojson <H3 in GeoJSON> -r <higher resolution>[0..15] -cellid [optional, 'h3' by default]
@@ -186,13 +207,12 @@ Convert Vector layers (Point/ Multipoint, Linestring/ Multilinestring, polygon/ 
 > tilecodeexpand -geojson tilecode_18.geojson -r 19 -cellid tilecode # tilecodeexpand -geojson <Tilecode in GeoJSON> -r <higher resolution>[0..29] -cellid [optional, 'tilecode' by default]
 > quadkeyexpand -geojson quadkey_18.geojson -r 19 -cellid quadkey # quadkeyexpand -geojson <Quadkey in GeoJSON> -r <higher resolution>[0..29] -cellid [optional, 'quadkey' by default]
 ```
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsexpand_isea4t.png">
+</div>
 
 ## DGGS Binning
 Binning point layer to DGGS
-
-<div align="center">
-  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsbinning_h3.png">
-</div>
 
 ``` bash
 > h3bin -point point.geojson -r 8 -stats count -field numeric_field -category group # h3bin -point <point GeoJSON file> -r <resolution[0..15]> -stats [count, min, max, sum, mean, median, std, var, range, minority, majority, variety] -field [Optional, numeric field to compute statistics] -category [optional, category field for grouping] 
@@ -207,12 +227,12 @@ Binning point layer to DGGS
 > quadkeybin -point point.geojson -r 13 -stats count -field numeric_field -category group # Windows only: quadkeybin -point <point GeoJSON file> -r <resolutin[0..25]> -stats [count, min, max, sum, mean, median, std, var, range, minority, majority, variety] -field [Optional, numeric field to compute statistics] -category [optional, category field for grouping] 
 ``` 
 
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsbinning_h3.png">
+</div>
+
 ### Raster to DGGS
 Convert raster layers in geographic CRS to output DGGS with closest matching resolution.
-
-<div align="center">
-  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/raster2dggs_h3.png">
-</div>
 
 ``` bash
 > raster2h3 -raster raster.tif # raster2h3 -raster <raster in geographic CRS> -r <resolution>[0..15] [optional, defaults to the H3 resolution nearest to the raster's cell size]
@@ -227,12 +247,13 @@ Convert raster layers in geographic CRS to output DGGS with closest matching res
 > raster2quadkey -raster raster.tif # raster2quadkey -raster <raster in geographic CRS> -r <resolution>[0..26] [optional, defaults to the Quadkey resolution nearest to the raster's cell size]
 ```
 
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/raster2dggs_h3.png">
+</div>
+
+
 ## DGGS Generator
 Generate DGGS at a specific resolution within a bounding box
-
-<div align="center">
-  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsgenerator_h3.png">
-</div>
 
 ``` bash
 > h3grid -r 11 -b 106.699007 10.762811 106.717674 10.778649 # h3grid -r <resolution> [0..15] -b <min_lon> <min_lat> <max_lon> <max_lat>
@@ -255,10 +276,12 @@ Generate DGGS at a specific resolution within a bounding box
 > garsgrid -r 1 -b 106.699007 10.762811 106.717674 10.778649 # garsgrid -r <resolution> [1..4] (30,15,5,1 minutes) -b <min_lon> <min_lat> <max_lon> <max_lat>
 ```
 
-## DGGS Stats
 <div align="center">
-  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsstats.png">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsgenerator_h3.png">
 </div>
+
+
+## DGGS Stats
 
 ``` bash
 > h3stats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
@@ -279,6 +302,47 @@ Generate DGGS at a specific resolution within a bounding box
 > maidenheadstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
 > garsstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
 ```
+
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsstats.png">
+</div>
+
+### DGGS INSPECT
+``` bash
+> h3inspect -r 3
+> s2inspect -r 6
+> a5inspect -r 5
+> rhealpixinspect -r 4
+> isea4tinspect -r 5
+> isea3hinspect -r 3
+> easeinspect -r 0
+> qtminspect -r 6
+> olcinspect -r 4
+> geohashinspect -r 3
+> georeftats -r 1
+> tilecodeinspect -r 7
+> quadkeyinspect -r 7
+> maidenheadinspect -r 2
+> garsinspect -r 1
+```
+
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/a5_inspect.png">
+</div>
+
+### Distribution of DGGS Area Distortions visualized from DGGS Inspect
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/a5_norm_area.png">
+</div>
+
+
+### Visualization of DGGS IPQ Compactness visualized from DGGS Inspect
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/a5_compactness.png">
+</div>
+
+
+
 
 ### POLYHEDRA GENERATOR
 <div align="center">
