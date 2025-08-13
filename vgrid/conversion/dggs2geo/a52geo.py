@@ -21,9 +21,8 @@ def a52geo(a5_hexes):
         try:
             cell_bigint = a5.hex_to_bigint(a5_hex)
             cell_boundary = a5.cell_to_boundary(cell_bigint)
-            if cell_boundary:
-                cell_polygon = Polygon(cell_boundary)
-                a5_polygons.append(cell_polygon)
+            cell_polygon = Polygon(cell_boundary)
+            a5_polygons.append(cell_polygon)
         except Exception:
             continue
     if len(a5_polygons) == 1:

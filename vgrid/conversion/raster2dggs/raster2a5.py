@@ -95,26 +95,25 @@ def raster2a5(raster_path, resolution=None, output_format=None):
         try:
             a5_id = a5.hex_to_bigint(a5_token)
             cell_boundary = a5.cell_to_boundary(a5_id)
-            if cell_boundary:
-                cell_polygon = fix_polygon(Polygon(cell_boundary))
-                num_edges = 5
-                centroid_lat, centroid_lon, avg_edge_len, cell_area, cell_perimeter = geodesic_dggs_metrics(cell_polygon, num_edges)
-                col, row = ~transform * (centroid_lon, centroid_lat)
-                if 0 <= col < width and 0 <= row < height:
-                    values = raster_data[:, int(row), int(col)]
-                    base_props = {
-                        "a5": a5_token,
-                        "resolution": resolution,
-                        "center_lat": centroid_lat,
-                        "center_lon": centroid_lon,
-                        "avg_edge_len": avg_edge_len,
-                        "cell_area": cell_area,
-                        "cell_perimeter": cell_perimeter,
-                        "geometry": cell_polygon,
-                    }
-                    band_properties = {f"band_{i + 1}": values[i] for i in range(band_count)}
-                    base_props.update(convert_numpy_types(band_properties))
-                    properties.append(base_props)
+            cell_polygon = fix_polygon(Polygon(cell_boundary))
+            num_edges = 5
+            centroid_lat, centroid_lon, avg_edge_len, cell_area, cell_perimeter = geodesic_dggs_metrics(cell_polygon, num_edges)
+            col, row = ~transform * (centroid_lon, centroid_lat)
+            if 0 <= col < width and 0 <= row < height:
+                values = raster_data[:, int(row), int(col)]
+                base_props = {
+                    "a5": a5_token,
+                    "resolution": resolution,
+                    "center_lat": centroid_lat,
+                    "center_lon": centroid_lon,
+                    "avg_edge_len": avg_edge_len,
+                    "cell_area": cell_area,
+                    "cell_perimeter": cell_perimeter,
+                    "geometry": cell_polygon,
+                }
+                band_properties = {f"band_{i + 1}": values[i] for i in range(band_count)}
+                base_props.update(convert_numpy_types(band_properties))
+                properties.append(base_props)
         except Exception as e:
             # Skip cells that can't be processed
             continue

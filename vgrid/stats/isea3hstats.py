@@ -4,8 +4,15 @@ This module provides functions for generating statistics for ISEA3H DGGS cells.
 import platform
 import math
 import pandas as pd
+import numpy as np
 import argparse
-from vgrid.utils.constants import AUTHALIC_AREA
+import geopandas as gpd
+import matplotlib.pyplot as plt
+from mpl_toolkits.axes_grid1 import make_axes_locatable
+from matplotlib.colors import TwoSlopeNorm
+from vgrid.utils.constants import AUTHALIC_AREA, VMIN_HEX, VMAX_HEX, VCENTER_HEX
+from vgrid.generator.isea3hgrid import isea3hgrid
+from vgrid.utils.geometry import check_crossing_geom
 
 if platform.system() == "Windows":
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
@@ -31,7 +38,8 @@ def isea3h_metrics(res, unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
     
-    num_cells = 20 * (7**res)
+    base_cells = 20 # Icosahedron faces
+    num_cells = base_cells * (7**res)
     avg_cell_area_km2 = AUTHALIC_AREA / num_cells
     avg_edge_len_km = math.sqrt((2 * avg_cell_area_km2) / (3 * math.sqrt(3)))
 
@@ -119,6 +127,115 @@ def isea3hstats_cli(unit: str = "m"):
         
         # Display the DataFrame
         print(df.to_string(index=False))
+
+
+def isea3hinspect(res):
+    """
+    Generate comprehensive inspection data for ISEA3H DGGS cells at a given resolution.
+    
+    This function creates a detailed analysis of ISEA3H cells including area variations,
+    compactness measures, and dateline crossing detection.
+    
+    Args:
+        res: ISEA3H resolution level (0-15)
+    
+    Returns:
+        geopandas.GeoDataFrame: DataFrame containing ISEA3H cell inspection data with columns:
+            - isea3h: ISEA3H cell ID
+            - resolution: Resolution level
+            - geometry: Cell geometry
+            - cell_area: Cell area in square meters
+            - cell_perimeter: Cell perimeter in meters
+            - crossed: Whether cell crosses the dateline
+            - norm_area: Normalized area (cell_area / mean_area)
+            - ipq: Isoperimetric Quotient compactness
+            - zsc: Zonal Standardized Compactness
+    """
+    if platform.system() != "Windows":
+        raise RuntimeError("ISEA3H inspection is only supported on Windows due to EAGGR dependency")
+    
+    isea3h_gpd = isea3hgrid(res, output_format="gpd")
+    isea3h_gpd['crossed'] = isea3h_gpd['geometry'].apply(check_crossing_geom)
+    mean_area = isea3h_gpd['cell_area'].mean()
+    # Calculate normalized area
+    isea3h_gpd['norm_area'] = isea3h_gpd['cell_area'] / mean_area  
+    # Calculate IPQ compactness using the standard formula: CI = 4πA/P²
+    isea3h_gpd['ipq'] = 4 * np.pi * isea3h_gpd['cell_area'] / (isea3h_gpd['cell_perimeter'] ** 2)    
+    # Calculate zonal standardized compactness
+    isea3h_gpd['zsc'] = np.sqrt(4*np.pi*isea3h_gpd['cell_area'] - np.power(isea3h_gpd['cell_area'],2)/np.power(6378137,2))/isea3h_gpd['cell_perimeter']
+    return isea3h_gpd
+
+def isea3h_norm_area(isea3h_gpd):
+    """
+    Plot normalized area map for ISEA3H cells.
+    
+    This function creates a visualization showing how ISEA3H cell areas vary relative
+    to the mean area across the globe, highlighting areas of distortion.
+    
+    Args:
+        isea3h_gpd: GeoDataFrame from isea3hinspect function
+    """
+    fig, ax = plt.subplots(figsize=(10,5))
+    divider = make_axes_locatable(ax)
+    cax = divider.append_axes("bottom", size="5%", pad=0.1)
+    vmin, vmax, vcenter = isea3h_gpd['norm_area'].min(), isea3h_gpd['norm_area'].max(), 1
+    norm = TwoSlopeNorm(vmin=vmin, vcenter=vcenter, vmax=vmax)
+    isea3h_gpd = isea3h_gpd[~isea3h_gpd['crossed']] # remove cells that cross the dateline
+    isea3h_gpd.to_crs('proj=moll').plot(column='norm_area', ax=ax, norm=norm, legend=True,cax=cax, cmap='RdYlBu_r', legend_kwds={'label': "cell area/mean cell area",'orientation': "horizontal"})
+    world_countries = gpd.read_file('https://raw.githubusercontent.com/opengeoshub/vopendata/refs/heads/main/shape/world_countries.geojson')
+    world_countries.boundary.to_crs('proj=moll').plot(color=None, edgecolor='black',linewidth = 0.2,ax=ax)
+    ax.axis('off')
+    cb_ax = fig.axes[1] 
+    cb_ax.tick_params(labelsize=14)
+    cb_ax.set_xlabel(xlabel= "ISEA3H Normalized Area",fontsize=14)
+    ax.margins(0)
+    ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+    plt.tight_layout()
+
+def isea3h_compactness(isea3h_gpd):
+    """
+    Plot IPQ compactness map for ISEA3H cells.
+    
+    This function creates a visualization showing the Isoperimetric Quotient (IPQ)
+    compactness of ISEA3H cells across the globe. IPQ measures how close each cell
+    is to being circular, with values closer to 0.907 indicating more regular hexagons.
+    
+    Args:
+        isea3h_gpd: GeoDataFrame from isea3hinspect function
+    """
+    fig, ax = plt.subplots(figsize=(10,5))
+    divider = make_axes_locatable(ax)
+    cax = divider.append_axes("bottom", size="5%", pad=0.1)
+    # vmin, vmax, vcenter = isea3h_gpd['ipq'].min(), isea3h_gpd['ipq'].max(), np.mean([isea3h_gpd['ipq'].min(), isea3h_gpd['ipq'].max()])
+    norm = TwoSlopeNorm(vmin=VMIN_HEX, vcenter=VCENTER_HEX, vmax=VMAX_HEX)
+    isea3h_gpd = isea3h_gpd[~isea3h_gpd['crossed']] # remove cells that cross the dateline
+    isea3h_gpd.to_crs('proj=moll').plot(column='ipq', ax=ax, norm=norm, legend=True,cax=cax, cmap='viridis', legend_kwds={'orientation': "horizontal" }) 
+    world_countries = gpd.read_file('https://raw.githubusercontent.com/opengeoshub/vopendata/refs/heads/main/shape/world_countries.geojson')
+    world_countries.boundary.to_crs('proj=moll').plot(color=None, edgecolor='black',linewidth = 0.2,ax=ax)
+    ax.axis('off')
+    cb_ax = fig.axes[1] 
+    cb_ax.tick_params(labelsize=14)
+    cb_ax.set_xlabel(xlabel= "ISEA3H IPQ Compactness",fontsize=14)
+    ax.margins(0)
+    ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+    plt.tight_layout()
+
+def isea3hinspect_cli():
+    """
+    Command-line interface for ISEA3H cell inspection.
+    
+    CLI options:
+      -r, --resolution: ISEA3H resolution level (0-15)
+    """
+    if platform.system() != "Windows":
+        print("ISEA3H inspection is only supported on Windows due to EAGGR dependency")
+        return
+        
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument('-r', '--resolution', dest='resolution', type=int, default=None)
+    args, _ = parser.parse_known_args()
+    res = args.resolution if args.resolution is not None else 0
+    print(isea3hinspect(res))
 
 
 if __name__ == "__main__":

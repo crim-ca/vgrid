@@ -14,7 +14,6 @@ import geopandas as gpd
 from tqdm import tqdm
 from vgrid.utils.constants import MAX_CELLS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
-from vgrid.stats.maidenheadstats import maidenhead_metrics
 from vgrid.utils.io import validate_maidenhead_resolution, convert_to_output_format
 from vgrid.conversion.dggs2geo.maidenhead2geo import maidenhead2geo
 
@@ -50,6 +49,7 @@ def maidenhead_grid(resolution):
                 cell_center_lon = (cell_min_lon + cell_max_lon) / 2
                 maidenhead_id = maidenhead.toMaiden(cell_center_lat, cell_center_lon, resolution)
                 cell_polygon = maidenhead2geo(maidenhead_id)
+                             
                 maidenhead_record = graticule_dggs_to_geoseries('maidenhead',maidenhead_id,resolution,cell_polygon)
                 maidenhead_records.append(maidenhead_record)
                 pbar.update(1)
@@ -60,9 +60,9 @@ def maidenhead_grid_within_bbox(resolution, bbox):
     resolution = validate_maidenhead_resolution(resolution)
     # Define the grid parameters based on the resolution
     if resolution == 1:
-        lon_width, lat_width = 20, 10
+        lon_width, lat_width = 20, 10 # 20 degrees x 10 degrees
     elif resolution == 2:
-        lon_width, lat_width = 2, 1
+        lon_width, lat_width = 2, 1 # 2 degrees x 1 degree
     elif resolution == 3:
         lon_width, lat_width = 0.083333, 0.041666  # 5 minutes x 2.5 minutes
     elif resolution == 4:
@@ -101,7 +101,7 @@ def maidenhead_grid_within_bbox(resolution, bbox):
                     cell_center_lon = (cell_min_lon + cell_max_lon) / 2
                     
                     maidenhead_id = maidenhead.toMaiden(cell_center_lat, cell_center_lon, resolution)
-                    cell_polygon = maidenhead2geo(maidenhead_id)
+                    cell_polygon = maidenhead2geo(maidenhead_id)            
                     
                     maidenhead_record = graticule_dggs_to_geoseries('maidenhead',maidenhead_id,resolution,cell_polygon)
                  
@@ -112,7 +112,7 @@ def maidenhead_grid_within_bbox(resolution, bbox):
     return gpd.GeoDataFrame(maidenhead_records, geometry="geometry", crs="EPSG:4326")
    
 
-def maidenheadgrid(resolution, bbox=None, output_format=None):
+def maidenheadgrid(resolution, bbox=None, output_format=None, output_path=None):
     """
     Generate Maidenhead grid for pure Python usage.
 
@@ -120,6 +120,7 @@ def maidenheadgrid(resolution, bbox=None, output_format=None):
         resolution (int): Maidenhead resolution [1..4]
         bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
         output_format (str, optional): Output format ('geojson', 'csv', etc.). Defaults to None (list of Maidenhead IDs).
+        output_path (str, optional): Output file path. Defaults to None.
 
     Returns:
         dict, list, or str: Output depending on output_format
@@ -127,7 +128,7 @@ def maidenheadgrid(resolution, bbox=None, output_format=None):
     resolution = validate_maidenhead_resolution(resolution)
     if bbox is None:
         bbox = [-180, -90, 180, 90]
-        num_cells, _, _ = maidenhead_metrics(resolution)
+        num_cells = maidenhead.num_cells(resolution)     
         if num_cells > MAX_CELLS:
             raise ValueError(
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
@@ -135,9 +136,10 @@ def maidenheadgrid(resolution, bbox=None, output_format=None):
         gdf = maidenhead_grid(resolution)
     else:
         gdf = maidenhead_grid_within_bbox(resolution, bbox)
+
     base_name = f"maidenhead_grid_{resolution}"
     if output_format is None:
-        return gdf.to_dict(orient="records")
+        return gdf
     elif output_format in ["gpd", "geo"]:
         return gdf
     elif output_format == "geojson_dict":
@@ -147,7 +149,6 @@ def maidenheadgrid(resolution, bbox=None, output_format=None):
         geojson = gdf.__geo_interface__
         with open(output_name, "w", encoding="utf-8") as f:
             json.dump(geojson, f, indent=2)
-
         return output_name
     elif output_format == "csv":
         output_name = base_name + ".csv"
@@ -194,39 +195,34 @@ def maidenheadgrid_cli():
         "-o", "--output", type=str, help="Output file path (optional)", default=None
     )
     args = parser.parse_args()
-
+    
     if args.output_format == "None":
-        args.output_format = None
-    resolution = args.resolution
-    bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
-    if bbox == [-180, -90, 180, 90]:
-        num_cells, _, _ = maidenhead_metrics(resolution)
-        print(f"Resolution {resolution} will generate {num_cells} cells ")
-        if num_cells > MAX_CELLS:
-            print(f"which exceeds the limit of {MAX_CELLS}.")
-            print("Please select a smaller resolution and try again.")
-            return
-        gdf = maidenhead_grid(resolution)
-    else:
-        gdf = maidenhead_grid_within_bbox(resolution, bbox)
+        args.output_format = None   
+
     try:
-        result = maidenheadgrid(resolution, bbox, args.output_format)
+        result = maidenheadgrid(args.resolution, args.bbox, args.output_format)
         if result is None:
             return
         if args.output_format is None:
+            # Print the entire Python list of A5 IDs at once
             print(result)
         elif args.output_format in ["geo", "gpd"]:
             print(result)
-        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+        elif args.output_format in [
+            "csv",
+            "parquet",
+            "gpkg",
+            "shapefile",
+            "geojson",
+        ] and isinstance(result, str):
             print(f"Output saved as {result}")
         elif args.output_format == "geojson" and isinstance(result, dict):
             print(json.dumps(result, indent=2))
         else:
-            print(f"Output saved as {args.output}")
+            print(f"Output saved in current directory.")
     except ValueError as e:
         print(f"Error: {str(e)}")
         return
-
 
 if __name__ == "__main__":
     maidenheadgrid_cli()

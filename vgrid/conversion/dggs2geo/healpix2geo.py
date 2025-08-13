@@ -56,7 +56,6 @@ def healpix2geo(healpix_ids):
             # _cellid2boundaries returns a list of boundary arrays, each with shape (4, 2)
             boundaries = _cellid2boundaries([healpix_id], nside, nest=True, as_geojson=False)
             # boundaries[0] is the boundary for our single cell - shape (4, 2) of (lon, lat)
-            # Each boundary is already in the correct format for Shapely Polygon
             cell_polygon = Polygon(boundaries[0])
             healpix_polygons.append(cell_polygon)
         except Exception as e:

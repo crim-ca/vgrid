@@ -39,17 +39,16 @@ def s22geo(s2_tokens):
         try:
             cell_id = s2.CellId.from_token(s2_token)
             cell = s2.Cell(cell_id)
-            if cell:
-                vertices = [cell.get_vertex(i) for i in range(4)]
-                shapely_vertices = []
-                for vertex in vertices:
-                    lat_lng = s2.LatLng.from_point(vertex)
-                    longitude = lat_lng.lng().degrees
-                    latitude = lat_lng.lat().degrees
-                    shapely_vertices.append((longitude, latitude))
-                shapely_vertices.append(shapely_vertices[0])
-                cell_polygon = fix_polygon(Polygon(shapely_vertices))
-                s2_polygons.append(cell_polygon)
+            vertices = [cell.get_vertex(i) for i in range(4)]
+            shapely_vertices = []
+            for vertex in vertices:
+                lat_lng = s2.LatLng.from_point(vertex)
+                longitude = lat_lng.lng().degrees
+                latitude = lat_lng.lat().degrees
+                shapely_vertices.append((longitude, latitude))
+            shapely_vertices.append(shapely_vertices[0])
+            cell_polygon = fix_polygon(Polygon(shapely_vertices))
+            s2_polygons.append(cell_polygon)
         except Exception:
             continue
     if len(s2_polygons) == 1:

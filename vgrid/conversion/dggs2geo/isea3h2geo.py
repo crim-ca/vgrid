@@ -33,7 +33,7 @@ def isea3h2geo(isea3h_ids):
                 isea3h_polygons.append(cell_polygon)
             except Exception:
                 continue
-    if len(isea3h_polygons) == 1:
+    if len(isea3h_polygons) == 1 :
         return isea3h_polygons[0]
     return isea3h_polygons
 

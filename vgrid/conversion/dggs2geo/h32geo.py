@@ -21,11 +21,10 @@ def h32geo(h3_ids):
     for h3_id in h3_ids:
         try:
             cell_boundary = h3.cell_to_boundary(h3_id)
-            if cell_boundary:
-                filtered_boundary = fix_h3_antimeridian_cells(cell_boundary)
-                reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
-                cell_polygon = Polygon(reversed_boundary)
-                h3_polygons.append(cell_polygon)
+            filtered_boundary = fix_h3_antimeridian_cells(cell_boundary)
+            reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
+            cell_polygon = Polygon(reversed_boundary)
+            h3_polygons.append(cell_polygon)
         except Exception:
             continue
     if len(h3_polygons) == 1:

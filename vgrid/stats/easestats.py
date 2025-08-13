@@ -1,9 +1,18 @@
 """
 This module provides functions for generating statistics for EASE-DGGS cells.
 """
+import math
 import pandas as pd
+import numpy as np
 import argparse
+import geopandas as gpd
 from vgrid.dggs.easedggs.constants import levels_specs
+from vgrid.utils.constants import VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
+from vgrid.generator.easegrid import easegrid
+from vgrid.utils.geometry import check_crossing_geom
+import matplotlib.pyplot as plt
+from mpl_toolkits.axes_grid1 import make_axes_locatable
+from matplotlib.colors import TwoSlopeNorm
 
 
 def ease_metrics(res, unit: str = "m"):
@@ -107,6 +116,109 @@ def easestats_cli(unit: str = "m"):
     
     # Display the DataFrame
     print(df.to_string(index=False))
+
+
+def easeinspect(res):
+    """
+    Generate comprehensive inspection data for EASE-DGGS cells at a given resolution.
+    
+    This function creates a detailed analysis of EASE cells including area variations,
+    compactness measures, and dateline crossing detection.
+    
+    Args:
+        res: EASE-DGGS resolution level (0-6)
+    
+    Returns:
+        geopandas.GeoDataFrame: DataFrame containing EASE cell inspection data with columns:
+            - ease: EASE cell ID
+            - resolution: Resolution level
+            - geometry: Cell geometry
+            - cell_area: Cell area in square meters
+            - cell_perimeter: Cell perimeter in meters
+            - crossed: Whether cell crosses the dateline
+            - norm_area: Normalized area (cell_area / mean_area)
+            - ipq: Isoperimetric Quotient compactness
+            - zsc: Zonal Standardized Compactness
+    """
+    ease_gpd = easegrid(res, output_format="gpd")
+    ease_gpd['crossed'] = ease_gpd['geometry'].apply(check_crossing_geom)
+    mean_area = ease_gpd['cell_area'].mean()
+    # Calculate normalized area
+    ease_gpd['norm_area'] = ease_gpd['cell_area'] / mean_area  
+    # Calculate IPQ compactness using the standard formula: CI = 4πA/P²
+    ease_gpd['ipq'] = 4 * np.pi * ease_gpd['cell_area'] / (ease_gpd['cell_perimeter'] ** 2)    
+    # Calculate zonal standardized compactness
+    ease_gpd['zsc'] = np.sqrt(4*np.pi*ease_gpd['cell_area'] - np.power(ease_gpd['cell_area'],2)/np.power(6378137,2))/ease_gpd['cell_perimeter']
+    return ease_gpd
+
+def ease_norm_area(ease_gpd):
+    """
+    Plot normalized area map for EASE cells.
+    
+    This function creates a visualization showing how EASE cell areas vary relative
+    to the mean area across the globe, highlighting areas of distortion.
+    
+    Args:
+        ease_gpd: GeoDataFrame from easeinspect function
+    """
+    fig, ax = plt.subplots(figsize=(10,5))
+    divider = make_axes_locatable(ax)
+    cax = divider.append_axes("bottom", size="5%", pad=0.1)
+    vmin, vmax, vcenter = ease_gpd['norm_area'].min(), ease_gpd['norm_area'].max(), 1
+    norm = TwoSlopeNorm(vmin=vmin, vcenter=vcenter, vmax=vmax)
+    ease_gpd = ease_gpd[~ease_gpd['crossed']] # remove cells that cross the dateline
+    ease_gpd.to_crs('proj=moll').plot(column='norm_area', ax=ax, norm=norm, legend=True,cax=cax, cmap='RdYlBu_r', legend_kwds={'label': "cell area/mean cell area",'orientation': "horizontal"})
+    world_countries = gpd.read_file('https://raw.githubusercontent.com/opengeoshub/vopendata/refs/heads/main/shape/world_countries.geojson')
+    world_countries.boundary.to_crs('proj=moll').plot(color=None, edgecolor='black',linewidth = 0.2,ax=ax)
+    ax.axis('off')
+    cb_ax = fig.axes[1] 
+    cb_ax.tick_params(labelsize=14)
+    cb_ax.set_xlabel(xlabel= "EASE Normalized Area",fontsize=14)
+    ax.margins(0)
+    ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+    plt.tight_layout()
+
+def ease_compactness(ease_gpd):
+    """
+    Plot IPQ compactness map for EASE cells.
+    
+    This function creates a visualization showing the Isoperimetric Quotient (IPQ)
+    compactness of EASE cells across the globe. IPQ measures how close each cell
+    is to being circular, with values closer to 0.785 indicating more regular squares.
+    
+    Args:
+        ease_gpd: GeoDataFrame from easeinspect function
+    """
+    fig, ax = plt.subplots(figsize=(10,5))
+    divider = make_axes_locatable(ax)
+    cax = divider.append_axes("bottom", size="5%", pad=0.1)
+    # For EASE (square cells), ideal IPQ is π/4 ≈ 0.785
+    vmin, vmax, vcenter = VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
+    norm = TwoSlopeNorm(vmin=vmin, vcenter=vcenter, vmax=vmax)
+    ease_gpd = ease_gpd[~ease_gpd['crossed']] # remove cells that cross the dateline
+    ease_gpd.to_crs('proj=moll').plot(column='ipq', ax=ax, norm=norm, legend=True,cax=cax, cmap='viridis', legend_kwds={'orientation': "horizontal" }) 
+    world_countries = gpd.read_file('https://raw.githubusercontent.com/opengeoshub/vopendata/refs/heads/main/shape/world_countries.geojson')
+    world_countries.boundary.to_crs('proj=moll').plot(color=None, edgecolor='black',linewidth = 0.2,ax=ax)
+    ax.axis('off')
+    cb_ax = fig.axes[1] 
+    cb_ax.tick_params(labelsize=14)
+    cb_ax.set_xlabel(xlabel= "EASE IPQ Compactness",fontsize=14)
+    ax.margins(0)
+    ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+    plt.tight_layout()
+
+def easeinspect_cli():
+    """
+    Command-line interface for EASE cell inspection.
+    
+    CLI options:
+      -r, --resolution: EASE resolution level (0-6)
+    """
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument('-r', '--resolution', dest='resolution', type=int, default=None)
+    args, _ = parser.parse_known_args()
+    res = args.resolution if args.resolution is not None else 0
+    print(easeinspect(res))
 
 
 if __name__ == "__main__":

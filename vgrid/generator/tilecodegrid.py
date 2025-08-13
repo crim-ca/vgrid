@@ -21,7 +21,6 @@ def tilecode_grid(resolution, bbox):
         bbox  # or [-180.0, -85.05112878,180.0,85.05112878]
     )
     tiles = mercantile.tiles(min_lon, min_lat, max_lon, max_lat, resolution)
-
     for tile in tqdm(tiles, desc="Generating Tilecode DGGS", unit=" cells"):
         z, x, y = tile.z, tile.x, tile.y
         tilecode_id = f"z{tile.z}x{tile.x}y{tile.y}"

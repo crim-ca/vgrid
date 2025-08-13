@@ -55,9 +55,7 @@ def get_isea3h_children_cells_within_bbox(
     """
     Recursively generate DGGS cells within a bounding box, returning only the cells at the target resolution.
     """
-    current_cells = [
-        bounding_cell
-    ]  # Start with a list containing the single bounding cell
+    current_cells = [bounding_cell]  # Start with a list containing the single bounding cell
     bounding_cell2point = isea3h_dggs.convert_dggs_cell_to_point(
         DggsCell(bounding_cell)
     )
@@ -96,14 +94,18 @@ def isea3h_grid(resolution):
         children = get_isea3h_children_cells(ISEA3H_BASE_CELLS, resolution)
         records = []
         for child in tqdm(children, desc="Generating ISEA3H DGGS", unit=" cells"):
-            isea3h_cell = DggsCell(child)
-            cell_polygon = isea3h_cell_to_polygon(isea3h_cell)
-            isea3h_id = isea3h_cell.get_cell_id()
-            num_edges = 6 if resolution > 0 else 3
-            record = geodesic_dggs_to_geoseries(
-                "isea3h", isea3h_id, resolution, cell_polygon, num_edges
-            )
-            records.append(record)
+            try:
+                isea3h_cell = DggsCell(child)
+                cell_polygon = isea3h_cell_to_polygon(isea3h_cell)
+                isea3h_id = isea3h_cell.get_cell_id()
+                num_edges = 6 if resolution > 0 else 3
+                record = geodesic_dggs_to_geoseries(
+                    "isea3h", isea3h_id, resolution, cell_polygon, num_edges
+                )
+                records.append(record)
+            except Exception as e:
+                print(f"Error generating ISEA3H DGGS cell {child}: {e}")
+                continue
         return gpd.GeoDataFrame(records, geometry="geometry", crs="EPSG:4326")
 
 

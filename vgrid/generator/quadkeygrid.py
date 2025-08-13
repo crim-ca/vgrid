@@ -56,8 +56,8 @@ def quadkey_grid_resample(resolution, geojson_features):
     min_lon, min_lat, max_lon, max_lat = unified_geom.bounds
 
     tiles = mercantile.tiles(min_lon, min_lat, max_lon, max_lat, resolution)
-
-    for tile in tqdm(tiles, desc="Generating Quadkey DGGS", unit=" cells"):
+    num_cells = len(tiles)
+    for tile in tqdm(tiles, total=num_cells, desc="Generating Quadkey DGGS", unit=" cells"):
         z, x, y = tile.z, tile.x, tile.y
         bounds = mercantile.bounds(x, y, z)
 

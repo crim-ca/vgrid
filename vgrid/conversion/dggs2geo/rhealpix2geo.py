@@ -69,9 +69,8 @@ def rhealpix2geo(rhealpix_ids):
         try:
             rhealpix_uids = (rhealpix_id[0],) + tuple(map(int, rhealpix_id[1:]))            
             rhealpix_cell = rhealpix_dggs.cell(rhealpix_uids)
-            if rhealpix_cell:
-                cell_polygon = rhealpix_cell_to_polygon(rhealpix_cell)
-                rhealpix_polygons.append(cell_polygon)
+            cell_polygon = rhealpix_cell_to_polygon(rhealpix_cell)
+            rhealpix_polygons.append(cell_polygon)
         except Exception:
             continue
     if len(rhealpix_polygons) == 1:

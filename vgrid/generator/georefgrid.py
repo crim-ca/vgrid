@@ -21,9 +21,8 @@ def georef_grid(bbox, resolution):
     latitudes = np.arange(lat_min, lat_max, resolution_degrees) 
     num_cells = len(longitudes) * len(latitudes)
 
-    print(f"Resolution {resolution} will generate {num_cells} cells ")
     if num_cells > MAX_CELLS:
-        print(f"which exceeds the limit of {MAX_CELLS}.")
+        print(f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}.")
         print("Please select a smaller resolution and try again.")
         return
     georef_records = []

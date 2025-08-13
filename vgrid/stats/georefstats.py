@@ -3,9 +3,16 @@ This module provides functions for generating statistics for GEOREF DGGS cells.
 """
 import math
 import pandas as pd
+import numpy as np
 import argparse
+import geopandas as gpd
 from vgrid.utils.constants import GEOREF_RESOLUTION_DEGREES
-from vgrid.utils.constants import AUTHALIC_AREA
+from vgrid.utils.constants import AUTHALIC_AREA, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
+from vgrid.generator.georefgrid import georefgrid
+from vgrid.utils.geometry import check_crossing_geom
+import matplotlib.pyplot as plt
+from mpl_toolkits.axes_grid1 import make_axes_locatable
+from matplotlib.colors import TwoSlopeNorm
 
 def georef_metrics(res: int, unit: str = "m"):
     """
@@ -118,6 +125,108 @@ def georefstats_cli(unit: str = "m"):
     
     # Display the DataFrame
     print(df.to_string(index=False))
+
+
+def georefinspect(res):
+    """
+    Generate comprehensive inspection data for GEOREF DGGS cells at a given resolution.
+    
+    This function creates a detailed analysis of GEOREF cells including area variations,
+    compactness measures, and dateline crossing detection.
+    
+    Args:
+        res: GEOREF resolution level (0-10)
+    
+    Returns:
+        geopandas.GeoDataFrame: DataFrame containing GEOREF cell inspection data with columns:
+            - georef: GEOREF cell ID
+            - resolution: Resolution level
+            - geometry: Cell geometry
+            - cell_area: Cell area in square meters
+            - cell_perimeter: Cell perimeter in meters
+            - crossed: Whether cell crosses the dateline
+            - norm_area: Normalized area (cell_area / mean_area)
+            - ipq: Isoperimetric Quotient compactness
+            - zsc: Zonal Standardized Compactness
+    """
+    georef_gpd = georefgrid(res, output_format="gpd")
+    georef_gpd['crossed'] = georef_gpd['geometry'].apply(check_crossing_geom)
+    mean_area = georef_gpd['cell_area'].mean()
+    # Calculate normalized area
+    georef_gpd['norm_area'] = georef_gpd['cell_area'] / mean_area  
+    # Calculate IPQ compactness using the standard formula: CI = 4πA/P²
+    georef_gpd['ipq'] = 4 * np.pi * georef_gpd['cell_area'] / (georef_gpd['cell_perimeter'] ** 2)    
+    # Calculate zonal standardized compactness
+    georef_gpd['zsc'] = np.sqrt(4*np.pi*georef_gpd['cell_area'] - np.power(georef_gpd['cell_area'],2)/np.power(6378137,2))/georef_gpd['cell_perimeter']
+    return georef_gpd
+
+def georef_norm_area(georef_gpd):
+    """
+    Plot normalized area map for GEOREF cells.
+    
+    This function creates a visualization showing how GEOREF cell areas vary relative
+    to the mean area across the globe, highlighting areas of distortion.
+    
+    Args:
+        georef_gpd: GeoDataFrame from georefinspect function
+    """
+    fig, ax = plt.subplots(figsize=(10,5))
+    divider = make_axes_locatable(ax)
+    cax = divider.append_axes("bottom", size="5%", pad=0.1)
+    vmin, vmax, vcenter = georef_gpd['norm_area'].min(), georef_gpd['norm_area'].max(), 1
+    norm = TwoSlopeNorm(vmin=vmin, vcenter=vcenter, vmax=vmax)
+    georef_gpd = georef_gpd[~georef_gpd['crossed']] # remove cells that cross the dateline
+    georef_gpd.to_crs('proj=moll').plot(column='norm_area', ax=ax, norm=norm, legend=True,cax=cax, cmap='RdYlBu_r', legend_kwds={'label': "cell area/mean cell area",'orientation': "horizontal"})
+    world_countries = gpd.read_file('https://raw.githubusercontent.com/opengeoshub/vopendata/refs/heads/main/shape/world_countries.geojson')
+    world_countries.boundary.to_crs('proj=moll').plot(color=None, edgecolor='black',linewidth = 0.2,ax=ax)
+    ax.axis('off')
+    cb_ax = fig.axes[1] 
+    cb_ax.tick_params(labelsize=14)
+    cb_ax.set_xlabel(xlabel= "GEOREF Normalized Area",fontsize=14)
+    ax.margins(0)
+    ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+    plt.tight_layout()
+
+def georef_compactness(georef_gpd):
+    """
+    Plot IPQ compactness map for GEOREF cells.
+    
+    This function creates a visualization showing the Isoperimetric Quotient (IPQ)
+    compactness of GEOREF cells across the globe. IPQ measures how close each cell
+    is to being circular, with values closer to 0.785 indicating more regular squares.
+    
+    Args:
+        georef_gpd: GeoDataFrame from georefinspect function
+    """
+    fig, ax = plt.subplots(figsize=(10,5))
+    divider = make_axes_locatable(ax)
+    cax = divider.append_axes("bottom", size="5%", pad=0.1)
+    # vmin, vmax, vcenter = georef_gpd['ipq'].min(), georef_gpd['ipq'].max(), np.mean([georef_gpd['ipq'].min(), georef_gpd['ipq'].max()])
+    norm = TwoSlopeNorm(vmin=VMIN_QUAD, vcenter=VCENTER_QUAD, vmax=VMAX_QUAD)
+    georef_gpd = georef_gpd[~georef_gpd['crossed']] # remove cells that cross the dateline
+    georef_gpd.to_crs('proj=moll').plot(column='ipq', ax=ax, norm=norm, legend=True,cax=cax, cmap='viridis', legend_kwds={'orientation': "horizontal" }) 
+    world_countries = gpd.read_file('https://raw.githubusercontent.com/opengeoshub/vopendata/refs/heads/main/shape/world_countries.geojson')
+    world_countries.boundary.to_crs('proj=moll').plot(color=None, edgecolor='black',linewidth = 0.2,ax=ax)
+    ax.axis('off')
+    cb_ax = fig.axes[1] 
+    cb_ax.tick_params(labelsize=14)
+    cb_ax.set_xlabel(xlabel= "GEOREF IPQ Compactness",fontsize=14)
+    ax.margins(0)
+    ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+    plt.tight_layout()
+
+def georefinspect_cli():
+    """
+    Command-line interface for GEOREF cell inspection.
+    
+    CLI options:
+      -r, --resolution: GEOREF resolution level (0-10)
+    """
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument('-r', '--resolution', dest='resolution', type=int, default=None)
+    args, _ = parser.parse_known_args()
+    res = args.resolution if args.resolution is not None else 2
+    print(georefinspect(res))
 
 
 if __name__ == "__main__":

@@ -34,19 +34,18 @@ def quadkey2geo(quadkey_ids):
             x = tile.x
             y = tile.y
             bounds = mercantile.bounds(x, y, z)
-            if bounds:
-                min_lat, min_lon = bounds.south, bounds.west
-                max_lat, max_lon = bounds.north, bounds.east
-                cell_polygon = Polygon(
-                    [
-                        [min_lon, min_lat],
-                        [max_lon, min_lat],
-                        [max_lon, max_lat],
-                        [min_lon, max_lat],
-                        [min_lon, min_lat],
-                    ]
-                )
-                quadkey_polygons.append(cell_polygon)
+            min_lat, min_lon = bounds.south, bounds.west
+            max_lat, max_lon = bounds.north, bounds.east
+            cell_polygon = Polygon(
+                [
+                    [min_lon, min_lat],
+                    [max_lon, min_lat],
+                    [max_lon, max_lat],
+                    [min_lon, max_lat],
+                    [min_lon, min_lat],
+                ]
+            )
+            quadkey_polygons.append(cell_polygon)
         except Exception:
             continue
     if len(quadkey_polygons) == 1:

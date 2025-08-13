@@ -29,19 +29,18 @@ def geohash2geo(geohash_ids):
     for geohash_id in geohash_ids:
         try:
             bbox = geohash.bbox(geohash_id)
-            if bbox:
-                min_lat, min_lon = bbox["s"], bbox["w"]
-                max_lat, max_lon = bbox["n"], bbox["e"]
-                cell_polygon = Polygon(
-                    [
-                        [min_lon, min_lat],
-                        [max_lon, min_lat],
-                        [max_lon, max_lat],
-                        [min_lon, max_lat],
-                        [min_lon, min_lat],
-                    ]
-                )
-                geohash_polygons.append(cell_polygon)
+            min_lat, min_lon = bbox["s"], bbox["w"]
+            max_lat, max_lon = bbox["n"], bbox["e"]
+            cell_polygon = Polygon(
+                [
+                    [min_lon, min_lat],
+                    [max_lon, min_lat],
+                    [max_lon, max_lat],
+                    [min_lon, max_lat],
+                    [min_lon, min_lat],
+                ]
+            )
+            geohash_polygons.append(cell_polygon)
         except Exception:
             continue
     if len(geohash_polygons) == 1:

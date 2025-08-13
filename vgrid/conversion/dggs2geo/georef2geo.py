@@ -60,23 +60,20 @@ def georef2geojson(georef_ids):
     georef_features = []
     for georef_id in georef_ids:
         try:
-            center_lat, center_lon, min_lat, min_lon, max_lat, max_lon, resolution = (
-                georef.georefcell(georef_id)
+            _, _, min_lat, min_lon, max_lat, max_lon, resolution = (georef.georefcell(georef_id))
+            cell_polygon = Polygon(
+                [
+                    [min_lon, min_lat],
+                    [max_lon, min_lat],
+                    [max_lon, max_lat],
+                    [min_lon, max_lat],
+                    [min_lon, min_lat],
+                ]
             )
-            if center_lat:
-                cell_polygon = Polygon(
-                    [
-                        [min_lon, min_lat],
-                        [max_lon, min_lat],
-                        [max_lon, max_lat],
-                        [min_lon, max_lat],
-                        [min_lon, min_lat],
-                    ]
-                )
-                georef_feature = graticule_dggs_to_feature(
-                    "georef", georef_id, resolution, cell_polygon
-                )
-                georef_features.append(georef_feature)
+            georef_feature = graticule_dggs_to_feature(
+                "georef", georef_id, resolution, cell_polygon
+            )
+            georef_features.append(georef_feature)
         except Exception:
             continue
     return {"type": "FeatureCollection", "features": georef_features}

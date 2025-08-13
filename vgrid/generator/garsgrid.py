@@ -11,7 +11,7 @@ from vgrid.dggs.gars.garsgrid import GARSGrid  # Ensure the correct import path
 from vgrid.utils.io import validate_gars_resolution
 from vgrid.utils.constants import MAX_CELLS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
-from vgrid.utils.io import validate_gars_resolution, convert_to_output_format
+from vgrid.utils.io import validate_gars_resolution, convert_to_output_format, gars_num_cells
 import geopandas as gpd
 from vgrid.utils.constants import GARS_RESOLUTION_MINUTES
 
@@ -27,7 +27,7 @@ def gars_grid(resolution):
     longitudes = np.arange(lon_min, lon_max, resolution_degrees)
     latitudes = np.arange(lat_min, lat_max, resolution_degrees)
 
-    total_cells = len(longitudes) * len(latitudes)
+    total_cells = gars_num_cells(resolution)
 
     gars_records = []
     # Loop over longitudes and latitudes with tqdm progress bar
@@ -103,12 +103,8 @@ def garsgrid(resolution, bbox=None, output_format=None):
         dict, list, or str: Output depending on output_format
     """
     if bbox is None:
-        lon_min, lat_min, lon_max, lat_max = -180, -90, 180, 90
         resolution_minutes = GARS_RESOLUTION_MINUTES.get(resolution)
-        resolution_degrees = resolution_minutes / 60.0
-        longitudes = np.arange(lon_min, lon_max, resolution_degrees)
-        latitudes = np.arange(lat_min, lat_max, resolution_degrees)
-        total_cells = len(longitudes) * len(latitudes)
+        total_cells = gars_num_cells(resolution)
         if total_cells > MAX_CELLS:
             raise ValueError(
                 f"Resolution level {resolution} ({resolution_minutes} minutes) will generate {total_cells} cells which exceeds the limit of {MAX_CELLS}"

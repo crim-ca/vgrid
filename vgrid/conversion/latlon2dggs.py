@@ -248,7 +248,7 @@ def latlon2isea3h(lat, lon, res=27):
         accuracy = ISEA3H_RES_ACCURACY_DICT.get(res)
         lat_long_point = LatLongPoint(lat, lon, accuracy)
         isea3h_cell = isea3h_dggs.convert_point_to_dggs_cell(lat_long_point)
-        return isea3h_cell.get_cell_id()
+        return str(isea3h_cell.get_cell_id())
 
 
 def latlon2isea3h_cli():
@@ -562,6 +562,7 @@ def latlon2quadkey_cli():
 def latlon2maidenhead(lat, lon, res=4):
     res = validate_maidenhead_resolution(res)
     maidenhead_id = maidenhead.toMaiden(lat, lon, res)
+    # maidenhead_id = maidenhead.to_maiden(lat, lon, res)
     return maidenhead_id
 
 def latlon2maidenhead_cli():
@@ -590,7 +591,7 @@ def latlon2gars(lat, lon, res=1):
     # res: [1..4] where 1 is min res (30 minutes), 4 is max res (1 minute)
     res = validate_gars_resolution(res)
     # Convert res to minutes: 1->30, 2->15, 3->5, 4->1
-    minutes_map = {0: 30, 1: 15, 2: 5, 3: 1}
+    minutes_map = {1: 30, 2: 15, 3: 5, 4: 1}
     minutes = minutes_map[res]
     gars_cell = GARSGrid.from_latlon(lat, lon, minutes)
     return str(gars_cell)

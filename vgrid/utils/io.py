@@ -582,6 +582,32 @@ def validate_s2_resolution(resolution):
         raise ValueError(f"Resolution must be in range [0..28], got {resolution}")
     return resolution
 
+def gars_num_cells(resolution: int) -> int:
+    """
+    Return the total number of GARS cells at a given resolution.
+
+    Resolution levels:
+    1 = 30' × 30' cell
+    2 = 15' × 15' quadrant
+    3 = 5' × 5' area (keypad)
+    4 = 1' × 1' sub-cell (optional extension)
+    """
+    resolution = validate_gars_resolution(resolution)
+    # Base 30' × 30' cells
+    lon_bands = 720
+    lat_bands = 360
+    base_cells = lon_bands * lat_bands
+
+    # Multipliers for each resolution
+    multipliers = {
+        1: 1,
+        2: 4,
+        3: 4 * 9,
+        4: 4 * 9 * 25
+    }
+
+    return base_cells * multipliers[resolution]
+
 def is_url(path):
     """Check if the given path is a URL."""
     try:

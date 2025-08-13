@@ -31,19 +31,18 @@ def olc2geo(olc_ids):
     for olc_id in olc_ids:
         try:
             coord = olc.decode(olc_id)
-            if coord:
-                min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
-                max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
-                cell_polygon = Polygon(
-                    [
-                        [min_lon, min_lat],
-                        [max_lon, min_lat],
-                        [max_lon, max_lat],
-                        [min_lon, max_lat],
-                        [min_lon, min_lat],
-                    ]
-                )
-                olc_polygons.append(cell_polygon)
+            min_lat, min_lon = coord.latitudeLo, coord.longitudeLo
+            max_lat, max_lon = coord.latitudeHi, coord.longitudeHi
+            cell_polygon = Polygon(
+                [
+                    [min_lon, min_lat],
+                    [max_lon, min_lat],
+                    [max_lon, max_lat],
+                    [min_lon, max_lat],
+                    [min_lon, min_lat],
+                ]
+            )
+            olc_polygons.append(cell_polygon)
         except Exception:
             continue
     if len(olc_polygons) == 1:
