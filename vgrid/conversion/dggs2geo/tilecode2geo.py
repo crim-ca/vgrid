@@ -42,19 +42,18 @@ def tilecode2geo(tilecode_ids):
             x = int(match.group(2))
             y = int(match.group(3))
             bounds = mercantile.bounds(x, y, z)
-            if bounds:
-                min_lat, min_lon = bounds.south, bounds.west
-                max_lat, max_lon = bounds.north, bounds.east
-                cell_polygon = Polygon(
-                    [
-                        [min_lon, min_lat],
-                        [max_lon, min_lat],
-                        [max_lon, max_lat],
-                        [min_lon, max_lat],
-                        [min_lon, min_lat],
-                    ]
-                )
-                tilecode_polygons.append(cell_polygon)
+            min_lat, min_lon = bounds.south, bounds.west
+            max_lat, max_lon = bounds.north, bounds.east
+            cell_polygon = Polygon(
+                [
+                    [min_lon, min_lat],
+                    [max_lon, min_lat],
+                    [max_lon, max_lat],
+                    [min_lon, max_lat],
+                    [min_lon, min_lat],
+                ]
+            )
+            tilecode_polygons.append(cell_polygon)
         except Exception:
             continue
     if len(tilecode_polygons) == 1:

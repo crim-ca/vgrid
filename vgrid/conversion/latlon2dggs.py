@@ -28,12 +28,20 @@ from vgrid.utils.io import  (
     validate_h3_resolution, 
     validate_s2_resolution, 
     validate_a5_resolution, 
+    validate_healpix_resolution,
     validate_rhealpix_resolution,
-    validate_isea3h_resolution,
     validate_isea4t_resolution,
+    validate_isea3h_resolution,
     validate_ease_resolution,
     validate_qtm_resolution,
-    validate_olc_resolution,    
+    validate_olc_resolution, 
+    validate_geohash_resolution,
+    validate_georef_resolution,
+    validate_mgrs_resolution, 
+    validate_tilecode_resolution,
+    validate_quadkey_resolution,
+    validate_maidenhead_resolution,
+    validate_gars_resolution,
 )
 
 from vgrid.dggs.easedggs.dggs.grid_addressing import geos_to_grid_ids
@@ -61,9 +69,10 @@ def latlon2h3_cli():
     parser.add_argument("res", type=int, help="Input Resolution [0..15]")
     args = parser.parse_args()
 
-    res = validate_h3_resolution(args.res)
-
-    h3_id = latlon2h3(args.lat, args.lon, res)
+    res = args.res
+    lat = args.lat
+    lon = args.lon
+    h3_id = latlon2h3(lat, lon, res)
     print(h3_id)
 
 
@@ -90,9 +99,10 @@ def latlon2s2_cli():
     parser.add_argument("lon", type=float, help="Input Longitude")
     parser.add_argument("res", type=int, help="Input Resolution [0..30]")
     args = parser.parse_args()
-
-    res = validate_s2_resolution(args.res)
-    s2_token = latlon2s2(args.lat, args.lon, res)
+    res = args.res
+    lat = args.lat
+    lon = args.lon
+    s2_token = latlon2s2(lat, lon, res)
     print(s2_token)
 
 
@@ -101,7 +111,6 @@ def latlon2a5(lat, lon, res=18):
     a5_id = a5.lonlat_to_cell((lon, lat), res)
     a5_hex = a5.bigint_to_hex(a5_id)
     return a5_hex
-
 
 def latlon2a5_cli():
     """
@@ -117,43 +126,12 @@ def latlon2a5_cli():
     parser.add_argument("res", type=int, help="Input Resolution [0..29]")
     args = parser.parse_args()
 
-    res = validate_a5_resolution(args.res)
-
-    a5_hex = latlon2a5(args.lat, args.lon, res)
-    print(a5_hex)
-
-def latlon2rhealpix(lat, lon, res=14):
-    res = validate_rhealpix_resolution(res)
-    E = WGS84_ELLIPSOID
-    rhealpix_dggs = RHEALPixDGGS(ellipsoid=E, north_square=1, south_square=3, N_side=3)
-    point = (lon, lat)
-    rhealpix_cell = rhealpix_dggs.cell_from_point(res, point, plane=False)
-    return str(rhealpix_cell)
-
-
-def latlon2rhealpix_cli():
-    """
-    Command-line interface for latlon2rhealpix.
-    """
-    parser = argparse.ArgumentParser(
-        description="Convert Lat, Long to Rhealpix code at a specific Resolution [0..15]. \
-                                     Usage: latlon2rhealpix <lat> <lon> <res> [0..15]. \
-                                     Ex: latlon2rhealpix 10.775275567242561 106.70679737574993 14"
-    )
-    parser.add_argument("lat", type=float, help="Input Latitude")
-    parser.add_argument("lon", type=float, help="Input Longitude")
-    parser.add_argument("res", type=int, help="Input Resolution [0..15]")
-    args = parser.parse_args()
-
     res = args.res
-    if res < 0 or res > 15:
-        print(
-            f"Error: Invalid resolution {res}. Please input a valid resolutions in [0..15]."
-        )
-        return
+    lat = args.lat
+    lon = args.lon
 
-    rhealpix_cell = latlon2rhealpix(args.lat, args.lon, res)
-    print(rhealpix_cell)
+    a5_hex = latlon2a5(lat, lon, res)
+    print(a5_hex)
 
 def latlon2healpix(lat, lon, res=9):
     """
@@ -170,10 +148,7 @@ def latlon2healpix(lat, lon, res=9):
     if platform.system() != "Linux":
         raise RuntimeError("HEALPix is only supported on Linux systems")
     
-    if res < 0 or res > 29:
-        raise ValueError(
-            f"Invalid resolution {res}. Please input a valid resolution in [0..29]."
-        )
+    res = validate_healpix_resolution(res)
     
     # Calculate nside from resolution order
     nside = 2 ** res
@@ -195,32 +170,54 @@ def latlon2healpix_cli():
     args = parser.parse_args()
 
     res = args.res
-    if res < 0 or res > 29:
-        print(
-            f"Error: Invalid resolution {res}. Please input a valid resolution in [0..29]."
-        )
-        return
+    lat = args.lat
+    lon = args.lon
 
-    healpix_id = latlon2healpix(args.lat, args.lon, res)
+    healpix_id = latlon2healpix(lat, lon, res)
     print(healpix_id)
   
 
+def latlon2rhealpix(lat, lon, res=14):
+    res = validate_rhealpix_resolution(res)
+    E = WGS84_ELLIPSOID
+    rhealpix_dggs = RHEALPixDGGS(ellipsoid=E, north_square=1, south_square=3, N_side=3)
+    point = (lon, lat)
+    rhealpix_cell = rhealpix_dggs.cell_from_point(res, point, plane=False)
+    rhealpix_id = str(rhealpix_cell)
+    return rhealpix_id
+
+
+def latlon2rhealpix_cli():
+    """
+    Command-line interface for latlon2rhealpix.
+    """
+    parser = argparse.ArgumentParser(
+        description="Convert Lat, Long to Rhealpix code at a specific Resolution [0..15]. \
+                                     Usage: latlon2rhealpix <lat> <lon> <res> [0..15]. \
+                                     Ex: latlon2rhealpix 10.775275567242561 106.70679737574993 14"
+    )
+    parser.add_argument("lat", type=float, help="Input Latitude")
+    parser.add_argument("lon", type=float, help="Input Longitude")
+    parser.add_argument("res", type=int, help="Input Resolution [0..15]")
+    args = parser.parse_args()
+
+    res = args.res
+    lat = args.lat
+    lon = args.lon
+
+    rhealpix_id = latlon2rhealpix(lat, lon, res)
+    print(rhealpix_id)
+
+
 def latlon2isea4t(lat, lon, res=21):
     if platform.system() == "Windows":
-        # res: [0..39]
-        if res < 0 or res > 39:
-            raise ValueError(
-                f"Invalid resolution {res}. Please input a valid resolution in [0..39]."
-            )
+        res = validate_isea4t_resolution(res)
         max_accuracy = ISEA4T_RES_ACCURACY_DICT[39]  # maximum cell_id length with 41 characters
         lat_long_point = LatLongPoint(lat, lon, max_accuracy)
-        isea4t_cell_max_accuracy = isea4t_dggs.convert_point_to_dggs_cell(
-            lat_long_point
-        )
+        isea4t_cell_max_accuracy = isea4t_dggs.convert_point_to_dggs_cell(lat_long_point)
         cell_id_len = res + 2
         isea4t_cell = DggsCell(isea4t_cell_max_accuracy._cell_id[:cell_id_len])
         return isea4t_cell._cell_id
-
 
 def latlon2isea4t_cli():
     """
@@ -237,27 +234,21 @@ def latlon2isea4t_cli():
     args = parser.parse_args()
 
     res = args.res
-    if res < 0 or res > 39:
-        print(
-            f"Error: Invalid resolution {res}. Please input a valid resolutions in [0..39]."
-        )
-        return
+    lat = args.lat
+    lon = args.lon
 
-    eaggr_cell = latlon2isea4t(args.lat, args.lon, res)
-    print(eaggr_cell)
+    isea4t_id = latlon2isea4t(lat, lon, res)
+    print(isea4t_id)
 
 
 def latlon2isea3h(lat, lon, res=27):
     if platform.system() == "Windows":
         # res: [0..40], res=27 is suitable for geocoding
-        if res < 0 or res > 40:
-            raise ValueError(
-                f"Invalid resolution {res}. Please input a valid resolution in [0..40]."
-            )
+        res = validate_isea3h_resolution(res)
         accuracy = ISEA3H_RES_ACCURACY_DICT.get(res)
         lat_long_point = LatLongPoint(lat, lon, accuracy)
         isea3h_cell = isea3h_dggs.convert_point_to_dggs_cell(lat_long_point)
-        return isea3h_cell.get_cell_id()
+        return str(isea3h_cell.get_cell_id())
 
 
 def latlon2isea3h_cli():
@@ -275,14 +266,11 @@ def latlon2isea3h_cli():
     args = parser.parse_args()
 
     res = args.res
-    if res < 0 or res > 40:
-        print(
-            f"Error: Invalid resolution {res}. Please input a valid resolutions in [0..40]."
-        )
-        return
+    lat = args.lat
+    lon = args.lon
 
-    isea3h_cell = latlon2isea3h(args.lat, args.lon, res)
-    print(isea3h_cell)
+    isea3h_id = latlon2isea3h(lat, lon, res)
+    print(isea3h_id)
 
 
 def latlon2dggrid(lat, lon, dggs_type, res, address_type="SEQNUM"):
@@ -353,13 +341,10 @@ def latlon2dggrid_cli():
 
 def latlon2ease(lat, lon, res=6):
     # res = [0..6]
-    if res < 0 or res > 6:
-        raise ValueError(
-            f"Invalid resolution {res}. Please input a valid resolution in [0..6]."
-        )
-    easedggs_cell = geos_to_grid_ids([(lon, lat)], level=res)
-    easedggs_id = easedggs_cell["result"]["data"][0]
-    return easedggs_id
+    res = validate_ease_resolution(res)
+    ease_cell = geos_to_grid_ids([(lon, lat)], level=res)
+    ease_id = ease_cell["result"]["data"][0]
+    return ease_id
 
 
 def latlon2ease_cli():
@@ -377,24 +362,17 @@ def latlon2ease_cli():
     args = parser.parse_args()
 
     res = args.res
-    if res < 0 or res > 6:
-        print(
-            f"Error: Invalid resolution {res}. Please input a valid resolutions in [0..6]."
-        )
-        return
+    lat = args.lat
+    lon = args.lon
 
-    easedggs_cell = latlon2ease(args.lat, args.lon, res)
-    print(easedggs_cell)
+    ease_id = latlon2ease(lat, lon, res)
+    print(ease_id)
 
 
 def latlon2qtm(lat, lon, res=10):
-    # res: [1..24]
-    if res < 1 or res > 24:
-        raise ValueError(
-            f"Invalid resolution {res}. Please input a valid resolution in [1..24]."
-        )
-    return qtm.latlon_to_qtm_id(lat, lon, res)
-
+    res = validate_qtm_resolution(res)
+    qtm_id = qtm.latlon_to_qtm_id(lat, lon, res)
+    return qtm_id
 
 def latlon2qtm_cli():
     """
@@ -411,26 +389,17 @@ def latlon2qtm_cli():
     args = parser.parse_args()
 
     res = args.res
-    if res < 1 or res > 24:
-        print(
-            f"Error: Invalid resolution {res}. Please input a valid resolutions in [1..24]."
-        )
-        return
+    lat = args.lat
+    lon = args.lon
 
-    qtm_id = latlon2qtm(args.lat, args.lon, res)
+    qtm_id = latlon2qtm(lat, lon, res)
     print(qtm_id)
 
 
 def latlon2olc(lat, lon, res=11):
-    # res: [2,4,6,8,10..15]
-    valid_resolutions = [2, 4, 6, 8, 10, 11, 12, 13, 14, 15]
-    if res not in valid_resolutions:
-        raise ValueError(
-            f"Invalid resolution {res}. Please input a valid resolution in {valid_resolutions}."
-        )
-    olc_cell = olc.encode(lat, lon, res)
-    return olc_cell
-
+    res = validate_olc_resolution(res)
+    olc_id = olc.encode(lat, lon, res)
+    return olc_id
 
 def latlon2olc_cli():
     """
@@ -453,17 +422,15 @@ def latlon2olc_cli():
     args = parser.parse_args()
 
     res = args.res
+    lat = args.lat
+    lon = args.lon
 
-    olc_cell = latlon2olc(args.lat, args.lon, res)
-    print(olc_cell)
+    olc_id = latlon2olc(lat, lon, res)
+    print(olc_id)
 
 
 def latlon2geohash(lat, lon, res=6):
-    # res: [1..10]
-    if res < 1 or res > 10:
-        raise ValueError(
-            f"Invalid resolution {res}. Please input a valid resolution in [1..10]."
-        )
+    res = validate_geohash_resolution(res)
     geohash_id = geohash.encode(lat, lon, res)
     return geohash_id
 
@@ -483,57 +450,39 @@ def latlon2geohash_cli():
     args = parser.parse_args()
 
     res = args.res
-    if res < 1 or res > 10:
-        print(
-            f"Error: Invalid resolution {res}. Please input a valid resolutions in [1..10]."
-        )
-        return
-
-    geohash_id = latlon2geohash(args.lat, args.lon, res)
+    lat = args.lat
+    lon = args.lon
+    geohash_id = latlon2geohash(lat, lon, res)
     print(geohash_id)
 
 
 def latlon2georef(lat, lon, res=4):
-    # res: [0..5]
-    if res < 0 or res > 5:
-        raise ValueError(
-            f"Invalid resolution {res}. Please input a valid resolution in [0..5]."
-        )
-    georef_cell = georef.encode(lat, lon, res)
-    return georef_cell
-
+    res = validate_georef_resolution(res)
+    georef_id = georef.encode(lat, lon, res)
+    return georef_id
 
 def latlon2georef_cli():
     """
     Command-line interface for latlon2georef.
     """
     parser = argparse.ArgumentParser(
-        description="Convert Lat, Long to GEOREF code at a specific resolution [0..5]. \
-                                     Usage: latlon2georef <lat> <lon> <res> [0..5]. \
+        description="Convert Lat, Long to GEOREF code at a specific resolution [0..10]. \
+                                     Usage: latlon2georef <lat> <lon> <res> [0..10]. \
                                      Ex: latlon2georef 10.775275567242561 106.70679737574993 5"
     )
     parser.add_argument("lat", type=float, help="Input Latitude")
     parser.add_argument("lon", type=float, help="Input Longitude")
-    parser.add_argument("res", type=int, help="Input Resolution [0..5]")
+    parser.add_argument("res", type=int, help="Input Resolution [0..10]")
     args = parser.parse_args()
 
     res = args.res
-    if res < 0 or res > 5:
-        print(
-            f"Error: Invalid resolution {res}. Please input a valid resolutions in [0..5]."
-        )
-        return
-
-    georef_cell = latlon2georef(args.lat, args.lon, res)
-    print(georef_cell)
-
+    lat = args.lat
+    lon = args.lon
+    georef_id = latlon2georef(lat, lon, res)
+    print(georef_id)
 
 def latlon2mgrs(lat, lon, res=4):
-    # res: [0..5]
-    if res < 0 or res > 5:
-        raise ValueError(
-            f"Invalid resolution {res}. Please input a valid resolution in [0..5]."
-        )
+    res = validate_mgrs_resolution(res)
     mgrs_cell = mgrs.toMgrs(lat, lon, res)
     return mgrs_cell
 
@@ -553,25 +502,16 @@ def latlon2mgrs_cli():
     args = parser.parse_args()
 
     res = args.res
-    if res < 0 or res > 5:
-        print(
-            f"Error: Invalid resolution {res}. Please input a valid resolutions in [0..5]."
-        )
-        return
-
-    mgrs_cell = latlon2mgrs(args.lat, args.lon, res)
-    print(mgrs_cell)
+    lat = args.lat
+    lon = args.lon
+    mgrs_id = latlon2mgrs(lat, lon, res)
+    print(mgrs_id)
 
 
 def latlon2tilecode(lat, lon, res=23):
-    # res: [0..29]
-    if res < 0 or res > 29:
-        raise ValueError(
-            f"Invalid resolution {res}. Please input a valid resolution in [0..29]."
-        )
+    res = validate_tilecode_resolution(res)
     tilecode_id = tilecode.latlon2tilecode(lat, lon, res)
     return tilecode_id
-
 
 def latlon2tilecode_cli():
     """
@@ -588,25 +528,15 @@ def latlon2tilecode_cli():
     args = parser.parse_args()
 
     res = args.res
-    if res < 0 or res > 29:
-        print(
-            f"Error: Invalid resolution {res}. Please input a valid resolutions in [0..29]."
-        )
-        return
-
-    tilecode_cell = latlon2tilecode(args.lat, args.lon, res)
-    print(tilecode_cell)
-
+    lat = args.lat
+    lon = args.lon
+    tilecode_id = latlon2tilecode(lat, lon, res)
+    print(tilecode_id)
 
 def latlon2quadkey(lat, lon, res=23):
-    # res: [0..29]
-    if res < 0 or res > 29:
-        raise ValueError(
-            f"Invalid resolution {res}. Please input a valid resolution in [0..29]."
-        )
-    quadkey = tilecode.latlon2quadkey(lat, lon, res)
-    return quadkey
-
+    res = validate_quadkey_resolution(res)
+    quadkey_id = tilecode.latlon2quadkey(lat, lon, res)
+    return quadkey_id
 
 def latlon2quadkey_cli():
     """
@@ -623,25 +553,17 @@ def latlon2quadkey_cli():
     args = parser.parse_args()
 
     res = args.res
-    if res < 0 or res > 29:
-        print(
-            f"Error: Invalid resolution {res}. Please input a valid resolutions in [0..29]."
-        )
-        return
-
-    quadkey = latlon2quadkey(args.lat, args.lon, res)
-    print(quadkey)
+    lat = args.lat
+    lon = args.lon
+    quadkey_id = latlon2quadkey(lat, lon, res)
+    print(quadkey_id)
 
 
 def latlon2maidenhead(lat, lon, res=4):
-    # res: [1..4]
-    if res < 1 or res > 4:
-        raise ValueError(
-            f"Invalid resolution {res}. Please input a valid resolution in [1..4]."
-        )
-    maidenhead_cell = maidenhead.toMaiden(lat, lon, res)
-    return maidenhead_cell
-
+    res = validate_maidenhead_resolution(res)
+    maidenhead_id = maidenhead.toMaiden(lat, lon, res)
+    # maidenhead_id = maidenhead.to_maiden(lat, lon, res)
+    return maidenhead_id
 
 def latlon2maidenhead_cli():
     """
@@ -658,22 +580,16 @@ def latlon2maidenhead_cli():
     args = parser.parse_args()
 
     res = args.res
-    if res < 1 or res > 4:
-        print(
-            f"Error: Invalid resolution {args.res}. Please input a valid resolutions in [1..4]."
-        )
-        return
+    lat = args.lat
+    lon = args.lon
+    maidenhead_id = latlon2maidenhead(lat, lon, res)
+    print(maidenhead_id)
 
-    maidenhead_cell = latlon2maidenhead(args.lat, args.lon, res)
-    print(maidenhead_cell)
 
 
 def latlon2gars(lat, lon, res=1):
     # res: [1..4] where 1 is min res (30 minutes), 4 is max res (1 minute)
-    if res < 1 or res > 4:
-        raise ValueError(
-            f"Invalid resolution {res}. Please input a valid resolution in [1..4]."
-        )
+    res = validate_gars_resolution(res)
     # Convert res to minutes: 1->30, 2->15, 3->5, 4->1
     minutes_map = {1: 30, 2: 15, 3: 5, 4: 1}
     minutes = minutes_map[res]
@@ -700,11 +616,7 @@ def latlon2gars_cli():
     args = parser.parse_args()
 
     res = args.res
-    if res < 1 or res > 4:
-        print(
-            f"Error: Invalid resolution {res}. Please input a valid resolution in [1..4]."
-        )
-        return
-
-    gars_cell = latlon2gars(args.lat, args.lon, res)
-    print(gars_cell)
+    lat = args.lat
+    lon = args.lon
+    gars_id = latlon2gars(lat, lon, res)
+    print(gars_id)

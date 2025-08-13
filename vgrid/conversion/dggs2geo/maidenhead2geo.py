@@ -28,20 +28,17 @@ def maidenhead2geo(maidenhead_ids):
     maidenhead_polygons = []
     for maidenhead_id in maidenhead_ids:
         try:
-            _, _, min_lat, min_lon, max_lat, max_lon, _ = maidenhead.maidenGrid(
-                maidenhead_id
+            _, _, min_lat, min_lon, max_lat, max_lon, _ = maidenhead.maidenGrid(maidenhead_id)
+            cell_polygon = Polygon(
+                [
+                    [min_lon, min_lat],
+                    [max_lon, min_lat],
+                    [max_lon, max_lat],
+                    [min_lon, max_lat],
+                    [min_lon, min_lat],
+                ]
             )
-            if min_lat:
-                cell_polygon = Polygon(
-                    [
-                        [min_lon, min_lat],
-                        [max_lon, min_lat],
-                        [max_lon, max_lat],
-                        [min_lon, max_lat],
-                        [min_lon, min_lat],
-                    ]
-                )
-                maidenhead_polygons.append(cell_polygon)
+            maidenhead_polygons.append(cell_polygon)
         except Exception:
             continue
     if len(maidenhead_polygons) == 1:

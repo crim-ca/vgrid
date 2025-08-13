@@ -7,9 +7,9 @@ from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from shapely.geometry import box, shape
 from tqdm import tqdm
 from shapely.ops import unary_union
-from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS
 from vgrid.utils.geometry import rhealpix_cell_to_polygon, geodesic_dggs_to_geoseries
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_rhealpix_resolution, convert_to_output_format
 
 from pyproj import Geod
 import geopandas as gpd
@@ -19,6 +19,7 @@ rhealpix_dggs = RHEALPixDGGS()
 
 
 def rhealpix_grid(resolution):
+    resolution = validate_rhealpix_resolution(resolution)
     rhealpix_rows = []
     total_cells = rhealpix_dggs.num_cells(resolution)
     rhealpix_grid = rhealpix_dggs.grid(resolution)
@@ -40,6 +41,7 @@ def rhealpix_grid(resolution):
 
 
 def rhealpix_grid_within_bbox(resolution, bbox):
+    resolution = validate_rhealpix_resolution(resolution)
     bbox_polygon = box(*bbox)
     bbox_center_lon = bbox_polygon.centroid.x
     bbox_center_lat = bbox_polygon.centroid.y
@@ -92,6 +94,7 @@ def rhealpix_grid_within_bbox(resolution, bbox):
 
 
 def rhealpix_grid_resample(resolution, geojson_features):
+    resolution = validate_rhealpix_resolution(resolution)
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
     ]
@@ -155,9 +158,6 @@ def rhealpixgrid(resolution, bbox=None, output_format=None):
     Returns:
         dict, list, or str: Output in the requested output_format (GeoJSON FeatureCollection, list of IDs, file path, etc.)
     """
-    if resolution < 0 or resolution > 15:
-        raise ValueError("Resolution must be in range [0..15]")
-
     if bbox is None:
         bbox = [-180, -90, 180, 90]
         num_cells = rhealpix_dggs.num_cells(resolution)

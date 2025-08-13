@@ -19,7 +19,6 @@ Key Functions:
 """
 
 import argparse
-
 import json
 import re
 import os
@@ -30,7 +29,7 @@ from shapely.ops import transform
 from pyproj import CRS, Transformer
 from tqdm import tqdm
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_mgrs_resolution, convert_to_output_format
 from vgrid.dggs import mgrs
 
 
@@ -40,7 +39,8 @@ def is_valid_gzd(gzd):
     return bool(re.match(pattern, gzd))
 
 
-def mgrs_grid(gzd, resolution):  # Define the UTM CRS
+def mgrs_grid(gzd, resolution): 
+    resolution = validate_mgrs_resolution(resolution)   
     # Reference: https://www.maptools.com/tutorials/utm/details
     cell_size = 100_000 // (10**resolution)
     north_bands = "NPQRSTUVWX"
@@ -142,9 +142,8 @@ def mgrsgrid(gzd, resolution, output_format=None):
     """
     if not is_valid_gzd(gzd):
         raise ValueError("Invalid GZD. Please input a valid GZD.")
-    if resolution < 0 or resolution > 5:
-        raise ValueError("Resolution must be in range [0..5].")
     gdf = mgrs_grid(gzd, resolution)
+   
     base_name = f"mgrs_grid_{resolution}"
     if output_format is None:
         return gdf.to_dict(orient="records")
@@ -201,16 +200,15 @@ def mgrsgrid_cli():
         help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of MGRS IDs)",
     )
     args = parser.parse_args()
+   
     gzd = args.gzd
     if not is_valid_gzd(gzd):
         print("Invalid GZD. Please input a valid GZD and try again.")
         return
     resolution = args.resolution
     if args.output_format == "None":
-        args.output_format = None
-    if resolution < 0 or resolution > 5:
-        print("Please select a resolution in [0..5] range and try again ")
-        return
+        args.output_format = None   
+   
     try:
         result = mgrsgrid(gzd, resolution, args.output_format)
         if result is None:
@@ -234,8 +232,6 @@ def mgrsgrid_cli():
     except ValueError as e:
         print(f"Error: {str(e)}")
         return
-
-
 
 if __name__ == "__main__":
     mgrsgrid_cli()

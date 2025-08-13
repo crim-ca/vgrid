@@ -4,7 +4,7 @@ ISEA4T DGGS Grid Generator Module
 This module provides functionality for generating ISEA4T DGGS at various resolutions.
 
 Key Features:
-- Generate complete global ISEA4T grids at specified resolutions (0-25)
+- Generate complete global ISEA4T grids at specified resolutions (0-39)
 - Generate ISEA4T grids within specified bounding boxes
 - Generate ISEA4T grids that intersect with provided geometries (resampling)
 - Export grids in multiple formats (GeoJSON, CSV, Shapefile, GeoPackage, Parquet)
@@ -26,12 +26,11 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
     from vgrid.utils.constants import ISEA4T_RES_ACCURACY_DICT
     isea4t_dggs = Eaggr(Model.ISEA4T)
-    from vgrid.generator.settings import MAX_CELLS, ISEA4T_BASE_CELLS
+    from vgrid.utils.constants import MAX_CELLS, ISEA4T_BASE_CELLS
 
 from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
 from vgrid.utils.geometry import  geodesic_dggs_to_geoseries, isea4t_cell_to_polygon
-from vgrid.utils.io import convert_to_output_format
-    
+from vgrid.utils.io import validate_isea4t_resolution, convert_to_output_format
 
 def get_isea4t_children_cells(base_cells, target_resolution):
     """
@@ -76,6 +75,7 @@ def get_isea4t_children_cells_within_bbox(
 
 
 def isea4t_grid(resolution):
+    resolution = validate_isea4t_resolution(resolution)
     children = get_isea4t_children_cells(ISEA4T_BASE_CELLS, resolution)
     isea4t_rows = []
     for child in tqdm(children, desc="Generating ISEA4T DGGS", unit=" cells"):
@@ -91,6 +91,7 @@ def isea4t_grid(resolution):
 
 
 def isea4t_grid_within_bbox(resolution, bbox):
+    resolution = validate_isea4t_resolution(resolution)
     accuracy = ISEA4T_RES_ACCURACY_DICT.get(resolution)
     bounding_box = box(*bbox)
     bounding_box_wkt = bounding_box.wkt  # Create a bounding box polygon
@@ -117,6 +118,7 @@ def isea4t_grid_within_bbox(resolution, bbox):
 
 
 def isea4t_grid_resample(resolution, geojson_features):
+    resolution = validate_isea4t_resolution(resolution)
     accuracy = ISEA4T_RES_ACCURACY_DICT.get(resolution)
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
@@ -148,13 +150,9 @@ def isea4t_grid_resample(resolution, geojson_features):
 
 
 def isea4tgrid(resolution, bbox=None, output_format=None):
-    import platform
     if platform.system() != "Windows":
         raise RuntimeError("ISEA4T grid generation is only supported on Windows due to EAGGR dependency")
-    if not isinstance(resolution, int):
-        raise TypeError(f"Resolution must be an integer, got {type(resolution).__name__}")
-    if resolution < 0 or resolution > 25:
-        raise ValueError("Resolution must be in range [0..25]")
+    
     if bbox is None:
         bbox = [-180, -90, 180, 90]
         total_cells = 20 * (4 ** resolution)
@@ -196,52 +194,48 @@ def isea4tgrid(resolution, bbox=None, output_format=None):
 
 
 def isea4tgrid_cli():
-    import platform
-    if platform.system() == "Windows":
-        parser = argparse.ArgumentParser(description="Generate Open-Eaggr ISEA4T DGGS.")
-        parser.add_argument(
-            "-r", "--resolution", type=int, required=True, help="Resolution [0..25]"
-        )
-        parser.add_argument(
-            "-b",
-            "--bbox",
-            type=float,
-            nargs=4,
-            help="Bounding box in the output_format: min_lon min_lat max_lon max_lat (default is the whole world)",
-        )
-        parser.add_argument(
-            "-f",
-            "--output_format",
-            type=str,
-            choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
-            default=None,
-            help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of ISEA4T IDs)",
-        )
-        args = parser.parse_args()
-        if args.output_format == "None":
-            args.output_format = None
-        resolution = args.resolution
-        bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
-        if resolution < 0 or resolution > 25:
-            print("Please select a resolution in [0..25] range and try again ")
+    parser = argparse.ArgumentParser(description="Generate Open-Eaggr ISEA4T DGGS.")
+    parser.add_argument(
+        "-r", "--resolution", type=int, required=True, help="Resolution [0..39]"
+    )
+    parser.add_argument(
+        "-b",
+        "--bbox",
+        type=float,
+        nargs=4,
+        help="Bounding box in the output_format: min_lon min_lat max_lon max_lat (default is the whole world)",
+    )
+    parser.add_argument(
+        "-f",
+        "--output_format",
+        type=str,
+        choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
+        default=None,
+        help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of ISEA4T IDs)",
+    )
+    args = parser.parse_args()
+    if args.output_format == "None":
+        args.output_format = None
+    resolution = args.resolution
+    bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
+    
+    try:
+        result = isea4tgrid(resolution, bbox, args.output_format)
+        if result is None:
             return
-        try:
-            result = isea4tgrid(resolution, bbox, args.output_format)
-            if result is None:
-                return
-            if args.output_format is None:
-                print(result)
-            elif args.output_format in ["geo", "gpd"]:
-                print(result)
-            elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
-                print(f"Output saved as {result}")
-            elif args.output_format == "geojson" and isinstance(result, dict):
-                print(json.dumps(result, indent=2))
-            else:
-                print(f"Output saved in current directory.")
-        except ValueError as e:
-            print(f"Error: {str(e)}")
-            return
+        if args.output_format is None:
+            print(result)
+        elif args.output_format in ["geo", "gpd"]:
+            print(result)
+        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
+            print(f"Output saved as {result}")
+        elif args.output_format == "geojson" and isinstance(result, dict):
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"Output saved in current directory.")
+    except ValueError as e:
+        print(f"Error: {str(e)}")
+        return
 
 
 if __name__ == "__main__":

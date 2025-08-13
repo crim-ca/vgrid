@@ -3,23 +3,18 @@ import healpy as hp
 import numpy as np
 import pandas as pd
 import geopandas as gpd
-from pyproj import Transformer
-from shapely.ops import transform
 try:
     import rasterio
 except ImportError:
     print("rasterio not available")
 
 from typing import Any
-import time
 import sys
-import os
 import matplotlib.pyplot as plt
 
 sys.path.append('..')
 
-from shapely.geometry import Polygon, Point, box
-from pandas.core.common import flatten
+from shapely.geometry import Polygon
 from math import radians, sin, cos, asin, sqrt
 
 #defaults

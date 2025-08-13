@@ -105,7 +105,7 @@ def raster2s2(raster_path, resolution=None, output_format=None):
         shapely_vertices.append(shapely_vertices[0])
         cell_polygon = fix_polygon(Polygon(shapely_vertices))
         num_edges = 4
-        centroid_lat, centroid_lon, avg_edge_len, cell_area = geodesic_dggs_metrics(cell_polygon, num_edges)
+        centroid_lat, centroid_lon, avg_edge_len, cell_area, cell_perimeter = geodesic_dggs_metrics(cell_polygon, num_edges)
         col, row = ~transform * (centroid_lon, centroid_lat)
         if 0 <= col < width and 0 <= row < height:
             values = raster_data[:, int(row), int(col)]
@@ -116,6 +116,7 @@ def raster2s2(raster_path, resolution=None, output_format=None):
                 "center_lon": centroid_lon,
                 "avg_edge_len": avg_edge_len,
                 "cell_area": cell_area,
+                "cell_perimeter": cell_perimeter,
                 "geometry": cell_polygon,
             }
             band_properties = {f"band_{i + 1}": values[i] for i in range(band_count)}

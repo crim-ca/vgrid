@@ -9,14 +9,15 @@ from shapely.geometry import shape, Polygon
 from shapely.ops import unary_union
 from tqdm import tqdm
 from vgrid.dggs import mercantile
-from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_quadkey_resolution, convert_to_output_format
 from pyproj import Geod
 geod = Geod(ellps="WGS84")
 
 
 def quadkey_grid(resolution, bbox):
+    resolution = validate_quadkey_resolution(resolution)
     quadkey_records = []
     min_lon, min_lat, max_lon, max_lat = bbox
     tiles = mercantile.tiles(min_lon, min_lat, max_lon, max_lat, resolution)
@@ -44,6 +45,7 @@ def quadkey_grid(resolution, bbox):
 
 
 def quadkey_grid_resample(resolution, geojson_features):
+    resolution = validate_quadkey_resolution(resolution)
     quadkey_records = []
 
     geometries = [
@@ -54,8 +56,8 @@ def quadkey_grid_resample(resolution, geojson_features):
     min_lon, min_lat, max_lon, max_lat = unified_geom.bounds
 
     tiles = mercantile.tiles(min_lon, min_lat, max_lon, max_lat, resolution)
-
-    for tile in tqdm(tiles, desc="Generating Quadkey DGGS", unit=" cells"):
+    num_cells = len(tiles)
+    for tile in tqdm(tiles, total=num_cells, desc="Generating Quadkey DGGS", unit=" cells"):
         z, x, y = tile.z, tile.x, tile.y
         bounds = mercantile.bounds(x, y, z)
 
@@ -93,9 +95,6 @@ def quadkeygrid(resolution, bbox=None, output_format=None, output_path=None):
     Returns:
         dict, list, or str: Output depending on output_format
     """
-    if resolution < 0 or resolution > 26:
-        raise ValueError("Resolution must be in range [0..26]")
-
     if bbox is None:
         bbox = [-180.0, -85.05112878, 180.0, 85.05112878]
         num_cells = 4 ** resolution
@@ -134,13 +133,12 @@ def quadkeygrid_cli():
         "-o", "--output", type=str, help="Output file path (optional)", default=None
     )
     args = parser.parse_args()
+    
     if args.output_format == "None":
         args.output_format = None
     resolution = args.resolution
     bbox = args.bbox if args.bbox else [-180.0, -85.05112878, 180.0, 85.05112878]
-    if resolution < 0 or resolution > 26:
-        print("Please select a resolution in [0..26] range and try again ")
-        return
+
     if bbox == [-180.0, -85.05112878, 180.0, 85.05112878]:
         num_cells = 4**resolution
         if num_cells > MAX_CELLS:

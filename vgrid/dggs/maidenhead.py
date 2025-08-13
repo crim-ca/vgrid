@@ -8,6 +8,10 @@
  *                                                                         *
  ***************************************************************************/
 """
+import functools
+import itertools
+import operator
+
 
 def maidenGridCenter(maiden):
     """
@@ -190,3 +194,17 @@ def toMaiden(lat, lon=None,precision = 3):
         maiden = maiden[:4] + maiden[4:6].lower() + maiden[6:]
 
     return maiden
+
+#### Added by Vgrid
+def num_cells(resolution):
+    """Return number of Maidenhead grid cells for a given resolution (pair length)."""
+    if resolution < 1:
+        raise ValueError("Resolution must be >= 1")
+
+    cells = 18*18
+    for i in range(2,resolution+1):
+        if i % 2 == 0:
+            cells *= 10 * 10  # digits
+        else:
+            cells *= 24 * 24  # letters
+    return cells

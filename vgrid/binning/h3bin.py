@@ -4,13 +4,12 @@ import json
 import statistics
 from collections import defaultdict, Counter
 import h3
-from shapely.geometry import Point, Polygon
+from shapely.geometry import Polygon
 from tqdm import tqdm
 from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_value
-from vgrid.utils.geometry import fix_h3_antimeridian_cells
-import pandas as pd
 import geopandas as gpd
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format
+from vgrid.conversion.dggs2geo.h32geo import h32geo
 
 def h3_bin(data, resolution, stats, category=None, numeric_field=None, lat_col="lat", lon_col="lon", **kwargs):
     gdf = process_input_data_bin(data, lat_col=lat_col, lon_col=lon_col, **kwargs)
@@ -29,10 +28,7 @@ def h3_bin(data, resolution, stats, category=None, numeric_field=None, lat_col="
                 append_stats_value(h3_bins, h3_id, props, stats, category, numeric_field)
     records = []
     for h3_id, categories in h3_bins.items():
-        cell_boundary = h3.cell_to_boundary(h3_id)
-        cell_polygon = Polygon(
-            [(lon, lat) for lat, lon in fix_h3_antimeridian_cells(cell_boundary)]
-        )
+        cell_polygon = h32geo(h3_id)
         if not cell_polygon.is_valid:
             continue
         row_data = {

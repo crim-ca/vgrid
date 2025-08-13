@@ -45,10 +45,9 @@ import rasterio
 import h3
 import numpy as np
 from shapely.geometry import Polygon
-from vgrid.generator.h3grid import fix_h3_antimeridian_cells
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import validate_h3_resolution, convert_to_output_format
-
+from vgrid.conversion.dggs2geo.h32geo import h32geo
 # Optional imports for additional output formats
 try:
     import geopandas as gpd
@@ -152,20 +151,16 @@ def raster2h3(raster_path, resolution=None, output_format=None):
         col, row = ~transform * (centroid_lon, centroid_lat)
         if 0 <= col < width and 0 <= row < height:
             values = raster_data[:, int(row), int(col)]
-            cell_boundary = h3.cell_to_boundary(h3_id)
-            if cell_boundary:
-                filtered_boundary = fix_h3_antimeridian_cells(cell_boundary)
-                reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
-                cell_polygon = Polygon(reversed_boundary)
-                num_edges = 6
-                if h3.is_pentagon(h3_id):
-                    num_edges = 5
-                base_props = geodesic_dggs_to_geoseries(
-                    "h3", h3_id, resolution, cell_polygon, num_edges
-                )
-                band_properties = {f"band_{i + 1}": values[i] for i in range(band_count)}
-                base_props.update(convert_numpy_types(band_properties))
-                properties.append(base_props)
+            cell_polygon = h32geo(h3_id)
+            num_edges = 6
+            if h3.is_pentagon(h3_id):
+                num_edges = 5
+            base_props = geodesic_dggs_to_geoseries(
+                "h3", h3_id, resolution, cell_polygon, num_edges
+            )
+            band_properties = {f"band_{i + 1}": values[i] for i in range(band_count)}
+            base_props.update(convert_numpy_types(band_properties))
+            properties.append(base_props)
     if not GEOPANDAS_AVAILABLE:
         if output_format is None or output_format.lower() == "gpd":
             raise ImportError("geopandas is required for GeoDataFrame output")

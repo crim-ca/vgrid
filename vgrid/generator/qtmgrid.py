@@ -6,8 +6,8 @@ from vgrid.dggs import qtm
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from shapely.ops import unary_union
 from tqdm import tqdm
-from vgrid.generator.settings import MAX_CELLS
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.constants import MAX_CELLS
+from vgrid.utils.io import convert_to_output_format, validate_qtm_resolution
 
 p90_n180, p90_n90, p90_p0, p90_p90, p90_p180 = (
     (90.0, -180.0),
@@ -33,6 +33,7 @@ n90_n180, n90_n90, n90_p0, n90_p90, n90_p180 = (
 
 
 def qtm_grid(resolution):
+    resolution = validate_qtm_resolution(resolution)
     levelFacets = {}
     QTMID = {}
     qtm_rows = []
@@ -79,6 +80,7 @@ def qtm_grid(resolution):
 
 
 def qtm_grid_within_bbox(resolution, bbox):
+    resolution = validate_qtm_resolution(resolution)
     levelFacets = {}
     QTMID = {}
     qtm_rows = []
@@ -136,6 +138,7 @@ def qtm_grid_within_bbox(resolution, bbox):
 
 
 def qtm_grid_resample(resolution, geojson_features):
+    resolution = validate_qtm_resolution(resolution)
     levelFacets = {}
     QTMID = {}
     qtm_rows = []
@@ -188,8 +191,6 @@ def qtm_grid_resample(resolution, geojson_features):
 
 
 def qtmgrid(resolution, bbox=None, output_format=None):
-    if resolution < 1 or resolution > 24:
-        raise ValueError("Resolution must be in range [1..24]")
     if bbox is None:
         bbox = [-180, -90, 180, 90]
         gdf = qtm_grid(resolution)
@@ -256,13 +257,12 @@ def qtmgrid_cli():
         help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of QTM IDs)",
     )
     args = parser.parse_args()
+
     if args.output_format == "None":
         args.output_format = None
     resolution = args.resolution
     bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
-    if resolution < 1 or resolution > 24:
-        print("Please select a resolution in [1..24] range and try again ")
-        return
+    
     try:
         result = qtmgrid(resolution, bbox, args.output_format)
         if result is None:

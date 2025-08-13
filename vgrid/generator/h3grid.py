@@ -8,18 +8,18 @@ from tqdm import tqdm
 from pyproj import Geod
 import geopandas as gpd
 import h3
-from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS
 from vgrid.utils.geometry import (
-    fix_h3_antimeridian_cells,
     geodesic_buffer,
     geodesic_dggs_to_geoseries,
 )
-from vgrid.utils.io import convert_to_output_format
-
-geod = Geod(ellps="WGS84")
+from vgrid.utils.io import validate_h3_resolution, convert_to_output_format
+from vgrid.conversion.dggs2geo.h32geo import h32geo 
+geod = Geod(ellps="WGS84")      
 
 
 def h3_grid(resolution, output_format=None):
+    resolution = validate_h3_resolution(resolution)
     total_cells = h3.get_num_cells(resolution)
     if total_cells > MAX_CELLS:
         raise ValueError(
@@ -31,29 +31,22 @@ def h3_grid(resolution, output_format=None):
         h3_records = []
         # Progress bar for base cells
         with tqdm(
-            total=num_base_cells, desc="Processing base cells", unit=" cells"
+            total=total_cells, desc="Generating H3 DGGS", unit=" cells"
         ) as pbar:
             for cell in base_cells:
                 child_cells = h3.cell_to_children(cell, resolution)
                 # Progress bar for child cells
                 for child_cell in child_cells:
-                    # Get the boundary of the cell
-                    hex_boundary = h3.cell_to_boundary(child_cell)
-                    # Wrap and filter the boundary
-                    filtered_boundary = fix_h3_antimeridian_cells(hex_boundary)
-                    # Reverse lat/lon to lon/lat for GeoJSON compatibility
-                    reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
-                    cell_polygon = Polygon(reversed_boundary)
-                    if cell_polygon.is_valid:
-                        h3_id = str(child_cell)
-                        num_edges = 6
-                        if h3.is_pentagon(h3_id):
-                            num_edges = 5
-                        record = geodesic_dggs_to_geoseries(
-                            "h3", h3_id, resolution, cell_polygon, num_edges
-                        )
-                        h3_records.append(record)
-                        pbar.update(1)
+                    cell_polygon = h32geo(child_cell)
+                    h3_id = str(child_cell)
+                    num_edges = 6
+                    if h3.is_pentagon(h3_id):
+                        num_edges = 5
+                    record = geodesic_dggs_to_geoseries(
+                        "h3", h3_id, resolution, cell_polygon, num_edges
+                    )
+                    h3_records.append(record)
+                    pbar.update(1)
 
         if output_format is None:
             # Return list of dicts with geometry as WKT
@@ -90,6 +83,7 @@ def h3_grid(resolution, output_format=None):
 
 
 def h3_grid_within_bbox(resolution, bbox, output_format=None):
+    resolution = validate_h3_resolution(resolution)
     bbox_polygon = box(*bbox)  # Create a bounding box polygon
     distance = h3.average_hexagon_edge_length(resolution, unit="m") * 2
     bbox_buffer = geodesic_buffer(bbox_polygon, distance)
@@ -102,10 +96,7 @@ def h3_grid_within_bbox(resolution, bbox, output_format=None):
     else:
         h3_records = []
         for bbox_buffer_cell in tqdm(bbox_buffer_cells, desc="Processing cells"):
-            hex_boundary = h3.cell_to_boundary(bbox_buffer_cell)
-            filtered_boundary = fix_h3_antimeridian_cells(hex_boundary)
-            reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
-            cell_polygon = Polygon(reversed_boundary)
+            cell_polygon = h32geo(bbox_buffer_cell)
             if cell_polygon.intersects(bbox_polygon):
                 h3_id = str(bbox_buffer_cell)
                 num_edges = 6
@@ -152,6 +143,7 @@ def h3_grid_within_bbox(resolution, bbox, output_format=None):
 def h3_grid_resample(
     resolution, geojson_features, output_format="geojson"
 ):
+    resolution = validate_h3_resolution(resolution)
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
     ]
@@ -161,10 +153,7 @@ def h3_grid_resample(
     h3_cells = h3.geo_to_cells(buffered_geom, resolution)
     h3_records = []
     for h3_cell in tqdm(h3_cells, desc="Generating H3 DGGS", unit=" cells"):
-        hex_boundary = h3.cell_to_boundary(h3_cell)
-        filtered_boundary = fix_h3_antimeridian_cells(hex_boundary)
-        reversed_boundary = [(lon, lat) for lat, lon in filtered_boundary]
-        cell_polygon = Polygon(reversed_boundary)
+        cell_polygon = h32geo(h3_cell)
         if cell_polygon.intersects(unified_geom):
             h3_id = str(h3_cell)
             num_edges = 6 if not h3.is_pentagon(h3_id) else 5
@@ -218,9 +207,6 @@ def h3grid(resolution, bbox=None, output_format=None):
     Returns:
         dict or list: GeoJSON FeatureCollection or list of CSV rows depending on output_format
     """
-    if resolution < 0 or resolution > 15:
-        raise ValueError("Resolution must be in range [0..15]")
-
     if bbox is None:
         bbox = [-180, -90, 180, 90]
         num_cells = h3.get_num_cells(resolution)

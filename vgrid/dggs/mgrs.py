@@ -927,49 +927,49 @@ def _clean_mgrs_str(s):
 ################
 # Added by Vgrid
 ################
-def get_precision_and_grid_size(mgrs_code):
-    """Get the precision and grid size of the MGRS code based on its length.
+def get_mgrs_resolution_and_cell_size(mgrs_id):
+    """Get the resolution and cell size of the MGRS code based on its length.
 
     @param mgrs: MGRS coordinate string (no spaces)
-    @returns: tuple containing (precision in meters, grid size in meters)
+    @returns: tuple containing (resolution in meters, grid size in meters)
     """
     # Clean the MGRS string (if necessary)
-    mgrs_code = _clean_mgrs_str(mgrs_code)
+    mgrs_id = _clean_mgrs_str(mgrs_id)
 
     # Validate the MGRS code length
-    length = len(mgrs_code)
+    length = len(mgrs_id)
 
     # Initialize precision and grid size variables
-    precision = 0
+    resolution = 0
     grid_size = 100000
 
     # Determine precision and grid size based on MGRS length
     if length == 5:
-        precision = 0
+        resolution = 0
         grid_size = 100000  # 100 km
     elif length == 7:
-        precision = 1
+        resolution = 1
         grid_size = 10000  # 10 km
     elif length == 9:
-        precision = 2
+        resolution = 2
         grid_size = 1000  # 1 km
     elif length == 11:
-        precision = 3
+        resolution = 3
         grid_size = 100  # 100 m
     elif length == 13:
-        precision = 4
+        resolution = 4
         grid_size = 10  # 10 m
     elif length == 15:
-        precision = 5
+        resolution = 5
         grid_size = 1  # 1 m
     else:
         raise ValueError("MGRS code does not match expected lengths for precision.")
 
-    return precision, grid_size
+    return resolution, grid_size
 
 
 def mgrscell(mgrs_id):
-    precision, grid_size = get_precision_and_grid_size(mgrs_id)
+    resolution, grid_size = get_mgrs_resolution_and_cell_size(mgrs_id)
     zone, hemisphere, easting, northing = _mgrsToUtm(mgrs_id)
 
     min_x, min_y = easting, northing
@@ -994,4 +994,4 @@ def mgrscell(mgrs_id):
     min_lon, min_lat = transformer.transform(min_x, min_y)
     max_lon, max_lat = transformer.transform(max_x, max_y)
 
-    return min_lat, min_lon, max_lat, max_lon, precision
+    return min_lat, min_lon, max_lat, max_lon, resolution

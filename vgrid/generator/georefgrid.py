@@ -7,30 +7,22 @@ from tqdm import tqdm
 from shapely.geometry import Polygon, box
 import numpy as np
 from vgrid.dggs import georef
-from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
-from vgrid.utils.io import convert_to_output_format
 import geopandas as gpd
-from vgrid.utils.io import validate_georef_resolution
-
-RESOLUTION_DEGREES = {
-    0: 15.0,  # 15° x 15°
-    1: 1.0,  # 1° x 1°
-    2: 1 / 60,  # 1-minute
-    3: 1 / 600,  # 0.1-minute
-    4: 1 / 6000,  # 0.01-minute
-}
+from vgrid.utils.io import validate_georef_resolution, convert_to_output_format
+from vgrid.utils.constants import GEOREF_RESOLUTION_DEGREES
 
 def georef_grid(bbox, resolution):
+    resolution = validate_georef_resolution(resolution)
     lon_min, lat_min, lon_max, lat_max = bbox
-    resolution_degrees = RESOLUTION_DEGREES[resolution]
+    resolution_degrees = GEOREF_RESOLUTION_DEGREES.get(resolution)
     longitudes = np.arange(lon_min, lon_max, resolution_degrees)
-    latitudes = np.arange(lat_min, lat_max, resolution_degrees)
+    latitudes = np.arange(lat_min, lat_max, resolution_degrees) 
     num_cells = len(longitudes) * len(latitudes)
 
-    print(f"Resolution {resolution} will generate {num_cells} cells ")
     if num_cells > MAX_CELLS:
-        print(f"which exceeds the limit of {MAX_CELLS}.")
+        print(f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}.")
         print("Please select a smaller resolution and try again.")
         return
     georef_records = []
@@ -63,7 +55,6 @@ def georefgrid(resolution, bbox=None, output_format=None):
     Returns:
         dict, list, or str: Output in the requested format or file path.
     """
-    resolution = validate_georef_resolution(resolution)
     if bbox is None:
         bbox = [-180, -90, 180, 90]
     gdf = georef_grid(bbox, resolution)
@@ -118,7 +109,6 @@ def georefgrid_cli():
         help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of GEOREF IDs)",
     )
     args = parser.parse_args()
-    args.resolution = validate_georef_resolution(args.resolution)
     if args.output_format == "None":
         args.output_format = None
     try:

@@ -1,31 +1,16 @@
 import json
 import argparse
+import geopandas as gpd
 from vgrid.dggs import olc
 from tqdm import tqdm
 from shapely.geometry import shape, box, Polygon
-from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from shapely.ops import unary_union
-from vgrid.utils.io import convert_to_output_format
-import geopandas as gpd
-
-
-def calculate_total_cells(resolution, bbox):
-    """Calculate the total number of cells within the bounding box for a given resolution."""
-    area = olc.decode(
-        olc.encode(bbox[1], bbox[0], resolution)
-    )  # Use bbox min lat, min lon for the area
-    lat_step = area.latitudeHi - area.latitudeLo
-    lng_step = area.longitudeHi - area.longitudeLo
-
-    sw_lng, sw_lat, ne_lng, ne_lat = bbox
-    total_lat_steps = int((ne_lat - sw_lat) / lat_step)
-    total_lng_steps = int((ne_lng - sw_lng) / lng_step)
-
-    return total_lat_steps * total_lng_steps
-
+from vgrid.utils.io import validate_olc_resolution, convert_to_output_format 
 
 def olc_grid(resolution, verbose=True):
+    resolution = validate_olc_resolution(resolution)
     """
     Generate a global grid of Open Location Codes (Plus Codes) at the specified precision
     as a GeoJSON-like feature collection.
@@ -86,6 +71,7 @@ def olc_grid_within_bbox(resolution, bbox):
     """
     Generate a grid of Open Location Codes (Plus Codes) within the specified bounding box.
     """
+    resolution = validate_olc_resolution(resolution)
     min_lon, min_lat, max_lon, max_lat = bbox
     bbox_poly = box(min_lon, min_lat, max_lon, max_lat)
 
@@ -191,6 +177,7 @@ def olc_grid_resample(resolution, geojson_features):
     """
     Generate a grid of Open Location Codes (Plus Codes) within the specified GeoJSON features.
     """
+    resolution = validate_olc_resolution(resolution)
     # Step 1: Union all input geometries
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
@@ -243,9 +230,6 @@ def olcgrid(resolution, bbox=None, output_format=None):
     Returns:
         dict, list, or str: Output in the requested format or file path.
     """
-    if resolution < 2 or resolution > 15:
-        raise ValueError("Resolution must be in range [2..15]")
-
     if bbox is None:
         bbox = [-180, -90, 180, 90]
         gdf = olc_grid(resolution)
@@ -307,9 +291,7 @@ def olcgrid_cli():
         args.output_format = None
     resolution = args.resolution
     bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
-    if resolution < 2 or resolution > 15:
-        print("Please select a resolution in [2..15] range and try again ")
-        return
+    
     try:
         result = olcgrid(resolution, bbox, args.output_format)
         if result is None:

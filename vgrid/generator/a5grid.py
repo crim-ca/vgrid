@@ -7,15 +7,16 @@ import json
 import argparse
 import geopandas as gpd
 from tqdm import tqdm
-from vgrid.generator.settings import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import convert_to_output_format
-from vgrid.utils.io import validate_a5_resolution
 from a5.core.cell_info import get_num_cells
 from vgrid.conversion.latlon2dggs import latlon2a5
 from vgrid.conversion.dggs2geo.a52geo import a52geo
+from vgrid.utils.io import validate_a5_resolution
 
 def a5_grid(resolution, bbox):
+    resolution = validate_a5_resolution(resolution)
     """
     Generate an A5 DGGS grid for a given resolution and bounding box.
     Based on JavaScript logic that creates a regular grid and converts centroids to A5 cells.
@@ -65,40 +66,42 @@ def a5_grid(resolution, bbox):
     a5_rows = []
     num_edges = 5
     seen_a5_hex = set()  # Track unique A5 hex codes
-    
-    
+        
     # Generate features for each grid cell
-    for lon in tqdm(longitudes, desc="Generating A5 grid", unit=" longitude"):
-        for lat in latitudes:
-            min_lon = lon
-            min_lat = lat
-            max_lon = lon + lon_width
-            max_lat = lat + lat_width
-            
-            # Calculate centroid
-            centroid_lat = (min_lat + max_lat) / 2
-            centroid_lon = (min_lon + max_lon) / 2
-            
-            try:
-                # Convert centroid to A5 cell ID using direct A5 functions
-                a5_hex = latlon2a5(centroid_lat, centroid_lon, resolution)
-                cell_polygon = a52geo(a5_hex)
+    total_cells = len(longitudes) * len(latitudes)
+    with tqdm(total=total_cells, desc="Generating A5 DGGS", unit=" cells") as pbar:
+        for lon in longitudes:
+            for lat in latitudes:
+                min_lon = lon
+                min_lat = lat
+                max_lon = lon + lon_width
+                max_lat = lat + lat_width
                 
-                if cell_polygon is not None:
-                    # Only add if this A5 hex code hasn't been seen before
-                    if a5_hex not in seen_a5_hex:
-                        seen_a5_hex.add(a5_hex)
-                        
-                        # Create row data
-                        row = geodesic_dggs_to_geoseries(
-                            "a5", a5_hex, resolution, cell_polygon, num_edges
-                        )
-                        a5_rows.append(row)
+                # Calculate centroid
+                centroid_lat = (min_lat + max_lat) / 2
+                centroid_lon = (min_lon + max_lon) / 2
+                
+                try:
+                    # Convert centroid to A5 cell ID using direct A5 functions
+                    a5_hex = latlon2a5(centroid_lat, centroid_lon, resolution)
+                    cell_polygon = a52geo(a5_hex)
                     
-            except Exception as e:
-                # Skip cells that can't be processed
-                print(f"Error processing cell at ({centroid_lon}, {centroid_lat}): {e}")
-                continue
+                    if cell_polygon is not None:
+                        # Only add if this A5 hex code hasn't been seen before
+                        if a5_hex not in seen_a5_hex:
+                            seen_a5_hex.add(a5_hex)
+                            
+                            # Create row data
+                            row = geodesic_dggs_to_geoseries(
+                                "a5", a5_hex, resolution, cell_polygon, num_edges
+                            )
+                            a5_rows.append(row)
+                
+                except Exception as e:
+                    # Skip cells that can't be processed
+                    print(f"Error processing cell at ({centroid_lon}, {centroid_lat}): {e}")
+                finally:
+                    pbar.update(1)
 
     
     if not a5_rows:
@@ -119,7 +122,6 @@ def a5grid(resolution, bbox=None, output_format=None):
     Returns:
         dict or list: GeoJSON FeatureCollection, list of A5 tokens, or file path depending on output_format
     """
-    resolution = validate_a5_resolution(resolution)
     if bbox is None:
         bbox = [-180, -90, 180, 90]
         num_cells = get_num_cells(resolution)
@@ -159,7 +161,7 @@ def a5grid(resolution, bbox=None, output_format=None):
 
 
 def a5grid_cli():
-    """CLI interface for generating A5 grid."""
+    """CLI interface for generating A5 DGGS."""
     parser = argparse.ArgumentParser(description="Generate A5 DGGS.")
     parser.add_argument(
         "-r", "--resolution", type=int, required=True, help="Resolution [0..29]"

@@ -13,8 +13,8 @@ from .s2grid import s2grid, s2_grid, s2_grid_resample
 from .a5grid import a5grid, a5_grid    
 from .rhealpixgrid import rhealpixgrid, rhealpix_grid, rhealpix_grid_within_bbox, rhealpix_grid_resample
 # if platform.system() == "Windows":
-#     from .isea4tgrid import generate_grid, generate_grid_within_bbox, generate_grid_resample
-#     from .isea3hgrid import generate_grid, generate_grid_within_bbox
+#     from .isea4tgrid import isea4tgrid, isea4t_grid, isea4t_grid_within_bbox, isea4t_grid_resample
+#     from .isea3hgrid import isea3hgrid, isea3h_grid, isea3h_grid_within_bbox
 
 from .easegrid import easegrid, ease_grid, ease_grid_within_bbox
 from .qtmgrid import qtmgrid, qtm_grid, qtm_grid_within_bbox
@@ -26,11 +26,9 @@ from .tilecodegrid import tilecodegrid, tilecode_grid
 from .quadkeygrid import quadkeygrid, quadkey_grid
 from .maidenheadgrid import maidenheadgrid, maidenhead_grid, maidenhead_grid_within_bbox
 from .garsgrid import garsgrid, gars_grid, gars_grid_within_bbox
-from .settings import (
-    MAX_CELLS, CHUNK_SIZE, ISEA4T_BASE_CELLS, ISEA3H_BASE_CELLS, INITIAL_GEOHASHES)
 __all__ = [
     # Main grid functions
-    'h3grid', 's2grid', 'a5grid', 'rhealpixgrid', 'isea4tgrid', 'isea3hgrid',
+    'h3grid', 's2grid', 'a5grid', 'rhealpixgrid', 'isea4tgrid', 'isea3hgrid', 'easegrid', 'qtmgrid', 'olcgrid', 'geohashgrid', 'georefgrid', 'mgrsgrid', 'tilecodegrid', 'quadkeygrid', 'maidenheadgrid', 'garsgrid',
     'easegrid', 'qtmgrid', 'olcgrid', 'geohashgrid', 'georefgrid', 'mgrsgrid',
     'tilecodegrid', 'quadkeygrid', 'maidenheadgrid', 'garsgrid',
     # Grid generation with specific parameters
@@ -38,8 +36,8 @@ __all__ = [
     's2_grid', 's2_grid_resample', 
     'a5_grid', 
     'rhealpix_grid', 'rhealpix_grid_within_bbox', 'rhealpix_grid_resample',
-    # 'isea4t_generate_grid', 'isea4t_generate_grid_within_bbox', 'isea4t_generate_grid_resample',
-    # 'isea3h_generate_grid', 'isea3h_generate_grid_within_bbox', 
+    # 'isea4t_grid', 'isea4t_grid_within_bbox', 'isea4t_grid_resample',
+    # 'isea3h_grid', 'isea3h_grid_within_bbox', 
     'ease_grid', 'ease_grid_within_bbox',
     'qtm_grid', 'qtm_grid_within_bbox',
     'olc_grid', 'olc_grid_within_bbox', 
@@ -51,6 +49,4 @@ __all__ = [
     'maidenhead_grid', 'maidenhead_grid_within_bbox',
     'gars_grid', 'gars_grid_within_bbox',   
 ]
-__all__ += [
-    'MAX_CELLS', 'CHUNK_SIZE', 'ISEA4T_BASE_CELLS', 'ISEA3H_BASE_CELLS', 'INITIAL_GEOHASHES'
-]
+

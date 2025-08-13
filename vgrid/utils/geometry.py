@@ -1,12 +1,12 @@
 import re
 import geopandas as gpd
+import platform
+import shapely
 from pyproj import Geod
 from shapely.geometry import LineString, Point, Polygon,mapping
 from shapely.wkt import loads
 from vgrid.dggs.rhealpixdggs.utils import my_round
-import shapely
 from vgrid.dggs import s2
-import platform
 if platform.system() == "Windows":
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
     from vgrid.dggs.eaggr.eaggr import Eaggr
@@ -20,6 +20,7 @@ if platform.system() == "Windows":
 
 # Initialize Geod with WGS84 ellipsoid
 geod = Geod(ellps="WGS84")
+# geod = Geod(a=6371007.181, f=0)  # sphere
 
 def fix_h3_antimeridian_cells(hex_boundary, threshold=-128):
     if any(lon < threshold for _, lon in hex_boundary):
@@ -130,10 +131,9 @@ def graticule_dggs_metrics(cell_polygon):
     center_lon = round((min_lon + max_lon) / 2, 7)
     cell_width = round(geod.line_length([min_lon, max_lon], [min_lat, min_lat]), 3)
     cell_height = round(geod.line_length([min_lon, min_lon], [min_lat, max_lat]), 3)
-    cell_area = round(
-        abs(geod.geometry_area_perimeter(cell_polygon)[0]), 3
-    )
-    return center_lat, center_lon, cell_width, cell_height, cell_area
+    cell_area = round(abs(geod.geometry_area_perimeter(cell_polygon)[0]), 3)
+    cell_perimeter = round(abs(geod.geometry_area_perimeter(cell_polygon)[1]), 3)
+    return center_lat, center_lon, cell_width, cell_height, cell_area, cell_perimeter
 
 
 def geodesic_dggs_metrics(cell_polygon, num_edges):
@@ -143,13 +143,13 @@ def geodesic_dggs_metrics(cell_polygon, num_edges):
     cell_area = round(
         abs(geod.geometry_area_perimeter(cell_polygon)[0]), 3
     )
-    cell_perimeter = abs(geod.geometry_area_perimeter(cell_polygon)[1])
+    cell_perimeter = round(abs(geod.geometry_area_perimeter(cell_polygon)[1]), 3)       
     avg_edge_len = round(cell_perimeter / num_edges, 3)
-    return center_lat, center_lon, avg_edge_len, cell_area
+    return center_lat, center_lon, avg_edge_len, cell_area, cell_perimeter
 
 
 def graticule_dggs_to_feature(dggs_name, cell_id, resolution, cell_polygon):
-    center_lat, center_lon, cell_width, cell_height, cell_area = graticule_dggs_metrics(
+    center_lat, center_lon, cell_width, cell_height, cell_area, cell_perimeter = graticule_dggs_metrics(
         cell_polygon
     )
     feature = {
@@ -163,13 +163,14 @@ def graticule_dggs_to_feature(dggs_name, cell_id, resolution, cell_polygon):
             "cell_width": cell_width,
             "cell_height": cell_height,
             "cell_area": cell_area,
+            "cell_perimeter": cell_perimeter,
         },
     }
     return feature
 
 
 def geodesic_dggs_to_feature(dggs_name, cell_id, resolution, cell_polygon, num_edges):
-    center_lat, center_lon, avg_edge_len, cell_area = geodesic_dggs_metrics(
+    center_lat, center_lon, avg_edge_len, cell_area, cell_perimeter = geodesic_dggs_metrics(
         cell_polygon, num_edges
     )
     feature = {
@@ -182,13 +183,14 @@ def geodesic_dggs_to_feature(dggs_name, cell_id, resolution, cell_polygon, num_e
             "center_lon": center_lon,
             "avg_edge_len": avg_edge_len,
             "cell_area": cell_area,
+            "cell_perimeter": cell_perimeter,
         },
     }
     return feature
 
 
 def graticule_dggs_to_geoseries(dggs_name, cell_id, resolution, cell_polygon):
-    center_lat, center_lon, cell_width, cell_height, cell_area = graticule_dggs_metrics(
+    center_lat, center_lon, cell_width, cell_height, cell_area, cell_perimeter = graticule_dggs_metrics(
         cell_polygon
     )
     return {
@@ -199,12 +201,13 @@ def graticule_dggs_to_geoseries(dggs_name, cell_id, resolution, cell_polygon):
         "cell_width": cell_width,
         "cell_height": cell_height,
         "cell_area": cell_area,
+        "cell_perimeter": cell_perimeter,
         "geometry": cell_polygon,
     }
 
 
 def geodesic_dggs_to_geoseries(dggs_name, cell_id, resolution, cell_polygon, num_edges):
-    center_lat, center_lon, avg_edge_len, cell_area = geodesic_dggs_metrics(
+    center_lat, center_lon, avg_edge_len, cell_area, cell_perimeter = geodesic_dggs_metrics(
         cell_polygon, num_edges
     )
     return {
@@ -214,6 +217,7 @@ def geodesic_dggs_to_geoseries(dggs_name, cell_id, resolution, cell_polygon, num
         "center_lon": center_lon,
         "avg_edge_len": avg_edge_len,
         "cell_area": cell_area,
+        "cell_perimeter": cell_perimeter,
         "geometry": cell_polygon,
     }
 
@@ -520,3 +524,53 @@ def check_predicate(cell_polygon, input_geometry, predicate=None):
     else:
         # None or other types, default to intersects
         return cell_polygon.intersects(input_geometry)
+
+
+def check_crossing(lon1: float, lon2: float, validate: bool = True):
+    """
+    Assuming a minimum travel distance between two provided longitude coordinates,
+    checks if the 180th meridian (antimeridian) is crossed.
+    """
+    if validate and any(abs(x) > 180.0 for x in [lon1, lon2]):
+        raise ValueError("longitudes must be in degrees [-180.0, 180.0]")
+    return abs(lon2 - lon1) > 180.0
+
+
+def check_crossing_geom(geom):
+    """
+    Check if a geometry crosses the antimeridian (180th meridian).
+    
+    Args:
+        geom: Shapely geometry (Polygon, MultiPolygon)
+    
+    Returns:
+        bool: True if any part of the geometry crosses the antimeridian, False otherwise
+    """
+    crossed = False
+    
+    # Handle multi-geometries
+    if hasattr(geom, 'geoms'):
+        # MultiPolygon
+        for sub_geom in geom.geoms:
+            if check_crossing_geom(sub_geom):
+                crossed = True
+                break
+        return crossed
+    
+    # Handle single Polygon
+    if geom.geom_type == 'Polygon':
+        # Check exterior ring only
+        p_init = geom.exterior.coords[0]
+        for p in range(1, len(geom.exterior.coords)):
+            px = geom.exterior.coords[p]
+            try:
+                if check_crossing(p_init[0], px[0]):
+                    crossed = True
+                    break
+            except ValueError:
+                crossed = True
+                break
+            p_init = px
+    
+    return crossed
+
