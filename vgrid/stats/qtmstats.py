@@ -163,6 +163,9 @@ def qtm_norm_area(qtm_gpd):
         qtm_gpd: GeoDataFrame from qtminspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
+    # Set transparent background
+    fig.patch.set_alpha(0.0)
+    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = qtm_gpd['norm_area'].min(), qtm_gpd['norm_area'].max(), np.mean([qtm_gpd['norm_area'].min(), qtm_gpd['norm_area'].max()])
@@ -192,6 +195,9 @@ def qtm_compactness(qtm_gpd):
         qtm_gpd: GeoDataFrame from qtminspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
+    # Set transparent background
+    fig.patch.set_alpha(0.0)
+    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = qtm_gpd['ipq'].min(), qtm_gpd['ipq'].max(), np.mean([qtm_gpd['ipq'].min(), qtm_gpd['ipq'].max()])

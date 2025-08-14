@@ -1,11 +1,17 @@
-# Reference: https://github.com/paulojraposo/QTM/blob/master/qtmgenerator.py
+"""
+Octahedron Grid Generator Module.
+This module provides functionality to generate octahedron faces for polyhedral projections.
+Reference: https://github.com/paulojraposo/QTM/blob/master/qtmgenerator.py
+"""
 
 from shapely.geometry import Polygon, LinearRing
 import json
 import os
+import geopandas as gpd
 
 
 def constructGeometry(facet):
+    """Construct geometry from facet coordinates."""
     vertexTuples = facet[:4]
     # Create a LinearRing with the vertices
     ring = LinearRing(
@@ -17,8 +23,14 @@ def constructGeometry(facet):
     return poly
 
 
-def main():
-    outFileDir = os.getcwd()  # Use current directory
+def octahedron():
+    """
+    Generate octahedron faces as GeoDataFrame.
+    
+    Returns:
+        geopandas.GeoDataFrame: GeoDataFrame containing octahedron face geometries
+    """
+    # Define coordinate points for octahedron faces
     p90_n180, p90_n90, p90_p0, p90_p90, p90_p180 = (
         (90.0, -180.0),
         (90.0, -90.0),
@@ -41,15 +53,7 @@ def main():
         (-90.0, 180.0),
     )
 
-    levelFacets = {}
-    QTMID = {}
-    levelFacets[0] = []
-    QTMID[0] = []
-    geojson_features = []  # Store GeoJSON features separately
-
-    outFileName = "octahedron.geojson"
-    outFile = os.path.join(outFileDir, outFileName)
-
+    # Define initial facets for octahedron
     initial_facets = [
         [p0_n180, p0_n90, p90_n90, p90_n180, p0_n180, True],
         [p0_n90, p0_p0, p90_p0, p90_n90, p0_n90, True],
@@ -61,22 +65,37 @@ def main():
         [n90_p90, n90_p180, p0_p180, p0_p90, n90_p90, False],
     ]
 
+    # Create lists to store geometries and properties
+    geometries = []
+    cell_ids = []
+    
     for i, facet in enumerate(initial_facets):
-        QTMID[0].append(str(i + 1))
-        geojson_features.append(
-            {
-                "type": "Feature",
-                "geometry": constructGeometry(facet).__geo_interface__,
-                "properties": {"qtm": QTMID[0][i]},
-            }
-        )
-        levelFacets[0].append(facet)
+        geometry = constructGeometry(facet)
+        geometries.append(geometry)
+        cell_ids.append(str(i + 1))
 
-    with open(outFile, "w") as f:
-        json.dump({"type": "FeatureCollection", "features": geojson_features}, f)
+    # Create GeoDataFrame
+    gdf = gpd.GeoDataFrame(
+        {"cell_id": cell_ids},
+        geometry=geometries,
+        crs="EPSG:4326"
+    )
+    
+    return gdf
 
-    print(f"Octahedron saved as {outFile}")
+
+def octahedron_cli():
+    """Command-line interface to generate and save octahedron faces as GeoJSON."""
+    gdf = octahedron()
+    
+    # Define the GeoJSON file path
+    geojson_path = "octahedron.geojson"
+    
+    # Save GeoDataFrame as GeoJSON
+    gdf.to_file(geojson_path, driver="GeoJSON")
+
+    print(f"Octahedron saved as {geojson_path}")
 
 
 if __name__ == "__main__":
-    main()
+    octahedron_cli()

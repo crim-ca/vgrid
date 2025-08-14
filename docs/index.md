@@ -1,7 +1,9 @@
 # Vgrid
 **Vgrid -  A Python package for working with popular geodesic DGGS and graticule-based DGGS**
 
-Vgrid supports a wide range of popular geodesic DGGS including H3, S2, A5, rHEALPix, Open-EAGGR ISEA4T, EASE-DGGS, QTM, as well as graticule-based systems such as OLC, Geohash, MGRS, GEOREF, Tilecode, Quadkey, Maidenhead, and GARS.
+Vgrid supports a wide range of popular geodesic DGGS, including H3, S2, A5, rHEALPix, Open-EAGGR ISEA4T, ISEA3H, DGGRID, EASE-DGGS, QTM, along with graticule-based DGGS such as OLC, Geohash, MGRS, GEOREF, TileCode, Quadkey, Maidenhead, and GARS.
+
+Vgrid supports popular input and output GIS formats, including CSV, GeoJSON, Pandas/GeoPandas, Shapefile, GeoPackage, and GeoParquet.
 
 [![logo](https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggs.png)](https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggs.png)
 
@@ -33,13 +35,17 @@ pip install vgrid --upgrade
 
 ## Key Features
 
-- **DGGS Conversion:** Convert Latlon to DGGS, DGGS cell to Geometry/ GeoJSON, Vector to DGGS, DGGS Compact/ Expand, Raster to DGGS.
+- **DGGS Conversion:** Convert Latlon to DGGS, DGGS cells to Shapely Geometry/ GeoJSON, Vector to DGGS, Raster to DGGS.
+
+- **DGGS Compact:** Compact DGGS cells or expand them to a specific resolution.
   
-- **DGGS Binning:** Aggregate points into DGGS cells, supporting common statistics (count, min, max, etc) and category-based groups.
+- **DGGS Binning:** Aggregate points into DGGS cells, supporting common statistics (count, min, max, etc.) and category-based groups.
 
 - **DGGS Generator:** Generate DGGS at a specfic bounding box and resolution.
-  
-- **DGGS Stats:** Show DGGS metrics for each resolution like Number of Cells, Average Edge Length, Average Cell Area.
+
+- **DGGS Inspect:** Calculate and visualize DGGS area distortions and IPQ (isoperimetric inequality) compactness at a specific resolution.
+
+- **DGGS Stats:** Show DGGS metrics for each resolution like number of cells, average edge length, average cell area, perimeter.
 
 ## Usage examples
 
@@ -153,15 +159,6 @@ h3_grid = h3grid(resolution=0, output_format="gpd")
 </div>
 
 
-### DGGS Stats
-```python
-from vgrid.stats.h3stats import h3stats
-h3stats()
-```
-<div align="center">
-  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsstats.png">
-</div>
-
 ## DGGS Inspect
 ```python
 from vgrid.stats.a5stats import a5inspect
@@ -183,8 +180,14 @@ a5inspect()
   <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/a5_compactness.png">
 </div>
 
-
-
+### DGGS Stats
+```python
+from vgrid.stats.h3stats import h3stats
+h3stats()
+```
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsstats.png">
+</div>
 
 ### Further examples
 For more examples, see the 

@@ -12,30 +12,23 @@ Reference:
 """
 
 import json
+import geopandas as gpd
 from tqdm import tqdm
-from shapely.geometry import Polygon, mapping
+from shapely.geometry import mapping
+from vgrid.conversion.dggs2geo.s22geo import s22geo
 from vgrid.dggs import s2
 
-def cell_to_polygon(cell_id):
-    cell = s2.Cell(cell_id)
-    vertices = []
-    for i in range(4):
-        vertex = s2.LatLng.from_point(cell.get_vertex(i))
-        vertices.append((vertex.lng().degrees, vertex.lat().degrees))
-
-    vertices.append(vertices[0])  # Close the polygon
-
-    # Create a Shapely Polygon
-    polygon = Polygon(vertices)
-    return polygon
-    # #  Fix Antimerididan:
-    # fixed_polygon = fix_polygon(polygon)
-    # return fixed_polygon
-
-
-def cube_s2_grid():
+def cube_s2(level=0):
+    """
+    Generate S2 cube faces as GeoDataFrame.
+    
+    Args:
+        level (int): S2 resolution level (0-30, default: 0)
+    
+    Returns:
+        geopandas.GeoDataFrame: GeoDataFrame containing S2 cell geometries
+    """
     # Define the cell level (S2 uses a level system for zoom, where level 30 is the highest resolution)
-    level = 0
     # Create a list to store the S2 cell IDs
     cell_ids = []
 
@@ -57,36 +50,40 @@ def cube_s2_grid():
     for cell_id in covering:
         cell_ids.append(cell_id)
 
-    features = []
+    # Create lists to store geometries and properties
+    geometries = []
+    s2_tokens = []
+    
     for cell_id in tqdm(cell_ids, desc="Processing cells"):
         # Generate a Shapely Polygon
-        polygon = cell_to_polygon(cell_id)
+        polygon = s22geo(cell_id)
+        
+        # Store geometry and S2 token
+        geometries.append(polygon)
+        s2_tokens.append(cell_id.to_token())
 
-        # Convert Shapely Polygon to GeoJSON-like format using mapping()
-        geometry = mapping(polygon)
-
-        # Create a feature dictionary
-        feature = {
-            "type": "Feature",
-            "geometry": geometry,
-            "properties": {"s2": cell_id.to_token()},
-        }
-
-        features.append(feature)
-
-    # Create a FeatureCollection
-    return {"type": "FeatureCollection", "features": features}
+    # Create GeoDataFrame
+    gdf = gpd.GeoDataFrame(
+        {"cell_id": s2_tokens},
+        geometry=geometries,
+        crs="EPSG:4326"
+    )
+    
+    return gdf
 
 
-def main():
-    geojson_features = cube_s2_grid()
+def cube_s2_cli():
+    """Command-line interface to generate and save S2 cube faces as GeoJSON."""
+    gdf = cube_s2()
+    
     # Define the GeoJSON file path
     geojson_path = "cube.geojson"
-    with open(geojson_path, "w") as f:
-        json.dump(geojson_features, f, indent=2)
+    
+    # Save GeoDataFrame as GeoJSON
+    gdf.to_file(geojson_path, driver="GeoJSON")
 
     print(f"Cube saved as {geojson_path}")
 
 
 if __name__ == "__main__":
-    main()
+    cube_s2_cli()

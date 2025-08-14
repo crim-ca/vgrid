@@ -1,10 +1,17 @@
+"""
+Cube Grid Generator Module.
+This module provides functionality to generate cube faces for polyhedral projections.
+"""
+
 from shapely.geometry import Polygon, MultiPolygon, mapping
 import json
 import os
+import geopandas as gpd
 from vgrid.utils.antimeridian import fix_polygon
 
 
 def construct_geometry(coords, is_multipolygon=False):
+    """Construct geometry from coordinates with antimeridian fixing."""
     if is_multipolygon:
         polygon = MultiPolygon([Polygon(poly) for poly in coords])
     else:
@@ -14,15 +21,17 @@ def construct_geometry(coords, is_multipolygon=False):
     return fixed_polygon
 
 
-def main():
-    out_file_dir = os.getcwd()
-    out_file_name = "cube.geojson"
-    out_file = os.path.join(out_file_dir, out_file_name)
-
-    # Define cube faces with coordinates and s2_tokens
+def cube():
+    """
+    Generate cube faces as GeoDataFrame.
+    
+    Returns:
+        geopandas.GeoDataFrame: GeoDataFrame containing cube face geometries
+    """
+    # Define cube faces with coordinates and zone IDs
     facets = [
         {
-            "zoneID": "1",
+            "cell_id": "1",
             "coordinates": [
                 [-45, -35.264389682754654],
                 [45, -35.264389682754654],
@@ -32,7 +41,7 @@ def main():
             ],
         },
         {
-            "zoneID": "3",
+            "cell_id": "3",
             "coordinates": [
                 [45, -35.264389682754654],
                 [135, -35.264389682754654],
@@ -42,7 +51,7 @@ def main():
             ],
         },
         {
-            "zoneID": "5",
+            "cell_id": "5",
             "coordinates": [
                 [45, 35.264389682754654],
                 [135, 35.264389682754654],
@@ -52,7 +61,7 @@ def main():
             ],
         },
         {
-            "zoneID": "7",
+            "cell_id": "7",
             "coordinates": [
                 [135, 35.264389682754654],
                 [135, -35.264389682754654],
@@ -62,7 +71,7 @@ def main():
             ],
         },
         {
-            "zoneID": "9",
+            "cell_id": "9",
             "coordinates": [
                 [-135, 35.264389682754654],
                 [-135, -35.264389682754654],
@@ -72,7 +81,7 @@ def main():
             ],
         },
         {
-            "zoneID": "b",
+            "cell_id": "b",
             "coordinates": [
                 [-135, -35.264389682754654],
                 [135, -35.264389682754654],
@@ -83,27 +92,36 @@ def main():
         },
     ]
 
-    # Create GeoJSON features
-    geojson_features = []
+    # Create lists to store geometries and properties
+    geometries = []
+    zone_ids = []
+    
     for facet in facets:
         geometry = construct_geometry(facet["coordinates"])
-        geojson_features.append(
-            {
-                "type": "Feature",
-                "geometry": mapping(geometry),
-                "properties": {"zoneID": facet["zoneID"]},
-            }
-        )
+        geometries.append(geometry)
+        zone_ids.append(facet["cell_id"])
 
-    # Final GeoJSON output
-    geojson_output = {"type": "FeatureCollection", "features": geojson_features}
+    # Create GeoDataFrame
+    gdf = gpd.GeoDataFrame(
+        {"cell_id": zone_ids},
+        geometry=geometries,
+        crs="EPSG:4326"
+    )
+    
+    return gdf
 
-    # Save as GeoJSON
-    with open(out_file, "w") as f:
-        json.dump(geojson_output, f, indent=2)
 
-    print(f"Cube saved as {out_file}")
+def cube_cli():
+    """Command-line interface to generate and save cube faces as GeoJSON."""
+    gdf = cube()
+    
+    # Define the GeoJSON file path
+    geojson_path = "cube.geojson"
+    
+    # Save GeoDataFrame as GeoJSON
+    gdf.to_file(geojson_path, driver="GeoJSON")
 
+    print(f"Cube saved as {geojson_path}")
 
 if __name__ == "__main__":
-    main()
+    cube_cli()

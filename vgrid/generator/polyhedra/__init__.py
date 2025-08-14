@@ -4,15 +4,15 @@ Polyhedra module for vgrid.
 This module provides various polyhedra implementations used in discrete global grid systems (DGGS).
 """
 
-from .cube import Cube
-from .cube_s2 import CubeS2
-from .hexagon import Hexagon
-from .octahedron import Octahedron
-from .tetrahedron import Tetrahedron
-from .fuller_icosahedron import FullerIcosahedron
-from .rhombic_icosahedron import RhombicIcosahedron
+from .cube import cube
+from .cube_s2 import cube_s2
+from .hexagon import hexagon
+from .octahedron import octahedron
+from .tetrahedron import tetrahedron
+from .fuller_icosahedron import fuller_icosahedron
+from .rhombic_icosahedron import rhombic_icosahedron
 
 __all__ = [
-    'Cube', 'CubeS2', 'Hexagon', 'Octahedron', 'Tetrahedron',
-    'FullerIcosahedron', 'RhombicIcosahedron'
+    'cube', 'cube_s2', 'hexagon', 'octahedron', 'tetrahedron',
+    'fuller_icosahedron', 'rhombic_icosahedron'
 ]
