@@ -165,9 +165,6 @@ def gars_norm_area(gars_gpd):
         gars_gpd: GeoDataFrame from garsinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = gars_gpd['norm_area'].min(), gars_gpd['norm_area'].max(), 1
@@ -196,9 +193,6 @@ def gars_compactness(gars_gpd):
         gars_gpd: GeoDataFrame from garsinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = gars_gpd['ipq'].min(), gars_gpd['ipq'].max(), np.mean([gars_gpd['ipq'].min(), gars_gpd['ipq'].max()])

@@ -192,6 +192,7 @@ tilecodeinspect = "vgrid.stats.tilecodestats:tilecodeinspect_cli"
 quadkeyinspect = "vgrid.stats.quadkeystats:quadkeyinspect_cli"
 maidenheadinspect = "vgrid.stats.maidenheadstats:maidenheadinspect_cli"
 garsinspect = "vgrid.stats.garsstats:garsinspect_cli"
+dggsinspect = "vgrid.stats.dggsstats:dggsinspect_cli"
 
 # DGGS Stats
 h3stats = "vgrid.stats.h3stats:h3stats_cli"

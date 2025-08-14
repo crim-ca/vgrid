@@ -162,9 +162,6 @@ def quadkey_norm_area(quadkey_gpd):
         quadkey_gpd: GeoDataFrame from quadkeyinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = quadkey_gpd['norm_area'].min(), quadkey_gpd['norm_area'].max(), 1
@@ -193,9 +190,6 @@ def quadkey_compactness(quadkey_gpd):
         quadkey_gpd: GeoDataFrame from quadkeyinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = quadkey_gpd['ipq'].min(), quadkey_gpd['ipq'].max(), np.mean([quadkey_gpd['ipq'].min(), quadkey_gpd['ipq'].max()])

@@ -171,9 +171,6 @@ def isea4t_norm_area(isea4t_gpd):
         isea4t_gpd: GeoDataFrame from isea4tinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = isea4t_gpd['norm_area'].min(), isea4t_gpd['norm_area'].max(), 1
@@ -202,9 +199,6 @@ def isea4t_compactness(isea4t_gpd):
         isea4t_gpd: GeoDataFrame from isea4tinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = isea4t_gpd['ipq'].min(), isea4t_gpd['ipq'].max(), np.mean([isea4t_gpd['ipq'].min(), isea4t_gpd['ipq'].max()])

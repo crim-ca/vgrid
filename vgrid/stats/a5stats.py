@@ -161,9 +161,6 @@ def a5_norm_area(a5_gpd):
         a5_gpd: GeoDataFrame from a5inspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = a5_gpd['norm_area'].min(), a5_gpd['norm_area'].max(), 1
@@ -192,9 +189,6 @@ def a5_compactness(a5_gpd):
         a5_gpd: GeoDataFrame from a5inspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = a5_gpd['ipq'].min(), a5_gpd['ipq'].max(),np.mean([a5_gpd['ipq'].min(), a5_gpd['ipq'].max()])

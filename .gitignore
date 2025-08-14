@@ -30,3 +30,4 @@ docs/changelog_update.py
 *.geojson
 *.db
 *.log
+*.parquet

@@ -209,9 +209,6 @@ def h3_norm_area(h3_gpd):
         h3_gpd: GeoDataFrame from h3inspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = h3_gpd['norm_area'].min(), h3_gpd['norm_area'].max(), 1
@@ -240,9 +237,6 @@ def h3_compactness(h3_gpd):
         h3_gpd: GeoDataFrame from h3inspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = h3_gpd['ipq'].min(), h3_gpd['ipq'].max(),np.mean([h3_gpd['ipq'].min(), h3_gpd['ipq'].max()])

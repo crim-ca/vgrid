@@ -165,9 +165,6 @@ def maidenhead_norm_area(maidenhead_gpd):
         maidenhead_gpd: GeoDataFrame from maidenheadinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = maidenhead_gpd['norm_area'].min(), maidenhead_gpd['norm_area'].max(), 1
@@ -196,9 +193,6 @@ def maidenhead_compactness(maidenhead_gpd):
         maidenhead_gpd: GeoDataFrame from maidenheadinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = maidenhead_gpd['ipq'].min(), maidenhead_gpd['ipq'].max(), np.mean([maidenhead_gpd['ipq'].min(), maidenhead_gpd['ipq'].max()])

@@ -162,9 +162,6 @@ def ease_norm_area(ease_gpd):
         ease_gpd: GeoDataFrame from easeinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = ease_gpd['norm_area'].min(), ease_gpd['norm_area'].max(), 1
@@ -193,9 +190,6 @@ def ease_compactness(ease_gpd):
         ease_gpd: GeoDataFrame from easeinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # For EASE (square cells), ideal IPQ is π/4 ≈ 0.785

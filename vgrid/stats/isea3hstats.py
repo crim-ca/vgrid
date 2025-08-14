@@ -176,9 +176,6 @@ def isea3h_norm_area(isea3h_gpd):
         isea3h_gpd: GeoDataFrame from isea3hinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = isea3h_gpd['norm_area'].min(), isea3h_gpd['norm_area'].max(), 1
@@ -207,9 +204,6 @@ def isea3h_compactness(isea3h_gpd):
         isea3h_gpd: GeoDataFrame from isea3hinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = isea3h_gpd['ipq'].min(), isea3h_gpd['ipq'].max(), np.mean([isea3h_gpd['ipq'].min(), isea3h_gpd['ipq'].max()])
