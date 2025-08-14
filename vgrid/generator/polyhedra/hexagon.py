@@ -1,13 +1,16 @@
-# Reference: https://github.com/brdo/icosahedron
 """
+Hexagon Grid Generator Module.
+This module provides functionality to generate hexagon faces based on icosahedron geometry.
+Reference: https://github.com/brdo/icosahedron
+
 Example usage:
 python icosahedron.py --json --dual --level 3 > icosahedron.json && ogr2ogr -f PostgreSQL PG:"user=root password=secret" -overwrite -nln icosahedron icosahedron.json
 """
 
-import json
 import math
 import collections
 import numpy as np
+import geopandas as gpd
 
 ORIGIN = np.array([0, 0, 0], dtype=np.float64)
 
@@ -320,10 +323,53 @@ def icosahedron_dual():
         Face.make([face.vertex for face in _faces])
 
 
-def main():
+def hexagon(level=1):
     """
-    run the program
+    Generate hexagon faces as GeoDataFrame.
+    
+    Args:
+        level (int): Bifurcation level for the hexagon generation (default: 1)
+    
+    Returns:
+        geopandas.GeoDataFrame: GeoDataFrame containing hexagon face geometries
     """
+    # Clear any previous state
+    Vertice.clear()
+    Face.clear()
+    
+    # Generate the hexagon geometry
+    icosahedron_vertices()
+    icosahedron_faces()
+    icosahedron_bisect(level)
+    icosahedron_dual()
+    
+    # Get the GeoJSON data and convert to GeoDataFrame
+    geojson_data = icosahedron_geojson()
+    
+    # Extract features and create GeoDataFrame
+    features = geojson_data["features"]
+    geometries = []
+    properties = []
+    
+    for feature in features:
+        # Convert GeoJSON geometry to Shapely geometry
+        from shapely.geometry import shape
+        geometry = shape(feature["geometry"])
+        geometries.append(geometry)
+        properties.append(feature["properties"])
+    
+    # Create GeoDataFrame
+    gdf = gpd.GeoDataFrame(
+        properties,
+        geometry=geometries,
+        crs="EPSG:4326"
+    )
+    
+    return gdf
+
+
+def hexagon_cli():
+    """Command-line interface to generate and save hexagon faces as GeoJSON."""
     from optparse import OptionParser
 
     parser = OptionParser()
@@ -341,22 +387,22 @@ def main():
     )
 
     parser.add_option(
-        "--level", dest="level", type="int", default=1.0, help="Bifurcation level"
+        "--level", dest="level", type="int", default=1, help="Bifurcation level"
     )
 
     options, args = parser.parse_args()
 
-    icosahedron_vertices()
-
-    icosahedron_faces()
-
-    icosahedron_bisect(options.level)
-
-    icosahedron_dual()
-
+    # Generate the hexagon geometry
+    gdf = hexagon(options.level)
+    
     if options.json:
-        print(json.dumps(icosahedron_geojson()))
-
+        # Display to stdout
+        print(gdf.to_json())
+    else:
+        # Save to file
+        geojson_path = "hexagon.geojson"
+        gdf.to_file(geojson_path, driver="GeoJSON")
+        print(f"Hexagon saved as {geojson_path}")
 
 if __name__ == "__main__":
-    main()
+    hexagon_cli()

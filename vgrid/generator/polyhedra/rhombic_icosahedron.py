@@ -1,23 +1,32 @@
+"""
+Rhombic Icosahedron Grid Generator Module.
+This module provides functionality to generate rhombic icosahedron faces for polyhedral projections.
+"""
+
 from shapely.geometry import Polygon
 import json
 import os
+import geopandas as gpd
 
 
 def constructGeometry(facet):
-    # Create a Polygon with the vertices (longitude, latitude)
+    """Create a Polygon with the vertices (longitude, latitude)."""
     poly = Polygon([(v[0], v[1]) for v in facet])  # (lon, lat)
     return poly
 
 
-def main():
-    outFileDir = os.getcwd()  # Use current directory
-    outFileName = "rhombic_icosahedron.geojson"
-    outFile = os.path.join(outFileDir, outFileName)
+def rhombic_icosahedron():
+    """
+    Generate rhombic icosahedron faces as GeoDataFrame.
+    
+    Returns:
+        geopandas.GeoDataFrame: GeoDataFrame containing rhombic icosahedron face geometries
+    """
 
-    # Define facets with coordinates and zoneIDs
+    # Define facets with coordinates and cell_ids
     facets = [
         {
-            "zoneID": "0",
+            "cell_id": "0",
             "coordinates": [
                 [-168.8, 58.397145907431202],
                 [-166.64000771923611, 56.746047662048703],
@@ -145,7 +154,7 @@ def main():
             ],
         },
         {
-            "zoneID": "1",
+            "cell_id": "1",
             "coordinates": [
                 [-137.082525588179607, 0.0000000011108],
                 [-137.707385681294511, -1.9309866803557],
@@ -271,7 +280,7 @@ def main():
             ],
         },
         {
-            "zoneID": "2",
+            "cell_id": "2",
             "coordinates": [
                 [-78.8, 31.832359041336101],
                 [-78.799999999220503, 29.806710313864698],
@@ -397,7 +406,7 @@ def main():
             ],
         },
         {
-            "zoneID": "3",
+            "cell_id": "3",
             "coordinates": [
                 [-78.799999999196501, -31.832359040393499],
                 [-80.222093444624605, -33.462839678391902],
@@ -525,7 +534,7 @@ def main():
             ],
         },
         {
-            "zoneID": "4",
+            "cell_id": "4",
             "coordinates": [
                 [-20.517474411460999, 0.0],
                 [-19.8926143174168, -1.9309866799351],
@@ -651,7 +660,7 @@ def main():
             ],
         },
         {
-            "zoneID": "5",
+            "cell_id": "5",
             "coordinates": [
                 [11.200000000000101, -58.397145906270701],
                 [11.200000001367, -60.4141337462584],
@@ -779,7 +788,7 @@ def main():
             ],
         },
         {
-            "zoneID": "6",
+            "cell_id": "6",
             "coordinates": [
                 [42.917474411461001, 0.0],
                 [44.552999862424002, -1.1932794918931],
@@ -905,7 +914,7 @@ def main():
             ],
         },
         {
-            "zoneID": "7",
+            "cell_id": "7",
             "coordinates": [
                 [101.199999999196606, -31.832359040393399],
                 [102.622093445923497, -33.4628396775799],
@@ -1031,7 +1040,7 @@ def main():
             ],
         },
         {
-            "zoneID": "8",
+            "cell_id": "8",
             "coordinates": [
                 [101.200000000000102, 31.832359041336101],
                 [103.444568571017996, 31.186739540149201],
@@ -1159,7 +1168,7 @@ def main():
             ],
         },
         {
-            "zoneID": "9",
+            "cell_id": "9",
             "coordinates": [
                 [-200.517474411820302, 0.0000000011109],
                 [-199.892614317416786, -1.930986679935],
@@ -1286,29 +1295,37 @@ def main():
         },
     ]
 
-    geojson_features = []  # Store GeoJSON features
-
+    # Create lists to store geometries and properties
+    geometries = []
+    zone_ids = []
+    
     for facet in facets:
-        geojson_features.append(
-            {
-                "type": "Feature",
-                "geometry": {"type": "Polygon", "coordinates": [facet["coordinates"]]},
-                "properties": {"zoneID": facet["zoneID"]},
-            }
-        )
+        geometry = Polygon(facet["coordinates"])
+        geometries.append(geometry)
+        zone_ids.append(facet["cell_id"])
 
-    # Save as GeoJSON with CRS
-    geojson_output = {
-        "type": "FeatureCollection",
-        "name": "rhombic_icosahedron",
-        "features": geojson_features,
-    }
+    # Create GeoDataFrame
+    gdf = gpd.GeoDataFrame(
+        {"cell_id": zone_ids},
+        geometry=geometries,
+        crs="EPSG:4326"
+    )
+    
+    return gdf
 
-    with open(outFile, "w") as f:
-        json.dump(geojson_output, f)
 
-    print(f"rhombic_icosahedron saved as {outFile}")
+def rhombic_icosahedron_cli():
+    """Command-line interface to generate and save rhombic icosahedron faces as GeoJSON."""
+    gdf = rhombic_icosahedron()
+    
+    # Define the GeoJSON file path
+    geojson_path = "rhombic_icosahedron.geojson"
+    
+    # Save GeoDataFrame as GeoJSON
+    gdf.to_file(geojson_path, driver="GeoJSON")
+
+    print(f"Rhombic icosahedron saved as {geojson_path}")
 
 
 if __name__ == "__main__":
-    main()
+    rhombic_icosahedron_cli()

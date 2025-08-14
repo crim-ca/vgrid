@@ -161,6 +161,9 @@ def rhealpix_norm_area(rhealpix_gpd):
         rhealpix_gpd: GeoDataFrame from rhealpixinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
+    # Set transparent background
+    fig.patch.set_alpha(0.0)
+    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = rhealpix_gpd['norm_area'].min(), rhealpix_gpd['norm_area'].max(), 1
@@ -189,6 +192,9 @@ def rhealpix_compactness(rhealpix_gpd):
         rhealpix_gpd: GeoDataFrame from rhealpixinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
+    # Set transparent background
+    fig.patch.set_alpha(0.0)
+    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = rhealpix_gpd['ipq'].min(), rhealpix_gpd['ipq'].max(), np.mean([rhealpix_gpd['ipq'].min(), rhealpix_gpd['ipq'].max()])

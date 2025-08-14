@@ -48,7 +48,9 @@
 
 Vgrid DGGS is a python package for working with popular geodesic DGGS and graticule-based DGGS.
 
-Vgrid supports a wide range of popular geodesic DGGS including H3, S2, A5, rHEALPix, Open-EAGGR ISEA4T, EASE-DGGS, QTM, as well as graticule-based DGGS such as OLC, Geohash, MGRS, GEOREF, TileCode, Quadkey, Maidenhead, and GARS.
+Vgrid supports a wide range of popular geodesic DGGS, including H3, S2, A5, rHEALPix, Open-EAGGR ISEA4T, ISEA3H, DGGRID, EASE-DGGS, QTM, along with graticule-based DGGS such as OLC, Geohash, MGRS, GEOREF, TileCode, Quadkey, Maidenhead, and GARS.
+
+Vgrid supports popular input and output GIS formats, including CSV, GeoJSON, Pandas/GeoPandas, Shapefile, GeoPackage, and GeoParquet.
 
 ***The following Vgrid user guide is intended for use in a Command Line Interface (CLI) environment. Full Vgrid DGGS documentation is available at [vgrid document](https://vgrid.gishub.vn).***
 
@@ -280,33 +282,6 @@ Generate DGGS at a specific resolution within a bounding box
   <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsgenerator_h3.png">
 </div>
 
-
-## DGGS Stats
-
-``` bash
-> h3stats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
-> s2stats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
-> a5stats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
-> rhealpixstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
-> isea4tstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
-> isea3hstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
-> dggridstats -t FULLER3H -r 8 # Linux only: dggrid -t <DGGS Type> -r <resolution>
-> easestats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
-> qtmstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
-> olcstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
-> geohashstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
-> georeftats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
-> mgrstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
-> tilecodestats # Number of cells, Cell Width, Cell Height, Cell Area at each resolution
-> quadkeystats # Number of cells, Cell Width, Cell Height, Cell Area at each resolution
-> maidenheadstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
-> garsstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
-```
-
-<div align="center">
-  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsstats.png">
-</div>
-
 ### DGGS INSPECT
 ``` bash
 > h3inspect -r 3
@@ -342,6 +317,31 @@ Generate DGGS at a specific resolution within a bounding box
 </div>
 
 
+## DGGS Stats
+
+``` bash
+> h3stats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
+> s2stats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
+> a5stats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
+> rhealpixstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
+> isea4tstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
+> isea3hstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
+> dggridstats -t FULLER3H -r 8 # Linux only: dggrid -t <DGGS Type> -r <resolution>
+> easestats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
+> qtmstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
+> olcstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
+> geohashstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
+> georeftats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
+> mgrstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
+> tilecodestats # Number of cells, Cell Width, Cell Height, Cell Area at each resolution
+> quadkeystats # Number of cells, Cell Width, Cell Height, Cell Area at each resolution
+> maidenheadstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
+> garsstats # Number of cells, Avg Edge Length, Avg Cell Area at each resolution
+```
+
+<div align="center">
+  <img src="https://raw.githubusercontent.com/thangqd/vgridtools/main/images/readme/dggsstats.png">
+</div>
 
 
 ### POLYHEDRA GENERATOR

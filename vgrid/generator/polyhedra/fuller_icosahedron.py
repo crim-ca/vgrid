@@ -1,23 +1,30 @@
-from shapely.geometry import Polygon
-import json
-import os
+"""
+Fuller Icosahedron Grid Generator Module.
+This module provides functionality to generate Fuller icosahedron faces for polyhedral projections.
+"""
+
+from shapely.geometry import Polygon, MultiPolygon  
+import geopandas as gpd
 
 
 def constructGeometry(facet):
-    # Create a Polygon with the vertices (longitude, latitude)
+    """Create a Polygon with the vertices (longitude, latitude)."""
     poly = Polygon([(v[0], v[1]) for v in facet])  # (lon, lat)
     return poly
 
 
-def main():
-    outFileDir = os.getcwd()  # Use current directory
-    outFileName = "fuller_icosahedron.geojson"
-    outFile = os.path.join(outFileDir, outFileName)
+def fuller_icosahedron():
+    """
+    Generate Fuller icosahedron faces as GeoDataFrame.
+    
+    Returns:
+        geopandas.GeoDataFrame: GeoDataFrame containing Fuller icosahedron face geometries
+    """
 
-    # Define facets with coordinates and zoneIDs
+    # Define facets with coordinates and cell_ids
     facets = [
         {
-            "zoneID": "0",
+            "cell_id": "0",
             "coordinates": [
                 [
                     [-57.699999999700196, -39.1],
@@ -322,7 +329,7 @@ def main():
             ],
         },
         {
-            "zoneID": "1",
+            "cell_id": "1",
             "coordinates": [
                 [
                     [36.521509999989973, -50.103200999794694],
@@ -627,7 +634,7 @@ def main():
             ],
         },
         {
-            "zoneID": "2",
+            "cell_id": "2",
             "coordinates": [
                 [
                     [36.521509999989973, -50.103200999794694],
@@ -932,7 +939,7 @@ def main():
             ],
         },
         {
-            "zoneID": "3",
+            "cell_id": "3",
             "coordinates": [
                 [
                     [112.867673999793283, -23.717924999663467],
@@ -1238,7 +1245,7 @@ def main():
             ],
         },
         {
-            "zoneID": "4",
+            "cell_id": "4",
             "coordinates": [
                 [
                     [-57.699999999700196, -39.1],
@@ -1543,7 +1550,7 @@ def main():
             ],
         },
         {
-            "zoneID": "5",
+            "cell_id": "5",
             "coordinates": [
                 [
                     [-66.443303087067761, 23.60705864444094],
@@ -1848,7 +1855,7 @@ def main():
             ],
         },
         {
-            "zoneID": "6",
+            "cell_id": "6",
             "coordinates": [
                 [
                     [112.867673999793283, -23.717924999663467],
@@ -2153,7 +2160,7 @@ def main():
             ],
         },
         {
-            "zoneID": "7",
+            "cell_id": "7",
             "coordinates": [
                 [
                     [113.556696912966117, -23.607058643670712],
@@ -2460,7 +2467,7 @@ def main():
             ],
         },
         {
-            "zoneID": "8",
+            "cell_id": "8",
             "coordinates": [
                 [
                     [-67.132326000344619, 23.717925000538514],
@@ -2766,7 +2773,7 @@ def main():
             ],
         },
         {
-            "zoneID": "9",
+            "cell_id": "9",
             "coordinates": [
                 [
                     [10.090688749286414, 64.088850322784197],
@@ -3071,7 +3078,7 @@ def main():
             ],
         },
         {
-            "zoneID": "10",
+            "cell_id": "10",
             "coordinates": [
                 [
                     [11.737276218123043, 64.321277368955464],
@@ -3376,7 +3383,7 @@ def main():
             ],
         },
         {
-            "zoneID": "11",
+            "cell_id": "11",
             "coordinates": [
                 [
                     [57.035189051276177, 69.699495455506849],
@@ -3683,7 +3690,7 @@ def main():
             ],
         },
         {
-            "zoneID": "12",
+            "cell_id": "12",
             "coordinates": [
                 [
                     [-44.274474067923848, 50.397959165882867],
@@ -3991,7 +3998,7 @@ def main():
             ],
         },
         {
-            "zoneID": "13",
+            "cell_id": "13",
             "coordinates": [
                 [
                     [-143.47849000000667, 50.103200999963235],
@@ -4297,7 +4304,7 @@ def main():
             ],
         },
         {
-            "zoneID": "14",
+            "cell_id": "14",
             "coordinates": [
                 [
                     [-180.00459362069702, -64.29537994948276],
@@ -4606,7 +4613,7 @@ def main():
             ],
         },
         {
-            "zoneID": "15",
+            "cell_id": "15",
             "coordinates": [
                 [
                     [-179.99999999999986, -36.43142668794542],
@@ -4916,7 +4923,7 @@ def main():
             ],
         },
         {
-            "zoneID": "16",
+            "cell_id": "16",
             "coordinates": [
                 [
                     [-121.84229399998088, -10.447344999743109],
@@ -5224,7 +5231,7 @@ def main():
             ],
         },
         {
-            "zoneID": "17",
+            "cell_id": "17",
             "coordinates": [
                 [
                     [-143.47849000000667, 50.103200999963235],
@@ -5533,7 +5540,7 @@ def main():
             ],
         },
         {
-            "zoneID": "18",
+            "cell_id": "18",
             "coordinates": [
                 [
                     [180.0, 82.777323184097611],
@@ -6089,7 +6096,7 @@ def main():
             ],
         },
         {
-            "zoneID": "19",
+            "cell_id": "19",
             "coordinates": [
                 [
                     [36.521509999989973, -50.103200999794637],
@@ -6399,32 +6406,38 @@ def main():
         },
     ]
 
-    geojson_features = []  # Store GeoJSON features
-
+    # Create lists to store geometries and properties
+    geometries = []
+    cell_ids = []
+    
     for facet in facets:
-        geojson_features.append(
-            {
-                "type": "Feature",
-                "geometry": {
-                    "type": "MultiPolygon",
-                    "coordinates": [facet["coordinates"]],
-                },
-                "properties": {"zoneID": facet["zoneID"]},
-            }
-        )
+        coordinates = [tuple(coord) for coord in facet["coordinates"][0]]
+        geometry = MultiPolygon([Polygon(coordinates)])
+        geometries.append(geometry)
+        cell_ids.append(facet["cell_id"])
 
-    # Save as GeoJSON with CRS
-    geojson_output = {
-        "type": "FeatureCollection",
-        "name": "fuller_icosahedron",
-        "features": geojson_features,
-    }
+    # Create GeoDataFrame
+    gdf = gpd.GeoDataFrame(
+        {"cell_id": cell_ids},
+        geometry=geometries,
+        crs="EPSG:4326"
+    )
+    
+    return gdf
 
-    with open(outFile, "w") as f:
-        json.dump(geojson_output, f)
 
-    print(f"fuller_icosahedron saved as {outFile}")
+def fuller_icosahedron_cli():
+    """Command-line interface to generate and save Fuller icosahedron faces as GeoJSON."""
+    gdf = fuller_icosahedron()
+    
+    # Define the GeoJSON file path
+    geojson_path = "fuller_icosahedron.geojson"
+    
+    # Save GeoDataFrame as GeoJSON
+    gdf.to_file(geojson_path, driver="GeoJSON")
+
+    print(f"Fuller icosahedron saved as {geojson_path}")
 
 
 if __name__ == "__main__":
-    main()
+    fuller_icosahedron_cli()

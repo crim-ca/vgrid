@@ -169,6 +169,9 @@ def olc_norm_area(olc_gpd):
         olc_gpd: GeoDataFrame from olcinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
+    # Set transparent background
+    fig.patch.set_alpha(0.0)
+    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = olc_gpd['norm_area'].min(), olc_gpd['norm_area'].max(), 1
@@ -197,6 +200,9 @@ def olc_compactness(olc_gpd):
         olc_gpd: GeoDataFrame from olcinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
+    # Set transparent background
+    fig.patch.set_alpha(0.0)
+    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = olc_gpd['ipq'].min(), olc_gpd['ipq'].max(), np.mean([olc_gpd['ipq'].min(), olc_gpd['ipq'].max()])
