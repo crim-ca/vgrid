@@ -6,15 +6,12 @@ discrete global grid systems (DGGS), including cell counts, areas, and edge leng
 """
 
 # DGGS statistics functions
-import platform
-
 from .h3stats import h3stats
 from .s2stats import s2_metrics, s2stats
 from .a5stats import a5_metrics, a5stats
 from .rhealpixstats import rhealpix_metrics, rhealpixstats
-# if platform.system() == "Windows":
-    # from .isea4tstats import isea4t_metrics, isea4tstats
-    # from .isea3hstats import isea3h_metrics, isea3hstats
+from .isea4tstats import isea4t_metrics, isea4tstats
+from .isea3hstats import isea3h_metrics, isea3hstats
 from .easestats import easestats
 from .qtmstats import qtm_metrics, qtmstats
 from .olcstats import olc_metrics, olcstats
@@ -25,6 +22,7 @@ from .tilecodestats import tilecode_metrics, tilecodestats
 from .quadkeystats import quadkey_metrics, quadkeystats
 from .maidenheadstats import maidenhead_metrics, maidenheadstats
 from .garsstats import gars_metrics, garsstats
+from .dggalstats import dggalstats
 
 # DGGRID statistics
 from .dggridstats import dggridstats
@@ -39,8 +37,9 @@ __all__ = [
     # RHEALPix statistics
     'rhealpix_metrics', 'rhealpixstats',
     # ISEA4T statistics 
+    'isea4t_metrics', 'isea4tstats',
     # ISEA3H statistics
-    # 'isea3h_metrics', 'isea3hstats',
+    'isea3h_metrics', 'isea3hstats',
     # EASE statistics
     'easestats',
     # QTM statistics
@@ -62,5 +61,7 @@ __all__ = [
     # GARS statistics
     'gars_metrics', 'garsstats',
     # DGGRID statistics
-    'dggridstats'
+    'dggridstats',
+    # DGGAL statistics
+    'dggalstats'
 ]

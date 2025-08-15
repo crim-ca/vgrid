@@ -9,7 +9,7 @@ from shapely.geometry import shape, Polygon
 from shapely.ops import unary_union
 from tqdm import tqdm
 from vgrid.dggs import mercantile
-from vgrid.utils.constants import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS, OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import validate_quadkey_resolution, convert_to_output_format
 from pyproj import Geod
@@ -82,7 +82,7 @@ def quadkey_grid_resample(resolution, geojson_features):
     return gpd.GeoDataFrame(quadkey_records, geometry="geometry", crs="EPSG:4326")
 
 
-def quadkeygrid(resolution, bbox=None, output_format=None, output_path=None):
+def quadkeygrid(resolution, bbox=None, output_format="gpd"):
     """
     Generate Quadkey grid for pure Python usage.
 
@@ -90,7 +90,6 @@ def quadkeygrid(resolution, bbox=None, output_format=None, output_path=None):
         resolution (int): Quadkey resolution [0..26]
         bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
         output_format (str, optional): Output format ('geojson', 'csv', etc.). Defaults to None (list of Quadkey IDs).
-        output_path (str, optional): Output file path. Defaults to None.
 
     Returns:
         dict, list, or str: Output depending on output_format
@@ -106,7 +105,8 @@ def quadkeygrid(resolution, bbox=None, output_format=None, output_path=None):
     else:
         gdf = quadkey_grid(resolution, bbox)
 
-    return convert_to_output_format(gdf, output_format, output_path)
+    output_name = f"quadkey_grid_{resolution}"
+    return convert_to_output_format(gdf, output_format, output_name)
 
 
 def quadkeygrid_cli():
@@ -125,17 +125,10 @@ def quadkeygrid_cli():
         "-f",
         "--output_format",
         type=str,
-        choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
-        default=None,
-        help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of Quadkey IDs)",
-    )
-    parser.add_argument(
-        "-o", "--output", type=str, help="Output file path (optional)", default=None
+        choices=OUTPUT_FORMATS,
+        default="gpd",
     )
     args = parser.parse_args()
-    
-    if args.output_format == "None":
-        args.output_format = None
     resolution = args.resolution
     bbox = args.bbox if args.bbox else [-180.0, -85.05112878, 180.0, 85.05112878]
 
@@ -148,19 +141,9 @@ def quadkeygrid_cli():
             return
     gdf = quadkey_grid(resolution, bbox)
     try:
-        result = convert_to_output_format(gdf, args.output_format, args.output)
-        if result is None:
-            return
-        if args.output_format is None:
+        result = convert_to_output_format(gdf, args.output_format, f"quadkey_grid_{resolution}")
+        if args.output_format in STRUCTURED_FORMATS:
             print(result)
-        elif args.output_format in ["geo", "gpd"]:
-            print(result)
-        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
-            print(f"Output saved as {result}")
-        elif args.output_format == "geojson" and isinstance(result, dict):
-            print(json.dumps(result, indent=2))
-        else:
-            print(f"Output saved as {args.output}")
     except ValueError as e:
         print(f"Error: {str(e)}")
         return

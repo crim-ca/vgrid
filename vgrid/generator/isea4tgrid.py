@@ -9,7 +9,6 @@ Key Features:
 - Generate ISEA4T grids that intersect with provided geometries (resampling)
 - Export grids in multiple formats (GeoJSON, CSV, Shapefile, GeoPackage, Parquet)
 - Handle antimeridian crossing cells appropriately
-- Support for Windows platform using EAGGR library
 """
 
 import argparse
@@ -18,15 +17,13 @@ from shapely.ops import unary_union
 from tqdm import tqdm
 from shapely.geometry import box, shape
 import geopandas as gpd
-import platform
-if platform.system() == "Windows":
-    from vgrid.dggs.eaggr.eaggr import Eaggr
-    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.utils.constants import ISEA4T_RES_ACCURACY_DICT
-    isea4t_dggs = Eaggr(Model.ISEA4T)
-    from vgrid.utils.constants import MAX_CELLS, ISEA4T_BASE_CELLS
+from vgrid.dggs.eaggr.eaggr import Eaggr
+from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+from vgrid.dggs.eaggr.enums.model import Model
+from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+from vgrid.utils.constants import ISEA4T_RES_ACCURACY_DICT
+isea4t_dggs = Eaggr(Model.ISEA4T)
+from vgrid.utils.constants import MAX_CELLS, ISEA4T_BASE_CELLS, OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
 from vgrid.utils.geometry import  geodesic_dggs_to_geoseries, isea4t_cell_to_polygon
@@ -149,9 +146,8 @@ def isea4t_grid_resample(resolution, geojson_features):
     return gpd.GeoDataFrame(isea4t_rows, geometry="geometry", crs="EPSG:4326")
 
 
-def isea4tgrid(resolution, bbox=None, output_format=None):
-    if platform.system() != "Windows":
-        raise RuntimeError("ISEA4T grid generation is only supported on Windows due to EAGGR dependency")
+def isea4tgrid(resolution, bbox=None, output_format="gpd"):
+    # Allow running on all platforms
     
     if bbox is None:
         bbox = [-180, -90, 180, 90]
@@ -163,34 +159,8 @@ def isea4tgrid(resolution, bbox=None, output_format=None):
         gdf = isea4t_grid(resolution)
     else:
         gdf = isea4t_grid_within_bbox(resolution, bbox)
-    base_name = f"isea4t_grid_{resolution}"
-    if output_format is None:
-        return gdf
-    elif output_format in ["gpd", "geo"]:
-        return gdf
-    elif output_format == "geojson_dict":
-        return gdf.__geo_interface__
-    elif output_format == "geojson":
-        output_name = base_name + ".geojson"
-        geojson = gdf.__geo_interface__
-        with open(output_name, "w", encoding="utf-8") as f:
-            json.dump(geojson, f, indent=2)
-
-        return output_name
-    elif output_format == "csv":
-        output_name = base_name + ".csv"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format == "shapefile":
-        output_name = base_name + ".shp"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format == "gpkg":
-        output_name = base_name + ".gpkg"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format in ["geoparquet", "parquet"]:
-        output_name = base_name + ".parquet"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    else:
-        return convert_to_output_format(gdf, output_format)
+    output_name = f"isea4t_grid_{resolution}"
+    return convert_to_output_format(gdf, output_format, output_name)
 
 
 def isea4tgrid_cli():
@@ -209,30 +179,17 @@ def isea4tgrid_cli():
         "-f",
         "--output_format",
         type=str,
-        choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
-        default=None,
-        help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of ISEA4T IDs)",
+        choices=OUTPUT_FORMATS,
+        default="gpd",
     )
     args = parser.parse_args()
-    if args.output_format == "None":
-        args.output_format = None
     resolution = args.resolution
     bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
     
     try:
         result = isea4tgrid(resolution, bbox, args.output_format)
-        if result is None:
-            return
-        if args.output_format is None:
+        if args.output_format in STRUCTURED_FORMATS:
             print(result)
-        elif args.output_format in ["geo", "gpd"]:
-            print(result)
-        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
-            print(f"Output saved as {result}")
-        elif args.output_format == "geojson" and isinstance(result, dict):
-            print(json.dumps(result, indent=2))
-        else:
-            print(f"Output saved in current directory.")
     except ValueError as e:
         print(f"Error: {str(e)}")
         return

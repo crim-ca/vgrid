@@ -9,7 +9,7 @@ from shapely.geometry import Polygon, box
 import numpy as np
 from vgrid.dggs.gars.garsgrid import GARSGrid  # Ensure the correct import path
 from vgrid.utils.io import validate_gars_resolution
-from vgrid.utils.constants import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS, OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import validate_gars_resolution, convert_to_output_format, gars_num_cells
 import geopandas as gpd
@@ -90,7 +90,7 @@ def gars_grid_within_bbox(bbox, resolution):
     return gpd.GeoDataFrame(gars_records, geometry="geometry", crs="EPSG:4326")
 
 
-def garsgrid(resolution, bbox=None, output_format=None):
+def garsgrid(resolution, bbox=None, output_format="gpd"):
     """
     Generate GARS grid for pure Python usage.
 
@@ -112,34 +112,8 @@ def garsgrid(resolution, bbox=None, output_format=None):
         gdf = gars_grid(resolution)
     else:
         gdf = gars_grid_within_bbox(bbox, resolution)
-    base_name = f"gars_grid_{resolution}"
-    if output_format is None:
-        return gdf.to_dict(orient="records")
-    elif output_format in ["gpd", "geo"]:
-        return gdf
-    elif output_format == "geojson_dict":
-        return gdf.__geo_interface__
-    elif output_format == "geojson":
-        output_name = base_name + ".geojson"
-        geojson = gdf.__geo_interface__
-        with open(output_name, "w", encoding="utf-8") as f:
-            json.dump(geojson, f, indent=2)
-
-        return output_name
-    elif output_format == "csv":
-        output_name = base_name + ".csv"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format == "shapefile":
-        output_name = base_name + ".shp"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format == "gpkg":
-        output_name = base_name + ".gpkg"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format in ["geoparquet", "parquet"]:
-        output_name = base_name + ".parquet"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    else:
-        return convert_to_output_format(gdf, output_format)
+    output_name = f"gars_grid_{resolution}"
+    return convert_to_output_format(gdf, output_format, output_name)
 
 
 def garsgrid_cli():
@@ -163,29 +137,16 @@ def garsgrid_cli():
         "-f",
         "--output_format",
         type=str,
-        choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
-        default=None,
-        help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of GARS IDs)",
+        choices=OUTPUT_FORMATS,
+        default="gpd",
     )
     args = parser.parse_args()
-    if args.output_format == "None":
-        args.output_format = None
     resolution = args.resolution
     bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
     try:
         result = garsgrid(resolution, bbox, args.output_format)
-        if result is None:
-            return
-        if args.output_format is None:
+        if args.output_format in STRUCTURED_FORMATS:
             print(result)
-        elif args.output_format in ["geo", "gpd"]:
-            print(result)
-        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
-            print(f"Output saved as {result}")
-        elif args.output_format == "geojson" and isinstance(result, dict):
-            print(json.dumps(result, indent=2))
-        else:
-            print(f"Output saved in current directory.")
     except ValueError as e:
         print(f"Error: {str(e)}")
         return

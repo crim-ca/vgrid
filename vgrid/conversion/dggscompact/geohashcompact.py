@@ -21,6 +21,7 @@ from collections import defaultdict
 from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.dggs import geohash
 
 # --- Geohash Compaction/Expansion Logic ---
@@ -68,7 +69,7 @@ def geohash_compact(geohash_ids):
 def geohashcompact(
     input_data,
     geohash_id=None,
-    output_format=None,
+    output_format="gpd", 
 ):
     """Compact Geohash cells from input data."""
     if not geohash_id:
@@ -103,23 +104,13 @@ def geohashcompact(
     
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
-    if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
+    if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_name = f"{base}_geohash_compacted{ext}"
+            output_name = f"{base}_geohash_compacted"
         else:
-            output_name = f"geohash_compacted{ext}"
+            output_name = f"geohash_compacted"
     
     return convert_to_output_format(out_gdf, output_format, output_name)
 
@@ -134,7 +125,7 @@ def geohashcompact_cli():
         help="Input Geohash (GeoJSON, Shapefile, CSV, Parquet, or pickled GeoDataFrame .gpd/.geopandas)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="Geohash ID field")
-    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+    parser.add_argument("-f", "--output_format", type=str, default="gpd", choices=OUTPUT_FORMATS, help="Output format")
 
     args = parser.parse_args()
     input_data = args.input
@@ -147,29 +138,8 @@ def geohashcompact_cli():
         output_format=output_format,
     )
     
-    if output_format is None:
+    if output_format in STRUCTURED_FORMATS:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_geohash_compacted{ext}"
-        else:
-            output = f"geohash_compacted{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
-    else:
-        print("Geohash compact completed.")
 
 def geohash_expand(geohash_ids, resolution):
     """Expands a list of Geohash cells to the target resolution."""
@@ -188,7 +158,7 @@ def geohashexpand(
     input_data,
     resolution,
     geohash_id=None,
-    output_format=None,
+    output_format="gpd", 
 ):
     """Expand Geohash cells to a target resolution."""
     if geohash_id is None:
@@ -228,23 +198,13 @@ def geohashexpand(
     
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
-    if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
+    if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_name = f"{base}_geohash_expanded{ext}"
+            output_name = f"{base}_geohash_expanded"
         else:
-            output_name = f"geohash_expanded{ext}"
+            output_name = f"geohash_expanded"
     
     return convert_to_output_format(out_gdf, output_format, output_name)
 
@@ -266,7 +226,7 @@ def geohashexpand_cli():
         help="Target Geohash resolution to expand to (must be greater than input cells)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="Geohash ID field")
-    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+    parser.add_argument("-f", "--output_format", type=str, default="gpd", choices=OUTPUT_FORMATS, help="Output format")
 
     args = parser.parse_args()
     input_data = args.input
@@ -281,26 +241,5 @@ def geohashexpand_cli():
         output_format=output_format,
     )
     
-    if output_format is None:
+    if output_format in STRUCTURED_FORMATS:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_geohash_expanded{ext}"
-        else:
-            output = f"geohash_expanded{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
-    else:
-        print("Geohash expand completed.") 

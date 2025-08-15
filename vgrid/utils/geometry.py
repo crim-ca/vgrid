@@ -1,22 +1,17 @@
 import re
 import geopandas as gpd
-import platform
 import shapely
 from pyproj import Geod
 from shapely.geometry import LineString, Point, Polygon,mapping
 from shapely.wkt import loads
 from vgrid.dggs.rhealpixdggs.utils import my_round
 from vgrid.dggs import s2
-if platform.system() == "Windows":
-    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.dggs.eaggr.eaggr import Eaggr
-    from vgrid.dggs.eaggr.enums.model import Model
-    isea4t_dggs = Eaggr(Model.ISEA4T)
-    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.dggs.eaggr.eaggr import Eaggr
-    from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.utils.antimeridian import fix_polygon
-    isea3h_dggs = Eaggr(Model.ISEA3H)
+from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+from vgrid.dggs.eaggr.eaggr import Eaggr
+from vgrid.dggs.eaggr.enums.model import Model
+from vgrid.utils.antimeridian import fix_polygon
+isea4t_dggs = Eaggr(Model.ISEA4T)
+isea3h_dggs = Eaggr(Model.ISEA3H)
 
 # Initialize Geod with WGS84 ellipsoid
 geod = Geod(ellps="WGS84")
@@ -63,15 +58,12 @@ def fix_isea4t_antimeridian_cells(isea4t_boundary, threshold=-100):
 
 
 def isea4t_cell_to_polygon(isea4t_cell):
-    if platform.system() == "Windows":
-        cell_to_shp = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
-            isea4t_cell, ShapeStringFormat.WKT
-        )
-        cell_to_shp_fixed = fix_isea4t_wkt(cell_to_shp)
-        cell_polygon = loads(cell_to_shp_fixed)
-        return cell_polygon
-    else:
-        raise NotImplementedError("isea4t_cell_to_polygon is only available on Windows.")
+    cell_to_shp = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
+        isea4t_cell, ShapeStringFormat.WKT
+    )
+    cell_to_shp_fixed = fix_isea4t_wkt(cell_to_shp)
+    cell_polygon = loads(cell_to_shp_fixed)
+    return cell_polygon
 
 def get_ease_resolution(ease_id):
     """Get the resolution level of an EASE cell ID."""
@@ -85,16 +77,13 @@ def get_ease_resolution(ease_id):
 
 
 def isea3h_cell_to_polygon(isea3h_cell):
-    if platform.system() == "Windows":
-        cell_to_shape = isea3h_dggs.convert_dggs_cell_outline_to_shape_string(
-            isea3h_cell, ShapeStringFormat.WKT
-        )
-        cell_to_shp_fixed = fix_isea4t_wkt(cell_to_shape)
-        cell_polygon = loads(cell_to_shp_fixed)
-        fixed_polygon = fix_polygon(cell_polygon)
-        return fixed_polygon
-    else:
-        raise NotImplementedError("isea3h_cell_to_polygon is only available on Windows.")
+    cell_to_shape = isea3h_dggs.convert_dggs_cell_outline_to_shape_string(
+        isea3h_cell, ShapeStringFormat.WKT
+    )
+    cell_to_shp_fixed = fix_isea4t_wkt(cell_to_shape)
+    cell_polygon = loads(cell_to_shp_fixed)
+    fixed_polygon = fix_polygon(cell_polygon)
+    return fixed_polygon
 
 
 def s2_cell_to_polygon(s2_id):

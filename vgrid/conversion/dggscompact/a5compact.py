@@ -26,6 +26,7 @@ import a5
 from vgrid.conversion.dggs2geo.a52geo import a52geo
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format, validate_a5_resolution
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 # --- A5 Compaction Logic ---
 def a5_compact(a5_hexes):
@@ -107,7 +108,7 @@ def a5_expand(a5_hexes, resolution):
 def a5compact(
     input_data,
     a5_hex=None,
-    output_format=None,
+    output_format="gpd",
 ):
     """
     Compact A5 cells. Flexible input/output format.
@@ -141,23 +142,13 @@ def a5compact(
         except Exception:
             continue
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326")
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     ouput_name = None
-    if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
+    if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            ouput_name = f"{base}_a5_compacted{ext}"
+            ouput_name = f"{base}_a5_compacted"
         else:
-            ouput_name = f"a5_compacted{ext}"
+            ouput_name = f"a5_compacted"
     return convert_to_output_format(out_gdf, output_format, ouput_name)
 
 def a5compact_cli():
@@ -173,7 +164,7 @@ def a5compact_cli():
         help="Input A5 (GeoJSON, Shapefile, CSV, Parquet, or pickled GeoDataFrame .gpd/.geopandas)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="A5 Hex field")
-    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+    parser.add_argument("-f", "--output_format", type=str, default="gpd", choices=OUTPUT_FORMATS)       
 
     args = parser.parse_args()
     input_data = args.input
@@ -181,38 +172,17 @@ def a5compact_cli():
     output_format = args.output_format
     result = a5compact(
         input_data,
-        a5_id=cellid,
+        a5_hex=cellid,
         output_format=output_format,
     )
-    if output_format is None:
+    if output_format in STRUCTURED_FORMATS:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_a5_compacted{ext}"
-        else:
-            output = f"a5_compacted{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
-    else:
-        print("A5 compact completed.")
 
 def a5expand(
     input_data,
     resolution,
     a5_hex=None,
-    output_format=None,
+    output_format="gpd", 
 ):
     """
     Expand (uncompact) A5 cells to a target resolution. Flexible input/output format.
@@ -252,23 +222,13 @@ def a5expand(
         except Exception:
             continue
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326")
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     ouput_name = None
-    if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
+    if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            ouput_name = f"{base}_a5_expanded{ext}"
+            ouput_name = f"{base}_a5_expanded"
         else:
-            ouput_name = f"a5_expanded{ext}"
+            ouput_name = f"a5_expanded"
     return convert_to_output_format(out_gdf, output_format, ouput_name)
 
 def a5expand_cli():
@@ -291,7 +251,7 @@ def a5expand_cli():
         help="Target A5 resolution to expand to (must be greater than input cells)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="A5 Hex field")
-    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+    parser.add_argument("-f", "--output_format", type=str, default="gpd", choices=OUTPUT_FORMATS, help="Output format")
     parser.add_argument("-cellid", "--cellid", type=str, help="A5 Hex field")
 
     args = parser.parse_args()
@@ -305,26 +265,5 @@ def a5expand_cli():
         a5_hex=cellid,
         output_format=output_format,
     )
-    if output_format is None:
+    if output_format in STRUCTURED_FORMATS:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_a5_expanded{ext}"
-        else:
-            output = f"a5_expanded{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
-    else:
-        print("A5 expand completed.") 

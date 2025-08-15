@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 from vgrid.utils.constants import VMIN_PEN, VMAX_PEN, VCENTER_PEN
+
 def a5_metrics(res, unit: str = "m"):
     """
     Calculate metrics for A5 DGGS cells at a given resolution.

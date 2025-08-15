@@ -15,16 +15,14 @@ Dependencies: geopandas, pandas, shapely, vgrid.dggs.eaggr, vgrid DGGS.
 """
 import os
 import argparse
-import platform
 import geopandas as gpd
 from collections import defaultdict
 
-if platform.system() == "Windows":
-    from vgrid.dggs.eaggr.eaggr import Eaggr
-    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.utils.constants import ISEA3H_ACCURACY_RES_DICT
-    isea3h_dggs = Eaggr(Model.ISEA3H)
+from vgrid.dggs.eaggr.eaggr import Eaggr
+from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+from vgrid.dggs.eaggr.enums.model import Model
+from vgrid.utils.constants import ISEA3H_ACCURACY_RES_DICT
+isea3h_dggs = Eaggr(Model.ISEA3H)
 
 from vgrid.conversion.dggs2geo.isea3h2geo import isea3h2geo
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries, isea3h_cell_to_polygon
@@ -36,9 +34,6 @@ geod = Geod(ellps="WGS84")
 # --- ISEA3H Compaction/Expansion Logic ---
 def get_isea3h_cell_children(isea3h_cell, resolution):
     """Recursively expands a DGGS cell until all children reach the desired resolution."""
-    if platform.system() != "Windows":
-        raise RuntimeError("ISEA3H compaction is only supported on Windows.")
-    
     isea3h2point = isea3h_dggs.convert_dggs_cell_to_point(isea3h_cell)
     cell_accuracy = isea3h2point._accuracy
     cell_resolution = ISEA3H_ACCURACY_RES_DICT.get(cell_accuracy)
@@ -93,9 +88,7 @@ def get_isea3h_resolution(isea3h_id):
         raise ValueError(f"Invalid cell ID <{isea3h_id}> : {e}")
 
 def isea3h_compact(isea3h_ids):
-    """Compact a list of ISEA3H cell IDs to their minimal covering set."""
-    if platform.system() != "Windows":
-        raise RuntimeError("ISEA3H compaction is only supported on Windows.")
+    """Compact a list of ISEA3H cell IDs to their minimal covering set."""  
     
     isea3h_ids = set(isea3h_ids)  # Remove duplicates
     cell_cache = {cell_id: DggsCell(cell_id) for cell_id in isea3h_ids}
@@ -150,12 +143,9 @@ def isea3h_compact(isea3h_ids):
 def isea3hcompact(
     input_data,
     isea3h_id=None,
-    output_format=None,
+    output_format="gpd", 
 ):
     """Compact ISEA3H cells from input data."""
-    if platform.system() != "Windows":
-        raise RuntimeError("ISEA3H compaction is only supported on Windows.")
-    
     if not isea3h_id:
         isea3h_id = "isea3h"
     
@@ -227,10 +217,6 @@ def isea3hcompact_cli():
     cellid = args.cellid
     output_format = args.output_format
     
-    if platform.system() != "Windows":
-        print("ISEA3H DGGS conversion is only supported on Windows")
-        return
-    
     result = isea3hcompact(
         input_data,
         isea3h_id=cellid,
@@ -263,9 +249,6 @@ def isea3hcompact_cli():
 
 def isea3h_expand(isea3h_ids, resolution):
     """Expands a list of DGGS cells to the target resolution."""
-    if platform.system() != "Windows":
-        raise RuntimeError("ISEA3H expansion is only supported on Windows.")
-    
     expand_cells = []
     for isea3h_id in isea3h_ids:
         isea3h_cell = DggsCell(isea3h_id)
@@ -276,12 +259,9 @@ def isea3hexpand(
     input_data,
     resolution,
     isea3h_id=None,
-    output_format=None,
+    output_format="gpd", 
 ):
     """Expand ISEA3H cells to a target resolution."""
-    if platform.system() != "Windows":
-        raise RuntimeError("ISEA3H expansion is only supported on Windows.")
-    
     if isea3h_id is None:
         isea3h_id = "isea3h"
     
@@ -366,10 +346,6 @@ def isea3hexpand_cli():
     resolution = args.resolution
     cellid = args.cellid
     output_format = args.output_format
-    
-    if platform.system() != "Windows":
-        print("ISEA3H DGGS conversion is only supported on Windows")
-        return
     
     result = isea3hexpand(
         input_data,

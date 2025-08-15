@@ -21,6 +21,7 @@ from collections import defaultdict
 from vgrid.conversion.dggs2geo.olc2geo import olc2geo
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.dggs import olc
 
 # --- OLC Compaction/Expansion Logic ---
@@ -77,7 +78,7 @@ def olc_compact(olc_ids):
 def olccompact(
     input_data,
     olc_id=None,
-    output_format=None,
+    output_format="gpd", 
 ):
     """Compact OLC cells from input data."""
     if not olc_id:
@@ -112,23 +113,13 @@ def olccompact(
     
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
-    if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
+    if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_name = f"{base}_olc_compacted{ext}"
+            output_name = f"{base}_olc_compacted"
         else:
-            output_name = f"olc_compacted{ext}"
+            output_name = f"olc_compacted"
     
     return convert_to_output_format(out_gdf, output_format, output_name)
 
@@ -143,7 +134,7 @@ def olccompact_cli():
         help="Input OLC (GeoJSON, Shapefile, CSV, Parquet, or pickled GeoDataFrame .gpd/.geopandas)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="OLC ID field")
-    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+    parser.add_argument("-f", "--output_format", type=str, default="gpd", choices=OUTPUT_FORMATS, help="Output format")
 
     args = parser.parse_args()
     input_data = args.input
@@ -156,29 +147,8 @@ def olccompact_cli():
         output_format=output_format,
     )
     
-    if output_format is None:
+    if output_format in STRUCTURED_FORMATS:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_olc_compacted{ext}"
-        else:
-            output = f"olc_compacted{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
-    else:
-        print("OLC compact completed.")
 
 def olc_expand(olc_ids, resolution):
     """Expands a list of OLC cells to the target resolution."""
@@ -198,7 +168,7 @@ def olcexpand(
     input_data,
     resolution,
     olc_id=None,
-    output_format=None,
+    output_format="gpd", 
 ):
     """Expand OLC cells to a target resolution."""
     if olc_id is None:
@@ -238,23 +208,13 @@ def olcexpand(
     
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
-    if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
+    if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_name = f"{base}_olc_expanded{ext}"
+            output_name = f"{base}_olc_expanded"
         else:
-            output_name = f"olc_expanded{ext}"
+            output_name = f"olc_expanded"
     
     return convert_to_output_format(out_gdf, output_format, output_name)
 
@@ -276,7 +236,7 @@ def olcexpand_cli():
         help="Target OLC resolution to expand to (must be greater than input cells)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="OLC ID field")
-    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+    parser.add_argument("-f", "--output_format", type=str, default="gpd", choices=OUTPUT_FORMATS, help="Output format")
 
     args = parser.parse_args()
     input_data = args.input
@@ -291,26 +251,5 @@ def olcexpand_cli():
         output_format=output_format,
     )
     
-    if output_format is None:
+    if output_format in STRUCTURED_FORMATS:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_olc_expanded{ext}"
-        else:
-            output = f"olc_expanded{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
-    else:
-        print("OLC expand completed.") 

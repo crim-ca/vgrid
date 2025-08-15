@@ -1,17 +1,16 @@
 import argparse
-import os
-import json
 import statistics
 from collections import defaultdict, Counter
 import h3
-from shapely.geometry import Polygon
 from tqdm import tqdm
 from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_value
 import geopandas as gpd
-from vgrid.utils.io import process_input_data_bin, convert_to_output_format
+from vgrid.utils.io import process_input_data_bin, convert_to_output_format, validate_h3_resolution
+from vgrid.utils.constants import STATS_OPTIONS, OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.conversion.dggs2geo.h32geo import h32geo
 
-def h3_bin(data, resolution, stats, category=None, numeric_field=None, lat_col="lat", lon_col="lon", **kwargs):
+def h3_bin(data, resolution, stats="count", category=None, numeric_field=None, lat_col="lat", lon_col="lon", **kwargs):
+    resolution = validate_h3_resolution(resolution)
     gdf = process_input_data_bin(data, lat_col=lat_col, lon_col=lon_col, **kwargs)
     h3_bins = defaultdict(lambda: defaultdict(get_default_stats_structure))
     for _, row in tqdm(gdf.iterrows(), total=len(gdf), desc="Binning points"):
@@ -26,12 +25,12 @@ def h3_bin(data, resolution, stats, category=None, numeric_field=None, lat_col="
             for p in geom.geoms:
                 h3_id = h3.latlng_to_cell(p.y, p.x, resolution)
                 append_stats_value(h3_bins, h3_id, props, stats, category, numeric_field)
-    records = []
+    h3_rows = []
     for h3_id, categories in h3_bins.items():
         cell_polygon = h32geo(h3_id)
-        if not cell_polygon.is_valid:
+        if not cell_polygon.is_valid:   
             continue
-        row_data = {
+        h3_row = {
             "h3": h3_id,
             "geometry": cell_polygon,
             "resolution": resolution,
@@ -39,71 +38,59 @@ def h3_bin(data, resolution, stats, category=None, numeric_field=None, lat_col="
         for cat, values in categories.items():
             key_prefix = "" if category is None else f"{cat}_"
             if stats == "count":
-                row_data[f"{key_prefix}count"] = values["count"]
+                h3_row[f"{key_prefix}count"] = values["count"]
             elif stats == "sum":
-                row_data[f"{key_prefix}sum"] = sum(values["sum"])
+                h3_row[f"{key_prefix}sum"] = sum(values["sum"])
             elif stats == "min":
-                row_data[f"{key_prefix}min"] = min(values["min"])
+                h3_row[f"{key_prefix}min"] = min(values["min"])
             elif stats == "max":
-                row_data[f"{key_prefix}max"] = max(values["max"])
+                h3_row[f"{key_prefix}max"] = max(values["max"])
             elif stats == "mean":
-                row_data[f"{key_prefix}mean"] = statistics.mean(values["mean"])
+                h3_row[f"{key_prefix}mean"] = statistics.mean(values["mean"])
             elif stats == "median":
-                row_data[f"{key_prefix}median"] = statistics.median(values["median"])
+                h3_row[f"{key_prefix}median"] = statistics.median(values["median"])
             elif stats == "std":
-                row_data[f"{key_prefix}std"] = statistics.stdev(values["std"]) if len(values["std"]) > 1 else 0
+                h3_row[f"{key_prefix}std"] = statistics.stdev(values["std"]) if len(values["std"]) > 1 else 0
             elif stats == "var":
-                row_data[f"{key_prefix}var"] = statistics.variance(values["var"]) if len(values["var"]) > 1 else 0
+                h3_row[f"{key_prefix}var"] = statistics.variance(values["var"]) if len(values["var"]) > 1 else 0
             elif stats == "range":
-                row_data[f"{key_prefix}range"] = max(values["range"]) - min(values["range"]) if values["range"] else 0
+                h3_row[f"{key_prefix}range"] = max(values["range"]) - min(values["range"]) if values["range"] else 0
             elif stats == "minority":
                 freq = Counter(values["values"])
                 min_item = min(freq.items(), key=lambda x: x[1])[0] if freq else None
-                row_data[f"{key_prefix}minority"] = min_item
+                h3_row[f"{key_prefix}minority"] = min_item
             elif stats == "majority":
                 freq = Counter(values["values"])
                 max_item = max(freq.items(), key=lambda x: x[1])[0] if freq else None
-                row_data[f"{key_prefix}majority"] = max_item
+                h3_row[f"{key_prefix}majority"] = max_item
             elif stats == "variety":
-                row_data[f"{key_prefix}variety"] = len(set(values["values"]))
-        records.append(row_data)
-    result_gdf = gpd.GeoDataFrame(records, geometry="geometry", crs="EPSG:4326")
+                h3_row[f"{key_prefix}variety"] = len(set(values["values"]))
+        h3_rows.append(h3_row)
+    result_gdf = gpd.GeoDataFrame(h3_rows, geometry="geometry", crs="EPSG:4326")
     return result_gdf
 
 
 def h3bin(
     data,
     resolution,
-    stats,
+    stats="count",
     category=None,
     numeric_field=None,
-    output_format=None,
+    output_format="gpd",
     **kwargs,
 ):
-    if not isinstance(resolution, int):
-        raise TypeError(f"Resolution must be an integer, got {type(resolution).__name__}")
-    if resolution < 0 or resolution > 15:
-        raise ValueError(f"Resolution must be in range [0..15], got {resolution}")
+    resolution = validate_h3_resolution(resolution)
     if stats != "count" and not numeric_field:
         raise ValueError("A numeric_field is required for statistics other than 'count'")
     result_gdf = h3_bin(data, resolution, stats, category, numeric_field, **kwargs)
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet"]
     output_name = None
-    if output_format in file_formats:
+    if output_format in OUTPUT_FORMATS:
         import os
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
         if isinstance(data, str):
             base = os.path.splitext(os.path.basename(data))[0]
-            output_name = f"{base}_h3bin_{resolution}{ext}"
+            output_name = f"{base}_h3bin_{resolution}"
         else:
-            output_name = f"h3bin_{resolution}{ext}"
+            output_name = f"h3bin_{resolution}"
     return convert_to_output_format(result_gdf, output_format, output_name)
 
 def h3bin_cli():
@@ -124,21 +111,8 @@ def h3bin_cli():
     parser.add_argument(
         "-stats",
         "--statistics",
-        choices=[
-            "count",
-            "min",
-            "max",
-            "sum",
-            "mean",
-            "median",
-            "std",
-            "var",
-            "range",
-            "minority",
-            "majority",
-            "variety",
-        ],
-        required=True,
+        choices=STATS_OPTIONS,
+        default="count",
         help="Statistic option",
     )
     parser.add_argument(
@@ -150,17 +124,12 @@ def h3bin_cli():
     parser.add_argument(
         "-field", "--field", dest="numeric_field", required=False, help="Numeric field to compute statistics (required if stats != 'count')"
     )
-    parser.add_argument(
-        "-o", "--output", 
-        required=False, 
-        help="Output file path (optional, will auto-generate if not provided)"
-    )
+    # Removed -o/--output; output is saved in CWD with predefined name
     parser.add_argument(
         "-f", "--output_format",
         required=False,
-        default=None,
-        choices=["geojson", "geojson_dict", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output output_format (default: None, returns list of dicts)",
+        default="gpd",
+        choices=OUTPUT_FORMATS,
     )
     args = parser.parse_args()
     try:
@@ -170,12 +139,10 @@ def h3bin_cli():
             stats=args.statistics,
             category=args.category,
             numeric_field=args.numeric_field,
-            output_format=args.output_format,
-            output_name=args.output,
+            output_format=args.output_format            
         )
-        if args.output_format == "geojson_dict":
-            print(json.dumps(result, indent=2))
-        # For other formats, notification is handled in convert_to_output_format
+        if args.output_format in STRUCTURED_FORMATS:
+            print(result)
     except Exception as e:
         print(f"Error: {str(e)}")
         return

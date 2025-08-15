@@ -1,27 +1,23 @@
 import sys
 import os
 import argparse
-import platform
 import geopandas as gpd
 from tqdm import tqdm
 from shapely.geometry import box
 from vgrid.utils.geometry import check_predicate, shortest_point_distance, shortest_polyline_distance, shortest_polygon_distance
 from vgrid.utils.io import validate_isea4t_resolution, process_input_data_vector, convert_to_output_format
-def is_windows():
-    return platform.system() == "Windows"
-
-if is_windows():
-    from vgrid.dggs.eaggr.eaggr import Eaggr
-    from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
-    from vgrid.generator.isea4tgrid import get_isea4t_children_cells_within_bbox
-    from vgrid.utils.constants import ISEA4T_RES_ACCURACY_DICT
-    from vgrid.utils.geometry import geodesic_dggs_to_geoseries
-    from vgrid.conversion.dggscompact.isea4tcompact import isea4t_compact
-    from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
-    from vgrid.stats.isea4tstats import isea4t_metrics
-    isea4t_dggs = Eaggr(Model.ISEA4T)
+from vgrid.dggs.eaggr.eaggr import Eaggr
+from vgrid.dggs.eaggr.enums.model import Model
+from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
+from vgrid.generator.isea4tgrid import get_isea4t_children_cells_within_bbox
+from vgrid.utils.constants import ISEA4T_RES_ACCURACY_DICT
+from vgrid.utils.geometry import geodesic_dggs_to_geoseries
+from vgrid.conversion.dggscompact.isea4tcompact import isea4t_compact
+from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
+from vgrid.stats.isea4tstats import isea4t_metrics
+isea4t_dggs = Eaggr(Model.ISEA4T)
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 
 def point2isea4t(
@@ -194,8 +190,7 @@ def geometry2isea4t(
     topology=False,
     include_properties=True,
 ):
-    if not is_windows():
-        raise NotImplementedError("ISEA4T DGGS conversion is only supported on Windows")
+    # Allow running on all platforms
 
     resolution = validate_isea4t_resolution(resolution)
     # Handle single geometry or list of geometries
@@ -373,7 +368,7 @@ def vector2isea4t(
     predicate=None,
     compact=False,
     topology=False,
-    output_format=None,
+    output_format="gpd",
     include_properties=True,
     **kwargs,
 ):
@@ -383,39 +378,38 @@ def vector2isea4t(
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    if not is_windows():
-        raise NotImplementedError("ISEA4T DGGS conversion is only supported on Windows")
     resolution = validate_isea4t_resolution(resolution)
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2isea4t(
         gdf, resolution, predicate, compact, topology, include_properties
     )
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
+    file_formats = [
+        "csv",
+        "geojson",
+        "json",
+        "shapefile",
+        "shp",
+        "gpkg",
+        "geopackage",
+        "parquet",
+        "geoparquet",
+    ]
     output_name = None
     if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
         if isinstance(data, str):
             base = os.path.splitext(os.path.basename(data))[0]
-            output_name = f"{base}2isea4t_{resolution}{ext}"
+            output_name = f"{base}2isea4t_{resolution}"
         else:
-            output_name = f"isea4t_{resolution}{ext}"
+            output_name = f"isea4t_{resolution}"
     return convert_to_output_format(result, output_format, output_name)
 
 
 def vector2isea4t_cli():
     """
-    Command-line interface for vector2isea4t conversion (Windows only).
+    Command-line interface for vector2isea4t conversion.
     """
     parser = argparse.ArgumentParser(
-        description="Convert vector data to ISEA4T grid cells (Windows only)"
+        description="Convert vector data to ISEA4T grid cells."
     )
     parser.add_argument("-i", "--input", help="Input file path, URL")
     parser.add_argument(
@@ -451,33 +445,14 @@ def vector2isea4t_cli():
     parser.add_argument(
         "-f",
         "--output_format",
-        default="geojson",
-        choices=["geojson", "geojson_dict", "gpkg", "parquet", "csv", "shapefile", None],
-        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
+        type=str,
+        choices=OUTPUT_FORMATS,
+        default="gpd",
     )
-    parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
-    if not is_windows():
-        print("ISEA4T DGGS conversion is only supported on Windows", file=sys.stderr)
-        sys.exit(1)
+    # Allow running on all platforms
     args.resolution = validate_isea4t_resolution(args.resolution)
     data = args.input
-    output_name = args.output
-    if not output_name and args.output_format in [
-        "geojson",
-        "gpkg",
-        "parquet",
-        "csv",
-        "shapefile",
-    ]:
-        extensions = {
-            "geojson": ".geojson",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "csv": ".csv",
-            "shapefile": ".shp",
-        }
-        output_name = f"vector2isea4t{extensions.get(args.output_format, '')}"
     try:
         result = vector2isea4t(
             data,
@@ -485,18 +460,12 @@ def vector2isea4t_cli():
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
-            include_properties=args.include_properties,
             output_format=args.output_format,
-            output_name=output_name,
+            include_properties=args.include_properties,
         )
-        if args.output_format == "geojson":
-            print(f"Output saved to {result}")
-        elif args.output_format == "geojson_dict":
-            print(f"GeoJSON dict generated with {len(result['features'])} features.")
-        elif args.output_format is None:
-            print(f"List of {len(result)} ISEA4T cell dicts returned.")
-        elif output_name:
-            print(f"Output saved to {output_name}")
+        if args.output_format in STRUCTURED_FORMATS:
+            print(result)
+        # For file outputs, the utility prints the saved path
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)
         sys.exit(1)

@@ -32,6 +32,7 @@ from vgrid.conversion.latlon2dggs import latlon2geohash
 from vgrid.dggs import geohash
 from vgrid.utils.io import validate_geohash_resolution, convert_to_output_format
 from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 # Optional imports for additional output formats
 try:
@@ -87,7 +88,7 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2geohash(raster_path, resolution=None, output_format=None):
+def raster2geohash(raster_path, resolution=None, output_format="gpd"):
     # Step 1: Determine the nearest geohash resolution if none is provided
     if resolution is None:
         resolution = get_nearest_geohash_resolution(raster_path)
@@ -132,11 +133,10 @@ def raster2geohash(raster_path, resolution=None, output_format=None):
             )
 
     # Always convert to GeoDataFrame for output
-    if not GEOPANDAS_AVAILABLE and (output_format is None or output_format.lower() in ["gpd", "parquet", "shapefile", "shp", "gpkg", "geopackage", "geojson"]):
-        raise ImportError("geopandas is required for this output format")
+    # Build GeoDataFrame
     geometries = []
     properties = []
-    for data in tqdm(geohash_data, desc="Converting to GeoDataFrame", unit=" cells"):
+    for data in tqdm(geohash_data, desc="Converting raster to Geohash", unit=" cells"):
         geohash_id = data["geohash"]
         cell_polygon = geohash2geo(geohash_id)
         geometries.append(cell_polygon)
@@ -147,19 +147,7 @@ def raster2geohash(raster_path, resolution=None, output_format=None):
 
     # Use centralized output utility
     base_name = os.path.splitext(os.path.basename(raster_path))[0]
-    output_name = None
-    if output_format is not None:
-        ext_map = {
-            "csv": f"{base_name}2geohash.csv",
-            "parquet": f"{base_name}2geohash.parquet",
-            "shapefile": f"{base_name}2geohash.shp",
-            "shp": f"{base_name}2geohash.shp",
-            "gpkg": f"{base_name}2geohash.gpkg",
-            "geopackage": f"{base_name}2geohash.gpkg",
-            "geojson": f"{base_name}2geohash.geojson",
-        }
-        fmt = output_format.lower()
-        output_name = ext_map.get(fmt)
+    output_name = f"{base_name}2geohash" if output_format is not None else None
     return convert_to_output_format(gdf, output_format, output_name)
 
 
@@ -182,10 +170,8 @@ def raster2geohash_cli():
         "-f",
         "--output_format",
         type=str,
-        required=False,
-        default=None,
-        choices=["geojson", "geojson_dict", "csv", "parquet", "shapefile", "shp", "gpkg", "geopackage"],
-        help="Output format: geojson (file), geojson_dict (Python dict), csv, parquet, shapefile/shp, gpkg/geopackage. Default is csv.",
+        choices=OUTPUT_FORMATS,
+        default="gpd",
     )
 
     args = parser.parse_args()
@@ -193,36 +179,14 @@ def raster2geohash_cli():
     resolution = args.resolution
     output_format = args.output_format
 
-    # Set default output format to csv if none specified
-    if output_format is None:
-        output_format = "csv"
-
     if not os.path.exists(raster):
         print(f"Error: The file {raster} does not exist.")
         return
 
-    args.resolution = validate_geohash_resolution(args.resolution)
 
     result = raster2geohash(raster, resolution, output_format)
-    base_name = os.path.splitext(os.path.basename(raster))[0]
-
-    # Handle different output formats for file saving
-    if output_format.lower() == "csv":
-        output_name = f"{base_name}2geohash.csv"
-        if result and len(result) > 0:
-            fieldnames = list(result[0].keys())
-            with open(output_name, "w", newline="utf-8") as f:
-                writer = csv.DictWriter(f, fieldnames=fieldnames)
-                writer.writeheader()
-                writer.writerows(result)
-        print(f"Output saved as {output_name}")
-    elif output_format.lower() in ["geojson", "parquet", "shapefile", "shp", "gpkg", "geopackage"]:
-        pass
-    elif output_format.lower() == "geojson_dict":
-        if isinstance(result, dict) and "features" in result:
-            print(f"GeoJSON dict generated with {len(result['features'])} features.")
-        else:
-            print("GeoJSON dict generated.")
+    if output_format in STRUCTURED_FORMATS:
+        print(result)
 
 if __name__ == "__main__":
     raster2geohash_cli()

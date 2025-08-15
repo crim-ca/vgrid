@@ -19,6 +19,7 @@ import geopandas as gpd
 from vgrid.dggs.rhealpixdggs.dggs import WGS84_003 as rhealpix_dggs
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries, rhealpix_cell_to_polygon
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format,validate_rhealpix_resolution
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 from collections import defaultdict
 
 def rhealpix_compact(rhealpix_ids):
@@ -89,11 +90,9 @@ def get_rhealpix_resolution(rhealpix_id):
 
 def rhealpixcompact(
     input_data,
-    rhealpix_id=None,
-    output_format=None,
+    rhealpix_id="rhealpix",
+    output_format="gpd",
 ):
-    if not rhealpix_id:
-        rhealpix_id = "rhealpix"
     gdf = process_input_data_compact(input_data, rhealpix_id)
     rhealpix_ids = gdf[rhealpix_id].drop_duplicates().tolist()
     if not rhealpix_ids:
@@ -122,23 +121,13 @@ def rhealpixcompact(
         except Exception:
             continue
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
-    if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
+    if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_name = f"{base}_rhealpix_compacted{ext}"
+            output_name = f"{base}_rhealpix_compacted"
         else:
-            output_name = f"rhealpix_compacted{ext}"
+            output_name = f"rhealpix_compacted"
     return convert_to_output_format(out_gdf, output_format, output_name)
 
 def rhealpixcompact_cli():
@@ -151,7 +140,7 @@ def rhealpixcompact_cli():
         help="Input rHEALPix (GeoJSON, Shapefile, CSV, Parquet, or pickled GeoDataFrame .gpd/.geopandas)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="rHEALPix ID field")
-    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+    parser.add_argument("-f", "--output_format", type=str, default="gpd", choices=OUTPUT_FORMATS, help="Output format")
 
     args = parser.parse_args()
     input_data = args.input
@@ -162,39 +151,16 @@ def rhealpixcompact_cli():
         rhealpix_id=cellid,
         output_format=output_format,
     )
-    if output_format is None:
+    if output_format in STRUCTURED_FORMATS:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_rhealpix_compacted{ext}"
-        else:
-            output = f"rhealpix_compacted{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
-    else:
-        print("rHEALPix compact completed.")
 
 def rhealpixexpand(
     input_data,
     resolution,
-    rhealpix_id=None,
-    output_format=None,
+    rhealpix_id="rhealpix",
+    output_format="gpd",
 ):
     resolution = validate_rhealpix_resolution(resolution)
-    if not rhealpix_id:
-        rhealpix_id = "rhealpix"
     gdf = process_input_data_compact(input_data, rhealpix_id)
     rhealpix_ids = gdf[rhealpix_id].drop_duplicates().tolist()
     if not rhealpix_ids:
@@ -229,23 +195,13 @@ def rhealpixexpand(
         except Exception:
             continue
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
-    if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
+    if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_name = f"{base}_rhealpix_expanded{ext}"
+            output_name = f"{base}_rhealpix_expanded"
         else:
-            output_name = f"rhealpix_expanded{ext}"
+            output_name = f"rhealpix_expanded"
     return convert_to_output_format(out_gdf, output_format, output_name)
 
 def rhealpixexpand_cli():
@@ -265,7 +221,7 @@ def rhealpixexpand_cli():
         help="Target rHEALPix resolution to expand to (must be greater than input cells)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="rHEALPix ID field")
-    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+    parser.add_argument("-f", "--output_format", type=str, default="gpd", choices=OUTPUT_FORMATS, help="Output format")
 
     args = parser.parse_args()
     input_data = args.input
@@ -278,26 +234,5 @@ def rhealpixexpand_cli():
         rhealpix_id=cellid,
         output_format=output_format,
     )
-    if output_format is None:
+    if output_format in STRUCTURED_FORMATS:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_rhealpix_expanded{ext}"
-        else:
-            output = f"rhealpix_expanded{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
-    else:
-        print("rHEALPix expand completed.") 

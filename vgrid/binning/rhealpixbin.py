@@ -1,21 +1,18 @@
 import argparse
-import os
-import json
 import statistics
 from collections import defaultdict, Counter
-from shapely.geometry import Point
 from tqdm import tqdm
 from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_value
 from vgrid.utils.geometry import rhealpix_cell_to_polygon
 from vgrid.conversion.latlon2dggs import latlon2rhealpix
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
-import pandas as pd
 import geopandas as gpd
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, STATS_OPTIONS
 rhealpix_dggs = RHEALPixDGGS(ellipsoid=WGS84_ELLIPSOID, north_square=1, south_square=3, N_side=3)
 
-def rhealpix_bin(data, resolution, stats, category=None, numeric_field=None, lat_col="lat", lon_col="lon", **kwargs):
+def rhealpix_bin(data, resolution, stats="count", category=None, numeric_field=None, lat_col="lat", lon_col="lon", **kwargs):
     gdf = process_input_data_bin(data, lat_col=lat_col, lon_col=lon_col, **kwargs)
     rhealpix_bins = defaultdict(lambda: defaultdict(get_default_stats_structure))
     for _, row in tqdm(gdf.iterrows(), total=len(gdf), desc="Binning points"):
@@ -82,10 +79,10 @@ def rhealpix_bin(data, resolution, stats, category=None, numeric_field=None, lat
 def rhealpixbin(
     data,
     resolution,
-    stats,
+    stats="count",
     category=None,
     numeric_field=None,
-    output_format=None,
+    output_format="gpd",
     **kwargs,
 ):
     if not isinstance(resolution, int):
@@ -95,9 +92,8 @@ def rhealpixbin(
     if stats != "count" and not numeric_field:
         raise ValueError("A numeric_field is required for statistics other than 'count'")
     result_gdf = rhealpix_bin(data, resolution, stats, category, numeric_field, **kwargs)
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet"]
     output_name = None
-    if output_format in file_formats:
+    if output_format in OUTPUT_FORMATS:
         import os
         ext_map = {
             "csv": ".csv",
@@ -132,21 +128,8 @@ def rhealpixbin_cli():
     parser.add_argument(
         "-stats",
         "--statistics",
-        choices=[
-            "count",
-            "min",
-            "max",
-            "sum",
-            "mean",
-            "median",
-            "std",
-            "var",
-            "range",
-            "minority",
-            "majority",
-            "variety",
-        ],
-        required=True,
+        choices=STATS_OPTIONS,
+        default="count",
         help="Statistic option",
     )
     parser.add_argument(
@@ -159,16 +142,10 @@ def rhealpixbin_cli():
         "-field", "--field", dest="numeric_field", required=False, help="Numeric field to compute statistics (required if stats != 'count')"
     )
     parser.add_argument(
-        "-o", "--output", 
-        required=False, 
-        help="Output file path (optional, will auto-generate if not provided)"
-    )
-    parser.add_argument(
         "-f", "--output_format",
         required=False,
-        default=None,
-        choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output output_format (default: None, returns GeoDataFrame)",
+        default="gpd",
+        choices=OUTPUT_FORMATS,
     )
     args = parser.parse_args()
     try:
@@ -177,9 +154,8 @@ def rhealpixbin_cli():
             resolution=args.resolution,
             stats=args.statistics,
             category=args.category,
-            numeric_field=args.numeric_field,
-            output_format=args.output_format,
-            output_path=args.output,
+            numeric_field=args.numeric_field,       
+            output_format=args.output_format
         )
         # Print notification is now handled in convert_to_output_format
     except Exception as e:

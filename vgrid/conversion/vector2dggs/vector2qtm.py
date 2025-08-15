@@ -553,7 +553,7 @@ def vector2qtm(
     predicate=None,
     compact=False,
     topology=False,
-    output_format=None,
+    output_format="gpd",
     include_properties=True,
     **kwargs,
 ):
@@ -573,23 +573,24 @@ def vector2qtm(
     if compact:
         result = qtmcompact(result, qtm_id="qtm", output_format="gpd")
 
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
+    file_formats = [
+        "csv",
+        "geojson",
+        "json",
+        "shapefile",
+        "shp",
+        "gpkg",
+        "geopackage",
+        "parquet",
+        "geoparquet",
+    ]
     output_name = None
     if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
         if isinstance(data, str):
             base = os.path.splitext(os.path.basename(data))[0]
-            output_name = f"{base}2qtm_{resolution}{ext}"
+            output_name = f"{base}2qtm_{resolution}"
         else:
-            output_name = f"qtm_{resolution}{ext}"
+            output_name = f"qtm_{resolution}"
     return convert_to_output_format(result, output_format, output_name)
 
 
@@ -635,29 +636,27 @@ def vector2qtm_cli():
         "-f",
         "--output_format",
         default="geojson",
-        choices=["geojson", "geojson_dict", "gpkg", "parquet", "csv", "shapefile", None],
+        choices=[
+            "geojson_dict",
+            "json_dict",
+            "geojson",
+            "json",
+            "csv",
+            "gpd",
+            "gdf",
+            "shp",
+            "shapefile",
+            "gpkg",
+            "geopackage",
+            "parquet",
+            "geoparquet",
+            None,
+        ],
         help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
     )
-    parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
     args.resolution = validate_qtm_resolution(args.resolution)
     data = args.input
-    output_name = args.output
-    if not output_name and args.output_format in [
-        "geojson",
-        "gpkg",
-        "parquet",
-        "csv",
-        "shapefile",
-    ]:
-        extensions = {
-            "geojson": ".geojson",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "csv": ".csv",
-            "shapefile": ".shp",
-        }
-        output_name = f"vector2qtm{extensions.get(args.output_format, '')}"
     try:
         result = vector2qtm(
             data,
@@ -666,17 +665,15 @@ def vector2qtm_cli():
             compact=args.compact,
             topology=args.topology,
             output_format=args.output_format,
-            output_name=output_name,
             include_properties=args.include_properties,
         )
         if args.output_format == "geojson":
             print(f"Output saved to {result}")
-        elif args.output_format == "geojson_dict":
+        elif args.output_format in ["geojson_dict", "json_dict"]:
             print(f"GeoJSON dict generated with {len(result['features'])} features.")
         elif args.output_format is None:
             print(f"List of {len(result)} QTM cell dicts returned.")
-        elif output_name:
-            print(f"Output saved to {output_name}")
+        # For file outputs, the utility prints the saved path
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)
         sys.exit(1)

@@ -7,7 +7,6 @@ import tarfile
 import requests
 from urllib.parse import urlparse
 
-
 def process_input_data_compact(input_data, id_field=None, crs="EPSG:4326"):
     """
     Convert various inputs into a GeoDataFrame with 'id_field' and None geometry.
@@ -168,28 +167,34 @@ def process_input_data_vector(input_data, crs="EPSG:4326", **kwargs):
 def convert_to_output_format(gdf, output_format=None, output_name=None):
     """
     Utility to output a GeoDataFrame in various formats.
-    output_format: None, 'csv','geojson', 'shapefile', 'gpd', 'geojson_dict', 'gpkg', 'geoparquet'
-    output_name: if provided, write to file in the current directory
+    output_format: None, 'csv','geojson', 'shapefile'/'shp', 'gpd'/'geopandas'/'gdf'/'geodataframe',
+                   'geojson_dict'/'json_dict', 'gpkg'/'geopackage', 'geoparquet'/'parquet'
+    output_name: base name or full filename; if provided without extension, an appropriate extension is appended.
     """
     if output_format is None:
         return gdf.to_dict(orient="records")
-    elif output_format in ["gpd", "geopandas"]:
+    elif output_format in ["gpd", "geopandas","gdf","geodataframe"]:
         if gdf.crs is None:
             gdf.set_crs("EPSG:4326", inplace=True)
         return gdf
     elif output_format == "csv":
         if output_name:
+            # Append extension only if missing
+            if not output_name.lower().endswith(".csv"):
+                output_name = f"{output_name}.csv"
             output_name = os.path.join(os.getcwd(), output_name)
             gdf.to_csv(output_name, index=False)
             print(f"Output file saved as: {output_name}")
             return output_name
         else:
             return gdf.to_csv(index=False)
-    elif output_format == "geojson_dict":
+    elif output_format in ["geojson_dict", "json_dict"]:
         return gdf.__geo_interface__
-    elif output_format == "geojson":
+    elif output_format in ["geojson", "json"]:
         geojson = gdf.__geo_interface__
         if output_name:
+            if not output_name.lower().endswith(".geojson"):
+                output_name = f"{output_name}.geojson"
             output_name = os.path.join(os.getcwd(), output_name)
             with open(output_name, "w", encoding="utf-8") as f:
                 json.dump(geojson, f, indent=2)
@@ -197,20 +202,24 @@ def convert_to_output_format(gdf, output_format=None, output_name=None):
             return output_name
         else:
             return geojson
-    elif output_format == "shapefile":
+    elif output_format in ["shapefile", "shp"]:
         if not output_name:
             output_name = os.path.join(os.getcwd(), "output.shp")
         else:
+            if not output_name.lower().endswith(".shp"):
+                output_name = f"{output_name}.shp"
             output_name = os.path.join(os.getcwd(), output_name)
         if gdf.crs is None:
             gdf.set_crs("EPSG:4326", inplace=True)
         gdf.to_file(output_name, driver="ESRI Shapefile")
         print(f"Output file saved as: {output_name}")
         return output_name
-    elif output_format == "gpkg":
+    elif output_format in ["gpkg", "geopackage"]:
         if not output_name:
             output_name = os.path.join(os.getcwd(), "output.gpkg")
         else:
+            if not output_name.lower().endswith(".gpkg"):
+                output_name = f"{output_name}.gpkg"
             output_name = os.path.join(os.getcwd(), output_name)
         if gdf.crs is None:
             gdf.set_crs("EPSG:4326", inplace=True)
@@ -221,6 +230,8 @@ def convert_to_output_format(gdf, output_format=None, output_name=None):
         if not output_name:
             output_name = os.path.join(os.getcwd(), "output.parquet")
         else:
+            if not output_name.lower().endswith(".parquet"):
+                output_name = f"{output_name}.parquet"
             output_name = os.path.join(os.getcwd(), output_name)
         if gdf.crs is None:
             gdf.set_crs("EPSG:4326", inplace=True)
@@ -271,7 +282,6 @@ def validate_a5_resolution(resolution):
     if resolution < 0 or resolution > 29:
         raise ValueError(f"Resolution must be in range [0..29], got {resolution}")
     return resolution
-
 
 
 def validate_geohash_resolution(resolution):

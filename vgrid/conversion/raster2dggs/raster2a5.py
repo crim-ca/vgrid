@@ -12,6 +12,7 @@ from vgrid.utils.antimeridian import fix_polygon
 from vgrid.utils.geometry import geodesic_dggs_metrics
 from math import cos, radians
 from vgrid.utils.io import validate_a5_resolution, convert_to_output_format
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 # Optional imports for additional output formats
 try:
@@ -67,7 +68,7 @@ def convert_numpy_types(obj):
         return obj
 
 
-def raster2a5(raster_path, resolution=None, output_format=None):
+def raster2a5(raster_path, resolution=None, output_format="gpd"):
     # Step 1: Determine the nearest a5 resolution if none is provided
     if resolution is None:
         resolution = get_nearest_a5_resolution(raster_path)
@@ -91,7 +92,7 @@ def raster2a5(raster_path, resolution=None, output_format=None):
 
     # Build GeoDataFrame as the base
     properties = []
-    for a5_token in tqdm(a5_tokens, desc="Building GeoDataFrame", unit=" cells"):
+    for a5_token in tqdm(a5_tokens, desc="Converting raster to A5", unit=" cells"):
         try:
             a5_id = a5.hex_to_bigint(a5_token)
             cell_boundary = a5.cell_to_boundary(a5_id)
@@ -118,26 +119,12 @@ def raster2a5(raster_path, resolution=None, output_format=None):
             # Skip cells that can't be processed
             continue
 
-    if not GEOPANDAS_AVAILABLE:
-        if output_format is None or output_format.lower() == "gpd":
-            raise ImportError("geopandas is required for GeoDataFrame output")
+    # Build GeoDataFrame
     gdf = gpd.GeoDataFrame(properties, geometry="geometry", crs="EPSG:4326")
 
     # Use centralized output utility
     base_name = os.path.splitext(os.path.basename(raster_path))[0]
-    output_name = None
-    if output_format is not None:
-        ext_map = {
-            "csv": f"{base_name}2a5.csv",
-            "parquet": f"{base_name}2a5.parquet",
-            "shapefile": f"{base_name}2a5.shp",
-            "shp": f"{base_name}2a5.shp",
-            "gpkg": f"{base_name}2a5.gpkg",
-            "geopackage": f"{base_name}2a5.gpkg",
-            "geojson": f"{base_name}2a5.geojson",
-        }
-        fmt = output_format.lower()
-        output_name = ext_map.get(fmt)
+    output_name = f"{base_name}2a5" if output_format is not None else None
     return convert_to_output_format(gdf, output_format, output_name)
 
 
@@ -160,10 +147,8 @@ def raster2a5_cli():
         "-f",
         "--output_format",
         type=str,
-        required=False,
-        default=None,
-        choices=["geojson", "geojson_dict", "csv", "parquet", "shapefile", "shp", "gpkg", "geopackage"],
-        help="Output format: geojson (file), geojson_dict (Python dict), csv, parquet, shapefile/shp, gpkg/geopackage. Default is csv.",
+        choices=OUTPUT_FORMATS,
+        default="gpd",
     )
 
     args = parser.parse_args()
@@ -171,36 +156,13 @@ def raster2a5_cli():
     resolution = args.resolution
     output_format = args.output_format
 
-    # Set default output format to csv if none specified
-    if output_format is None:
-        output_format = "csv"
-
     if not os.path.exists(raster):
         print(f"Error: The file {raster} does not exist.")
         return
 
-    args.resolution = validate_a5_resolution(args.resolution)
-
     result = raster2a5(raster, resolution, output_format)
-    base_name = os.path.splitext(os.path.basename(raster))[0]
-
-    # Handle different output formats for file saving
-    if output_format.lower() == "csv":
-        output_name = f"{base_name}2a5.csv"
-        if result and len(result) > 0:
-            fieldnames = list(result[0].keys())
-            with open(output_name, "w", newline="utf-8") as f:
-                writer = csv.DictWriter(f, fieldnames=fieldnames)
-                writer.writeheader()
-                writer.writerows(result)
-        print(f"Output saved as {output_name}")
-    elif output_format.lower() in ["geojson", "parquet", "shapefile", "shp", "gpkg", "geopackage"]:
-        pass
-    elif output_format.lower() == "geojson_dict":
-        if isinstance(result, dict) and "features" in result:
-            print(f"GeoJSON dict generated with {len(result['features'])} features.")
-        else:
-            print("GeoJSON dict generated.")
+    if output_format in STRUCTURED_FORMATS:
+        print(result)
 
 if __name__ == "__main__":
     raster2a5_cli() 

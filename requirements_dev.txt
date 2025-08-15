@@ -1,6 +1,7 @@
 tqdm>=4.67.1
 h3>=4.1.1
 pya5>=0.4.1
+dggal
 geopandas
 fiona
 scipy

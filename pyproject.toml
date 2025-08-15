@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "vgrid"
-version = "1.3.25"
+version = "1.3.26"
 description = "Vgrid - DGGS and Cell-based Geocoding Utilites"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -18,6 +18,7 @@ dependencies = [
     "tqdm~=4.67.1",
     "h3~=4.1.1",
     "pya5~=0.4.1",
+    "dggal",
     "geopandas",
     "fiona",
     "scipy",
@@ -164,7 +165,6 @@ rhealpixgrid = "vgrid.generator.rhealpixgrid:rhealpixgrid_cli"
 isea4tgrid = "vgrid.generator.isea4tgrid:isea4tgrid_cli"
 isea3hgrid = "vgrid.generator.isea3hgrid:isea3hgrid_cli"
 easegrid = "vgrid.generator.easegrid:easegrid_cli"
-dggridgen = "vgrid.generator.dggridgen:dggridgen_cli"
 qtmgrid = "vgrid.generator.qtmgrid:qtmgrid_cli"
 olcgrid = "vgrid.generator.olcgrid:olcgrid_cli"
 geohashgrid = "vgrid.generator.geohashgrid:geohashgrid_cli"
@@ -175,6 +175,9 @@ tilecodegrid = "vgrid.generator.tilecodegrid:tilecodegrid_cli"
 quadkeygrid = "vgrid.generator.quadkeygrid:quadkeygrid_cli"
 maidenheadgrid = "vgrid.generator.maidenheadgrid:maidenheadgrid_cli"
 garsgrid = "vgrid.generator.garsgrid:garsgrid_cli"
+
+dggridgen = "vgrid.generator.dggridgen:dggridgen_cli"
+dggalgen = "vgrid.generator.dggalgen:dggalgen_cli"
 
 # DGGS Inspect
 h3inspect = "vgrid.stats.h3stats:h3inspect_cli"
@@ -193,6 +196,7 @@ quadkeyinspect = "vgrid.stats.quadkeystats:quadkeyinspect_cli"
 maidenheadinspect = "vgrid.stats.maidenheadstats:maidenheadinspect_cli"
 garsinspect = "vgrid.stats.garsstats:garsinspect_cli"
 dggsinspect = "vgrid.stats.dggsstats:dggsinspect_cli"
+dggalinspect = "vgrid.stats.dggalstats:dggalinspect_cli"
 
 # DGGS Stats
 h3stats = "vgrid.stats.h3stats:h3stats_cli"
@@ -212,6 +216,7 @@ tilecodestats = "vgrid.stats.tilecodestats:tilecodestats_cli"
 quadkeystats = "vgrid.stats.quadkeystats:quadkeystats_cli"
 maidenheadstats = "vgrid.stats.maidenheadstats:maidenheadstats_cli"
 garsstats = "vgrid.stats.garsstats:garsstats_cli"
+dggalstats = "vgrid.stats.dggalstats:dggalstats_cli"
 
 # Polyhedra Generator
 tetrahedron = "vgrid.generator.polyhedra.tetrahedron:tetrahedron_cli"

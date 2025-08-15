@@ -37,6 +37,7 @@ from vgrid.conversion.dggs2geo.a52geo import a52geo
 from vgrid.conversion.dggscompact.a5compact import a5compact
 from vgrid.stats.a5stats import a5_metrics
 geod = Geod(ellps="WGS84")
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 
 def point2a5(
@@ -688,7 +689,7 @@ def vector2a5(
     predicate=None,
     compact=False,
     topology=False,
-    output_format=None,
+    output_format="gpd",
     include_properties=True,
     **kwargs,
 ):
@@ -703,29 +704,30 @@ def vector2a5(
     result = geodataframe2a5(
         gdf, resolution, predicate, compact, topology, include_properties
     )
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
+    file_formats = [
+        "csv",
+        "geojson",
+        "json",
+        "shapefile",
+        "shp",
+        "gpkg",
+        "geopackage",
+        "parquet",
+        "geoparquet",
+    ]
     output_name = None
     if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
         if isinstance(data, str):
             base = os.path.splitext(os.path.basename(data))[0]
             if resolution is not None:
-                output_name = f"{base}2a5_{resolution}{ext}"
+                output_name = f"{base}2a5_{resolution}"
             else:
-                output_name = f"{base}2a5_topology{ext}"
+                output_name = f"{base}2a5_topology"
         else:
             if resolution is not None:
-                output_name = f"a5_{resolution}{ext}"
+                output_name = f"a5_{resolution}"
             else:
-                output_name = f"a5_topology{ext}"
+                output_name = f"a5_topology"
     return convert_to_output_format(result, output_format, output_name)
 
 
@@ -769,30 +771,13 @@ def vector2a5_cli():
     parser.add_argument(
         "-f",
         "--output_format",
-        default="geojson",
-        choices=["geojson", "geojson_dict", "gpkg", "parquet", "csv", "shapefile", None],
-        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
+        type=str,
+        choices=OUTPUT_FORMATS,
+        default="gpd",
     )
-    parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()
     args.resolution = validate_a5_resolution(args.resolution)
     data = args.input
-    output_name = args.output
-    if not output_name and args.output_format in [
-        "geojson",
-        "gpkg",
-        "parquet",
-        "csv",
-        "shapefile",
-    ]:
-        extensions = {
-            "geojson": ".geojson",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "csv": ".csv",
-            "shapefile": ".shp",
-        }
-        output_name = f"vector2a5{extensions.get(args.output_format, '')}"
     try:
         result = vector2a5(
             data,
@@ -801,17 +786,11 @@ def vector2a5_cli():
             compact=args.compact,
             topology=args.topology,
             output_format=args.output_format,
-            output_name=output_name,
             include_properties=args.include_properties,
         )
-        if args.output_format == "geojson":
-            print(f"Output saved to {result}")
-        elif args.output_format == "geojson_dict":
-            print(f"GeoJSON dict generated with {len(result)} features.")
-        elif args.output_format is None:
-            print(f"GeoDataFrame with {len(result)} A5 cell rows returned.")
-        elif output_name:
-            print(f"Output saved to {output_name}")
+        if args.output_format in STRUCTURED_FORMATS:
+            print(result)
+        # For file outputs, the utility prints the saved path
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)
         sys.exit(1)

@@ -11,7 +11,7 @@ from vgrid.dggs.easedggs.dggs.grid_addressing import (
     grid_ids_to_geos,
     geo_polygon_to_grid_ids,
 )
-from vgrid.utils.constants import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS, OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import validate_ease_resolution, convert_to_output_format
 # Initialize the geodetic model
@@ -132,7 +132,7 @@ def ease_grid_within_bbox(resolution, bbox):
     return gpd.GeoDataFrame(ease_rows, geometry="geometry", crs="EPSG:4326")
 
 
-def easegrid(resolution, bbox=None, output_format=None):
+def easegrid(resolution, bbox=None, output_format="gpd"):
     if bbox is None:
         bbox = [min_longitude, min_lattitude, max_longitude, max_latitude]
         level_spec = levels_specs[resolution]
@@ -146,34 +146,8 @@ def easegrid(resolution, bbox=None, output_format=None):
         gdf = ease_grid(resolution)
     else:
         gdf = ease_grid_within_bbox(resolution, bbox)
-    base_name = f"ease_grid_{resolution}"
-    if output_format is None:
-        return gdf
-    elif output_format in ["gpd", "geo"]:
-        return gdf
-    elif output_format == "geojson_dict":
-        return gdf.__geo_interface__
-    elif output_format == "geojson":
-        output_name = base_name + ".geojson"
-        geojson = gdf.__geo_interface__
-        with open(output_name, "w", encoding="utf-8") as f:
-            json.dump(geojson, f, indent=2)
-
-        return output_name
-    elif output_format == "csv":
-        output_name = base_name + ".csv"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format == "shapefile":
-        output_name = base_name + ".shp"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format == "gpkg":
-        output_name = base_name + ".gpkg"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format in ["geoparquet", "parquet"]:
-        output_name = base_name + ".parquet"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    else:
-        return convert_to_output_format(gdf, output_format)
+    output_name = f"ease_grid_{resolution}"
+    return convert_to_output_format(gdf, output_format, output_name)
 
 
 def easegrid_cli():
@@ -192,36 +166,20 @@ def easegrid_cli():
         "-f",
         "--output_format",
         type=str,
-        choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
-        default=None,
-        help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of EASE IDs)",
+        choices=OUTPUT_FORMATS,
+        default="gpd",
     )
     args = parser.parse_args()
-    if args.output_format == "None":
-        args.output_format = None
     resolution = args.resolution
     bbox = (
         args.bbox
         if args.bbox
         else [min_longitude, min_lattitude, max_longitude, max_latitude]
     )
-    if resolution < 0 or resolution > 6:
-        print("Please select a resolution in [0..6] range and try again")
-        return
     try:
         result = easegrid(resolution, bbox, args.output_format)
-        if result is None:
-            return
-        if args.output_format is None:
+        if args.output_format in STRUCTURED_FORMATS:
             print(result)
-        elif args.output_format in ["geo", "gpd"]:
-            print(result)
-        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
-            print(f"Output saved as {result}")
-        elif args.output_format == "geojson" and isinstance(result, dict):
-            print(json.dumps(result, indent=2))
-        else:
-            print(f"Output saved in current directory.")
     except ValueError as e:
         print(f"Error: {str(e)}")
         return

@@ -27,7 +27,44 @@ VMIN_TRI = 0.5
 VMAX_TRI = 0.7
 VCENTER_TRI = 0.65
 
+OUTPUT_FORMATS = [
+    "geojson_dict", "json_dict", 
+    "gpd", "geopandas", "gdf", "geodataframe", 
+    "csv",
+    "geojson", "json", 
+    "shp","shapefile", 
+    "gpkg", "geopackage", 
+    "parquet", "geoparquet"]
 
+STRUCTURED_FORMATS = [
+    "gpd","geopandas","gdf","geodataframe",
+    "geojson_dict", "json_dict"]
+
+STATS_OPTIONS = [
+            "count",
+            "min",
+            "max",
+            "sum",
+            "mean",
+            "median",
+            "std",
+            "var",
+            "range",
+            "minority",
+            "majority",
+            "variety",
+        ]
+        
+DGGAL_TYPES = [
+    "gnosis",
+    "isea3h",
+    "isea9r",
+    "ivea3h",
+    "ivea9r",
+    "rtea3h",
+    "rtea9r",
+    "rhealpix",
+]
 # ISEA4T Resolution to Accuracy mapping
 ISEA4T_RES_ACCURACY_DICT = {
     0: 25_503_281_086_204.43,

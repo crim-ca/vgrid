@@ -1,16 +1,14 @@
 import argparse
-import os
-import json
-from shapely.geometry import shape, Point
+from shapely.geometry import Point
 from collections import defaultdict, Counter
 import statistics
 from tqdm import tqdm
 from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_value
-import pandas as pd
 import geopandas as gpd
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format
+from vgrid.utils.constants import STATS_OPTIONS, OUTPUT_FORMATS, STRUCTURED_FORMATS     
 
-def polygon_bin(polygon_data, point_data, stat, category=None, field_name=None, lat_col="lat", lon_col="lon", **kwargs):
+def polygon_bin(polygon_data, point_data, stat="count", category=None, field_name=None, lat_col="lat", lon_col="lon", **kwargs):
     """
     Bins points into arbitrary polygon features and computes statistics.
 
@@ -54,42 +52,42 @@ def polygon_bin(polygon_data, point_data, stat, category=None, field_name=None, 
     result_records = []
     for poly_idx, poly_row, poly_shape in polygons:
         categories = polygon_bins.get(poly_idx, {})
-        row_data = poly_row.to_dict()
-        row_data["geometry"] = poly_shape
+        polygon_row = poly_row.to_dict()
+        polygon_row["geometry"] = poly_shape
 
         for cat, values in categories.items():
             key_prefix = "" if category is None else f"{cat}_"
 
             if stat == "count":
-                row_data[f"{key_prefix}count"] = values["count"]
+                polygon_row[f"{key_prefix}count"] = values["count"]
             elif stat == "sum":
-                row_data[f"{key_prefix}sum"] = sum(values["sum"])
+                polygon_row[f"{key_prefix}sum"] = sum(values["sum"])
             elif stat == "min":
-                row_data[f"{key_prefix}min"] = min(values["min"])
+                polygon_row[f"{key_prefix}min"] = min(values["min"])
             elif stat == "max":
-                row_data[f"{key_prefix}max"] = max(values["max"])
+                polygon_row[f"{key_prefix}max"] = max(values["max"])
             elif stat == "mean":
-                row_data[f"{key_prefix}mean"] = statistics.mean(values["mean"])
+                polygon_row[f"{key_prefix}mean"] = statistics.mean(values["mean"])
             elif stat == "median":
-                row_data[f"{key_prefix}median"] = statistics.median(values["median"])
+                polygon_row[f"{key_prefix}median"] = statistics.median(values["median"])
             elif stat == "std":
-                row_data[f"{key_prefix}std"] = statistics.stdev(values["std"]) if len(values["std"]) > 1 else 0
+                polygon_row[f"{key_prefix}std"] = statistics.stdev(values["std"]) if len(values["std"]) > 1 else 0
             elif stat == "var":
-                row_data[f"{key_prefix}var"] = statistics.variance(values["var"]) if len(values["var"]) > 1 else 0
+                polygon_row[f"{key_prefix}var"] = statistics.variance(values["var"]) if len(values["var"]) > 1 else 0
             elif stat == "range":
-                row_data[f"{key_prefix}range"] = max(values["range"]) - min(values["range"]) if values["range"] else 0
+                polygon_row[f"{key_prefix}range"] = max(values["range"]) - min(values["range"]) if values["range"] else 0
             elif stat == "minority":
                 freq = Counter(values["values"])
                 min_item = min(freq.items(), key=lambda x: x[1])[0] if freq else None
-                row_data[f"{key_prefix}minority"] = min_item
+                polygon_row[f"{key_prefix}minority"] = min_item
             elif stat == "majority":
                 freq = Counter(values["values"])
                 max_item = max(freq.items(), key=lambda x: x[1])[0] if freq else None
-                row_data[f"{key_prefix}majority"] = max_item
+                polygon_row[f"{key_prefix}majority"] = max_item
             elif stat == "variety":
-                row_data[f"{key_prefix}variety"] = len(set(values["values"]))
+                polygon_row[f"{key_prefix}variety"] = len(set(values["values"]))
 
-        result_records.append(row_data)
+        result_records.append(polygon_row)
 
     result_gdf = gpd.GeoDataFrame(result_records, geometry="geometry", crs="EPSG:4326")
     return result_gdf
@@ -97,20 +95,19 @@ def polygon_bin(polygon_data, point_data, stat, category=None, field_name=None, 
 def polygonbin(
     polygon_data,
     point_data,
-    stat,
+    stat="count",
     category=None,
     field_name=None,
-    output_format=None,
+    output_format="gpd",
     **kwargs,
 ):
-    if stat not in ["count", "min", "max", "sum", "mean", "median", "std", "var", "range", "minority", "majority", "variety"]:
+    if stat not in STATS_OPTIONS:
         raise ValueError(f"Unsupported statistic: {stat}")
     if stat != "count" and not field_name:
         raise ValueError("A field_name is required for statistics other than 'count'")
     result_gdf = polygon_bin(polygon_data, point_data, stat, category, field_name, **kwargs)
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet"]
     output_name = None
-    if output_format in file_formats:
+    if output_format in OUTPUT_FORMATS:
         import os
         ext_map = {
             "csv": ".csv",
@@ -144,22 +141,9 @@ def polygonbin_cli():
     parser.add_argument(
         "-stats",
         "--statistic",
-        choices=[
-            "count",
-            "min",
-            "max",
-            "sum",
-            "mean",
-            "median",
-            "std",
-            "var",
-            "range",
-            "minority",
-            "majority",
-            "variety",
-        ],
-        required=True,
-        help="Statistic option: choose from count, min, max, sum, mean, median, std, var, range, minority, majority, variety",
+        choices=STATS_OPTIONS,
+        default="count",
+        help="Statistic option",
     )
     parser.add_argument(
         "-category",
@@ -170,17 +154,12 @@ def polygonbin_cli():
     parser.add_argument(
         "-field", "--field", dest="field_name", required=False, help="Field name for numeric values (required if stats != 'count')"
     )
-    parser.add_argument(
-        "-o", "--output", 
-        required=False, 
-        help="Output file path (optional, will auto-generate if not provided)"
-    )
+    # Removed -o/--output; output saved in CWD with predefined name
     parser.add_argument(
         "-f", "--output_format",
         required=False,
-        default=None,
-        choices=["geojson", "gpkg", "parquet", "csv", "shapefile"],
-        help="Output output_format (default: None, returns GeoDataFrame)",
+        default="gpd",
+        choices=OUTPUT_FORMATS,
     )
     args = parser.parse_args()
     try:
@@ -190,11 +169,10 @@ def polygonbin_cli():
             stat=args.statistic,
             category=args.category,
             field_name=args.field_name,
-            output_format=args.output_format,
-            output_path=args.output,
+            output_format=args.output_format            
         )
-        if isinstance(result, str):
-            print(f"Output saved to {result}")      
+        if args.output_format in STRUCTURED_FORMATS:
+            print(result)
     except Exception as e:
         print(f"Error: {str(e)}")
         return

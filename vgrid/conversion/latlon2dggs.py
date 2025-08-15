@@ -8,14 +8,13 @@ from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 import platform
 
-if platform.system() == "Windows":
-    from vgrid.dggs.eaggr.eaggr import Eaggr
-    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
-    from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.utils.constants import ISEA3H_RES_ACCURACY_DICT, ISEA4T_RES_ACCURACY_DICT
-    isea4t_dggs = Eaggr(Model.ISEA4T)
-    isea3h_dggs = Eaggr(Model.ISEA3H)
+from vgrid.dggs.eaggr.eaggr import Eaggr
+from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
+from vgrid.dggs.eaggr.enums.model import Model
+from vgrid.utils.constants import ISEA3H_RES_ACCURACY_DICT, ISEA4T_RES_ACCURACY_DICT
+isea4t_dggs = Eaggr(Model.ISEA4T)
+isea3h_dggs = Eaggr(Model.ISEA3H)
 
 if platform.system() == "Linux":
     from vgrid.dggs.healpy_helper import _latlon2cellid
@@ -210,14 +209,13 @@ def latlon2rhealpix_cli():
 
 
 def latlon2isea4t(lat, lon, res=21):
-    if platform.system() == "Windows":
-        res = validate_isea4t_resolution(res)
-        max_accuracy = ISEA4T_RES_ACCURACY_DICT[39]  # maximum cell_id length with 41 characters
-        lat_long_point = LatLongPoint(lat, lon, max_accuracy)
-        isea4t_cell_max_accuracy = isea4t_dggs.convert_point_to_dggs_cell(lat_long_point)
-        cell_id_len = res + 2
-        isea4t_cell = DggsCell(isea4t_cell_max_accuracy._cell_id[:cell_id_len])
-        return isea4t_cell._cell_id
+    res = validate_isea4t_resolution(res)
+    max_accuracy = ISEA4T_RES_ACCURACY_DICT[39]  # maximum cell_id length with 41 characters
+    lat_long_point = LatLongPoint(lat, lon, max_accuracy)
+    isea4t_cell_max_accuracy = isea4t_dggs.convert_point_to_dggs_cell(lat_long_point)
+    cell_id_len = res + 2
+    isea4t_cell = DggsCell(isea4t_cell_max_accuracy._cell_id[:cell_id_len])
+    return isea4t_cell._cell_id
 
 def latlon2isea4t_cli():
     """
@@ -242,13 +240,12 @@ def latlon2isea4t_cli():
 
 
 def latlon2isea3h(lat, lon, res=27):
-    if platform.system() == "Windows":
-        # res: [0..40], res=27 is suitable for geocoding
-        res = validate_isea3h_resolution(res)
-        accuracy = ISEA3H_RES_ACCURACY_DICT.get(res)
-        lat_long_point = LatLongPoint(lat, lon, accuracy)
-        isea3h_cell = isea3h_dggs.convert_point_to_dggs_cell(lat_long_point)
-        return str(isea3h_cell.get_cell_id())
+    # res: [0..40], res=27 is suitable for geocoding
+    res = validate_isea3h_resolution(res)
+    accuracy = ISEA3H_RES_ACCURACY_DICT.get(res)
+    lat_long_point = LatLongPoint(lat, lon, accuracy)
+    isea3h_cell = isea3h_dggs.convert_point_to_dggs_cell(lat_long_point)
+    return str(isea3h_cell.get_cell_id())
 
 
 def latlon2isea3h_cli():
