@@ -52,6 +52,7 @@ from .raster2dggs.raster2olc import raster2olc
 from .raster2dggs.raster2geohash import raster2geohash
 from .raster2dggs.raster2tilecode import raster2tilecode
 from .raster2dggs.raster2quadkey import raster2quadkey
+from .raster2dggs.raster2dggal import raster2dggal
 
 __all__ = [
     # LatLon to DGGS
@@ -70,5 +71,5 @@ __all__ = [
     'vector2ease', 'vector2qtm', 'vector2olc', 'vector2geohash',
     'vector2mgrs', 'vector2tilecode', 'vector2quadkey',    # Raster to DGGS
     'raster2h3', 'raster2s2', 'raster2a5', 'raster2rhealpix', 'raster2isea4t', 'raster2qtm',
-    'raster2olc', 'raster2geohash', 'raster2tilecode', 'raster2quadkey'
+    'raster2olc', 'raster2geohash', 'raster2tilecode', 'raster2quadkey', 'raster2dggal'
 ]

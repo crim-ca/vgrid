@@ -55,16 +55,18 @@ STATS_OPTIONS = [
             "variety",
         ]
         
-DGGAL_TYPES = [
-    "gnosis",
-    "isea3h",
-    "isea9r",
-    "ivea3h",
-    "ivea9r",
-    "rtea3h",
-    "rtea9r",
-    "rhealpix",
-]
+# DGGAL types and their default resolution ranges (min_res, max_res).
+# You can adjust these bounds manually as needed.
+DGGAL_TYPES = {
+    "gnosis": (0, 28),
+    "isea3h": (0, 33),
+    "isea9r": (0, 16),
+    "ivea3h": (0, 33),
+    "ivea9r": (0, 16),
+    "rtea3h": (0, 33),
+    "rtea9r": (0, 16),
+    "rhealpix": (0, 16),
+}
 # ISEA4T Resolution to Accuracy mapping
 ISEA4T_RES_ACCURACY_DICT = {
     0: 25_503_281_086_204.43,

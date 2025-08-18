@@ -5,7 +5,10 @@ import os
 import zipfile
 import tarfile
 import requests
+from shapely.geometry import shape
 from urllib.parse import urlparse
+from vgrid.utils.geometry import geodesic_dggs_metrics
+from vgrid.utils.constants import DGGAL_TYPES
 
 def process_input_data_compact(input_data, id_field=None, crs="EPSG:4326"):
     """
@@ -235,6 +238,83 @@ def convert_to_output_format(gdf, output_format=None, output_name=None):
             output_name = os.path.join(os.getcwd(), output_name)
         if gdf.crs is None:
             gdf.set_crs("EPSG:4326", inplace=True)
+        gdf.to_parquet(output_name)
+        print(f"Output file saved as: {output_name}")
+        return output_name
+    else:
+        raise ValueError(f"Unsupported output_format: {output_format}")
+
+def dggal_convert_to_output_format(gdf, output_format=None, crs=None, output_name=None):
+    """
+    Utility to output a GeoDataFrame in various formats.
+    output_format: None, 'csv','geojson', 'shapefile'/'shp', 'gpd'/'geopandas'/'gdf'/'geodataframe',
+                   'geojson_dict'/'json_dict', 'gpkg'/'geopackage', 'geoparquet'/'parquet'
+    output_name: base name or full filename; if provided without extension, an appropriate extension is appended.
+    """
+    if crs:
+        gdf.set_crs(f"proj={crs}", inplace=True)
+    else:
+        gdf.set_crs("EPSG:4326", inplace=True)
+
+    if output_format is None:
+        return gdf.to_dict(orient="records")
+    elif output_format in ["gpd", "geopandas","gdf","geodataframe"]:
+        return gdf
+    elif output_format == "csv":
+        if output_name:
+            # Append extension only if missing
+            if not output_name.lower().endswith(".csv"):
+                output_name = f"{output_name}.csv"
+            output_name = os.path.join(os.getcwd(), output_name)
+            gdf.to_csv(output_name, index=False)
+            print(f"Output file saved as: {output_name}")
+            return output_name
+        else:
+            return gdf.to_csv(index=False)
+    elif output_format in ["geojson_dict", "json_dict"]:
+        return gdf.__geo_interface__
+    elif output_format in ["geojson", "json"]:
+        geojson = gdf.__geo_interface__
+        if output_name:
+            if not output_name.lower().endswith(".geojson"):
+                output_name = f"{output_name}.geojson"
+            output_name = os.path.join(os.getcwd(), output_name)
+            with open(output_name, "w", encoding="utf-8") as f:
+                json.dump(geojson, f, indent=2)
+            print(f"Output file saved as: {output_name}")
+            return output_name
+        else:
+            return geojson
+    elif output_format in ["shapefile", "shp"]:
+        if not output_name:
+            output_name = os.path.join(os.getcwd(), "output.shp")
+        else:
+            if not output_name.lower().endswith(".shp"):
+                output_name = f"{output_name}.shp"
+            output_name = os.path.join(os.getcwd(), output_name)
+
+        gdf.to_file(output_name, driver="ESRI Shapefile")
+        print(f"Output file saved as: {output_name}")
+        return output_name
+    elif output_format in ["gpkg", "geopackage"]:
+        if not output_name:
+            output_name = os.path.join(os.getcwd(), "output.gpkg")
+        else:
+            if not output_name.lower().endswith(".gpkg"):
+                output_name = f"{output_name}.gpkg"
+            output_name = os.path.join(os.getcwd(), output_name)
+
+        gdf.to_file(output_name, driver="GPKG")
+        print(f"Output file saved as: {output_name}")
+        return output_name
+    elif output_format in ["geoparquet", "parquet"]:
+        if not output_name:
+            output_name = os.path.join(os.getcwd(), "output.parquet")
+        else:
+            if not output_name.lower().endswith(".parquet"):
+                output_name = f"{output_name}.parquet"
+            output_name = os.path.join(os.getcwd(), output_name)
+
         gdf.to_parquet(output_name)
         print(f"Output file saved as: {output_name}")
         return output_name
@@ -592,6 +672,48 @@ def validate_s2_resolution(resolution):
         raise ValueError(f"Resolution must be in range [0..28], got {resolution}")
     return resolution
 
+
+def validate_dggal_resolution(dggs_type: str, resolution: int) -> int:
+    """
+    Validate resolution for DGGAL-based DGGS types.
+
+    Dispatches to specific validators when available; otherwise enforces a
+    conservative default range suitable for most DGGAL models.
+
+    Args:
+        dggs_type: One of DGGAL_TYPES (e.g., 'gnosis', 'isea3h', 'rhealpix', ...)
+        resolution: Requested resolution level
+
+    Returns:
+        int: Validated resolution value
+
+    Raises:
+        ValueError: If dggs_type is unsupported or resolution is out of range
+        TypeError: If resolution is not an integer
+    """
+    if not isinstance(resolution, int):
+        raise TypeError(
+            f"Resolution must be an integer, got {type(resolution).__name__}"
+        )
+
+    if not isinstance(dggs_type, str):
+        raise TypeError(
+            f"dggs_type must be a string, got {type(dggs_type).__name__}"
+        )
+
+    dggs_type_norm = dggs_type.strip().lower()
+    if dggs_type_norm not in DGGAL_TYPES:
+        valid_types = list(DGGAL_TYPES.keys())
+        raise ValueError(f"dggs_type must be one of {valid_types}")
+
+    # Enforce bounds from DGGAL_TYPES mapping
+    min_res, max_res = DGGAL_TYPES[dggs_type_norm]
+    if resolution < min_res or resolution > max_res:
+        raise ValueError(
+            f"Resolution for '{dggs_type_norm}' must be in range [{min_res}..{max_res}], got {resolution}"
+        )
+    return resolution
+
 def gars_num_cells(resolution: int) -> int:
     """
     Return the total number of GARS cells at a given resolution.
@@ -927,6 +1049,7 @@ def download_files(
 
         for file in filepaths:
             os.remove(file)
+
 
 def download_folder(
     url=None,

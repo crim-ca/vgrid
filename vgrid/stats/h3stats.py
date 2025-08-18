@@ -8,12 +8,13 @@ import numpy as np
 import argparse
 import h3
 import geopandas as gpd
-from vgrid.generator.h3grid import h3_grid
+from vgrid.generator.h3grid import h3grid
 from vgrid.utils.geometry import check_crossing_geom        
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 from vgrid.utils.constants import VMIN_HEX, VMAX_HEX, VCENTER_HEX
+
 def h3_metrics(res, unit: str = "m"):
     """
     Return comprehensive metrics for a resolution including number of cells, 
@@ -186,7 +187,7 @@ def h3inspect(res):
             - ipq: Isoperimetric Quotient compactness
             - zsc: Zonal Standardized Compactness
     """
-    h3_gpd = h3_grid(res, output_format="gpd")
+    h3_gpd = h3grid(res, output_format="gpd")
     h3_gpd['crossed'] = h3_gpd['geometry'].apply(check_crossing_geom)
     h3_gpd['is_pentagon'] = h3_gpd['h3'].apply(h3.is_pentagon)
     mean_area = h3_gpd['cell_area'].mean()
