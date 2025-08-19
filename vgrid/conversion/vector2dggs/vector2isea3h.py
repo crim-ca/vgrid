@@ -275,7 +275,7 @@ def geometry2isea3h(
         dict: GeoJSON FeatureCollection with ISEA3H grid cells
     """
 
-    resolution = validate_isea3h_resolution(resolution)
+    resolution = validate_isea3h_resolution(resolution) 
     # Handle single geometry or list of geometries
     if not isinstance(geometries, list):
         geometries = [geometries]
@@ -567,7 +567,7 @@ def vector2isea3h_cli():
     
     # Allow running on all platforms
     
-    args.resolution = validate_isea3h_resolution(args.resolution)
+    args.resolution = validate_isea3h_resolution(args.resolution)           
     data = args.input
     try:
         result = vector2isea3h(

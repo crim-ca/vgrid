@@ -9,7 +9,7 @@ import geopandas as gpd
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
-from vgrid.utils.constants import AUTHALIC_AREA, VMIN_TRI, VMAX_TRI, VCENTER_TRI
+from vgrid.utils.constants import AUTHALIC_AREA, DGGS_TYPES, VMIN_TRI, VMAX_TRI, VCENTER_TRI
 from vgrid.generator.qtmgrid import qtm_grid
 from vgrid.utils.geometry import check_crossing_geom
 
@@ -66,8 +66,7 @@ def qtmstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
     
-    min_res = 1
-    max_res = 24
+    min_res, max_res = DGGS_TYPES["qtm"]   
     
     # Initialize lists to store data
     resolutions = []

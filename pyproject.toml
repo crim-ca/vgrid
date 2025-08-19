@@ -219,7 +219,9 @@ tilecodestats = "vgrid.stats.tilecodestats:tilecodestats_cli"
 quadkeystats = "vgrid.stats.quadkeystats:quadkeystats_cli"
 maidenheadstats = "vgrid.stats.maidenheadstats:maidenheadstats_cli"
 garsstats = "vgrid.stats.garsstats:garsstats_cli"
+dggalinfo = "vgrid.stats.dggalstats:dggalinfo_cli"
 dggalstats = "vgrid.stats.dggalstats:dggalstats_cli"
+dggstats = "vgrid.stats.dggsstats:dggstats_cli"
 
 # Polyhedra Generator
 tetrahedron = "vgrid.generator.polyhedra.tetrahedron:tetrahedron_cli"

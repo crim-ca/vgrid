@@ -26,23 +26,24 @@ if platform.system() == "Linux":
 
 from shapely import Point
 from vgrid.utils.io import  (
-    validate_h3_resolution, 
-    validate_s2_resolution, 
-    validate_a5_resolution, 
+    validate_h3_resolution,
+    validate_s2_resolution,
+    validate_a5_resolution,
     validate_healpix_resolution,
     validate_rhealpix_resolution,
     validate_isea4t_resolution,
     validate_isea3h_resolution,
     validate_ease_resolution,
     validate_qtm_resolution,
-    validate_olc_resolution, 
     validate_geohash_resolution,
     validate_georef_resolution,
-    validate_mgrs_resolution, 
+    validate_mgrs_resolution,
     validate_tilecode_resolution,
     validate_quadkey_resolution,
     validate_maidenhead_resolution,
     validate_gars_resolution,
+    validate_olc_resolution,
+    validate_dggal_resolution,
     validate_dggal_resolution,
 )
 
@@ -52,7 +53,6 @@ import argparse
 import shutil
 import subprocess
 import sys
-import json
 
 
 def latlon2h3(lat, lon, res=13):
@@ -634,11 +634,7 @@ def latlon2dggal(dggs_type: str, lat: float, lon: float, res: int = 8) -> str | 
 
     Returns the ZoneID string if found, otherwise None.
     """
-    # Normalize and validate DGGS type
     dggs_type_norm = str(dggs_type).strip().lower()
-    if dggs_type_norm not in DGGAL_TYPES:
-        raise ValueError(f"dggs_type must be one of {list(DGGAL_TYPES.keys())}")
-
     # Validate resolution against per-type bounds
     res = validate_dggal_resolution(dggs_type_norm, int(res))
 

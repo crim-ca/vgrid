@@ -1,7 +1,7 @@
 # Reference: https://observablehq.com/@claude-ducharme/h3-map
 # https://h3-snow.streamlit.app/
 
-import json, argparse
+import argparse
 from shapely.geometry import box, shape
 from shapely.ops import unary_union
 from tqdm import tqdm
@@ -75,6 +75,56 @@ def h3_grid_within_bbox(resolution, bbox):
                 h3_records.append(record)
 
         return gpd.GeoDataFrame(h3_records, geometry="geometry", crs="EPSG:4326")
+
+
+def h3_grid_ids(resolution):
+    """
+    Generate a list of H3 cell IDs for the whole world at a given resolution.
+
+    Args:
+        resolution (int): H3 resolution [0..15]
+
+    Returns:
+        list[str]: List of H3 cell IDs as strings
+    """
+    resolution = validate_h3_resolution(resolution)
+    total_cells = h3.get_num_cells(resolution)
+    base_cells = h3.get_res0_cells()
+    h3_ids = []
+    with tqdm(total=total_cells, desc="Generating H3 IDs", unit=" cells") as pbar:
+        for cell in base_cells:
+            child_cells = h3.cell_to_children(cell, resolution)
+            for child_cell in child_cells:
+                h3_ids.append(str(child_cell))
+                pbar.update(1)
+
+    return h3_ids
+
+
+def h3_grid_within_bbox_ids(resolution, bbox):
+    """
+    Generate a list of H3 cell IDs that intersect a bounding box.
+
+    Args:
+        resolution (int): H3 resolution [0..15]
+        bbox (list[float]): [min_lon, min_lat, max_lon, max_lat]
+
+    Returns:
+        list[str]: List of H3 cell IDs as strings that intersect the bbox
+    """
+    resolution = validate_h3_resolution(resolution)
+    bbox_polygon = box(*bbox)
+    distance = h3.average_hexagon_edge_length(resolution, unit="m") * 2
+    bbox_buffer = geodesic_buffer(bbox_polygon, distance)
+    bbox_buffer_cells = h3.geo_to_cells(bbox_buffer, resolution)
+    total_cells = len(bbox_buffer_cells)    
+    h3_ids = []
+    for bbox_buffer_cell in tqdm(bbox_buffer_cells, total=total_cells, desc="Generating H3 IDs"):
+        cell_polygon = h32geo(bbox_buffer_cell)
+        if cell_polygon.intersects(bbox_polygon):
+            h3_ids.append(str(bbox_buffer_cell))
+
+    return h3_ids
 
 
 def h3_grid_resample(

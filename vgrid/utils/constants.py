@@ -11,6 +11,13 @@ CHUNK_SIZE = 100_000
 AUTHALIC_RADIUS = 6371.0072  # km
 AUTHALIC_AREA = 4 * math.pi * AUTHALIC_RADIUS * AUTHALIC_RADIUS  # km^2
 
+#######  Use for DGGS Binning
+R_TRI = 0.88
+R_QUAD = 0.7
+R_PEN = 0.65
+R_HEX = 0.62
+
+#######  Use for DGGS Inspect
 VMIN_HEX = 0.8
 VMAX_HEX = 0.95
 VCENTER_HEX = 0.9
@@ -28,6 +35,7 @@ VMAX_TRI = 0.7
 VCENTER_TRI = 0.65
 
 OUTPUT_FORMATS = [
+    None,
     "geojson_dict", "json_dict", 
     "gpd", "geopandas", "gdf", "geodataframe", 
     "csv",
@@ -57,6 +65,7 @@ STATS_OPTIONS = [
         
 # DGGAL types and their default resolution ranges (min_res, max_res).
 # You can adjust these bounds manually as needed.
+ #### DGGAL
 DGGAL_TYPES = {
     "gnosis": (0, 28),
     "isea3h": (0, 33),
@@ -67,6 +76,26 @@ DGGAL_TYPES = {
     "rtea9r": (0, 16),
     "rhealpix": (0, 16),
 }
+
+DGGS_TYPES = {
+    "h3": (0, 15),
+    "s2": (0, 30),
+    "a5": (0, 29),  
+    "rhealpix": (0, 29),
+    "rhealpix": (0, 15),
+    "isea4t": (0, 39),
+    "isea3h": (0, 40),
+    "ease": (0, 6),
+    "qtm": (1, 24),
+    "geohash":(1,12),
+    "georef":(0, 10),
+    "mgrs":(0, 5),
+    "tilecode":(0, 29),
+    "quadkey":(0, 29),
+    "maidenhead":(1, 4),
+    "gars":(1, 4)    
+    }
+
 # ISEA4T Resolution to Accuracy mapping
 ISEA4T_RES_ACCURACY_DICT = {
     0: 25_503_281_086_204.43,

@@ -6,14 +6,13 @@ import pandas as pd
 import numpy as np
 import argparse
 import geopandas as gpd
-from vgrid.utils.constants import AUTHALIC_AREA, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
+from vgrid.utils.constants import AUTHALIC_AREA, DGGS_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
 from vgrid.generator.garsgrid import garsgrid
 from vgrid.utils.geometry import check_crossing_geom
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
-from vgrid.dggs import gars
-from vgrid.utils.io import gars_num_cells
+from vgrid.utils.io import gars_num_cells   
 
 
 def gars_metrics(res, unit: str = "m"):
@@ -69,8 +68,7 @@ def garsstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
     
-    min_res = 1
-    max_res = 4     
+    min_res, max_res = DGGS_TYPES["gars"]  
     
     # Initialize lists to store data
     resolutions = []

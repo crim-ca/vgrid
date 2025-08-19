@@ -11,7 +11,6 @@ Reference:
     https://s2.readthedocs.io/en/latest/quickstart.html
 """
 
-import json
 import argparse
 from shapely.geometry import shape
 from shapely.ops import unary_union
@@ -66,6 +65,31 @@ def s2_grid(resolution, bbox):
         s2_rows.append(row)
 
     return gpd.GeoDataFrame(s2_rows, geometry="geometry", crs="EPSG:4326")
+
+
+def s2_grid_ids(resolution, bbox):
+    """
+    Return a list of S2 cell tokens for a given resolution and bounding box.
+
+    Args:
+        resolution (int): S2 level [0..30]
+        bbox (list[float]): [min_lon, min_lat, max_lon, max_lat]
+
+    Returns:
+        list[str]: List of S2 cell tokens
+    """
+    resolution = validate_s2_resolution(resolution)
+    min_lng, min_lat, max_lng, max_lat = bbox
+    level = resolution
+    coverer = s2.RegionCoverer()
+    coverer.min_level = level
+    coverer.max_level = level
+    region = s2.LatLngRect(
+        s2.LatLng.from_degrees(min_lat, min_lng),
+        s2.LatLng.from_degrees(max_lat, max_lng),
+    )
+    covering = coverer.get_covering(region)
+    return [cell_id.to_token() for cell_id in covering]
 
 
 def s2_grid_resample(resolution, geojson_features):

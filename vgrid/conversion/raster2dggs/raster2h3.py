@@ -44,7 +44,6 @@ from tqdm import tqdm
 import rasterio
 import h3
 import numpy as np
-from shapely.geometry import Polygon
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import validate_h3_resolution, convert_to_output_format
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
@@ -125,7 +124,7 @@ def raster2h3(raster_path, resolution=None, output_format="gpd"):
         resolution = get_nearest_h3_resolution(raster_path)
         print(f"Nearest H3 resolution determined: {resolution}")
     else:
-        resolution = validate_h3_resolution(resolution)
+        resolution = validate_geohash_resolution(resolution)
 
     # Open the raster file to get metadata and data
     with rasterio.open(raster_path) as src:

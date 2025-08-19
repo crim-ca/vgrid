@@ -72,7 +72,7 @@ def get_isea4t_children_cells_within_bbox(
 
 
 def isea4t_grid(resolution):
-    resolution = validate_isea4t_resolution(resolution)
+    resolution = validate_isea4t_resolution(resolution) 
     children = get_isea4t_children_cells(ISEA4T_BASE_CELLS, resolution)
     isea4t_rows = []
     for child in tqdm(children, desc="Generating ISEA4T DGGS", unit=" cells"):
@@ -112,6 +112,35 @@ def isea4t_grid_within_bbox(resolution, bbox):
         )
         isea4t_rows.append(row)
     return gpd.GeoDataFrame(isea4t_rows, geometry="geometry", crs="EPSG:4326")
+
+
+def isea4t_grid_ids(resolution):
+    """
+    Return a list of ISEA4T cell IDs for the whole world at a given resolution.
+    """
+    resolution = validate_isea4t_resolution(resolution)
+    children = get_isea4t_children_cells(ISEA4T_BASE_CELLS, resolution)
+    return [str(cid) for cid in children]
+
+
+def isea4t_grid_within_bbox_ids(resolution, bbox):
+    """
+    Return a list of ISEA4T cell IDs intersecting the given bounding box at a given resolution.
+    """
+    resolution = validate_isea4t_resolution(resolution)
+    accuracy = ISEA4T_RES_ACCURACY_DICT.get(resolution)
+    bounding_box = box(*bbox)
+    bounding_box_wkt = bounding_box.wkt
+    isea4t_shapes = isea4t_dggs.convert_shape_string_to_dggs_shapes(
+        bounding_box_wkt, ShapeStringFormat.WKT, accuracy
+    )
+    isea4t_shape = isea4t_shapes[0]
+    bbox_cells = isea4t_shape.get_shape().get_outer_ring().get_cells()
+    bounding_cell = isea4t_dggs.get_bounding_dggs_cell(bbox_cells)
+    bounding_children = get_isea4t_children_cells_within_bbox(
+        bounding_cell.get_cell_id(), bounding_box, resolution
+    )
+    return list(bounding_children or [])
 
 
 def isea4t_grid_resample(resolution, geojson_features):

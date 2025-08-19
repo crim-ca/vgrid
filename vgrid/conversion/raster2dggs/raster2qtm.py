@@ -20,7 +20,6 @@ Functions:
 
 import os
 import argparse
-import csv
 import rasterio
 import numpy as np
 from math import cos, radians
@@ -28,8 +27,8 @@ from tqdm import tqdm
 from vgrid.stats.qtmstats import qtm_metrics
 from vgrid.conversion.latlon2dggs import latlon2qtm
 from vgrid.conversion.dggs2geo.qtm2geo import qtm2geo
-from vgrid.utils.io import validate_qtm_resolution, convert_to_output_format
-from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
+from vgrid.utils.io import validate_qtm_resolution, convert_to_output_format   
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS    
 
 # Optional imports for additional output formats
 try:
@@ -102,7 +101,7 @@ def raster2qtm(raster_path, resolution=None, output_format="gpd"):
         resolution = get_nearest_qtm_resolution(raster_path)
         print(f"Nearest qtm resolution determined: {resolution}")
     else:
-        resolution = validate_qtm_resolution(resolution)
+        resolution = validate_qtm_resolution(resolution)    
     # Open the raster file to get metadata and data
     with rasterio.open(raster_path) as src:
         raster_data = src.read()  # Read all bands

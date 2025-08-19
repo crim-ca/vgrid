@@ -33,10 +33,10 @@ from vgrid.utils.geometry import (
     shortest_polygon_distance
 )
 from vgrid.stats.s2stats import s2_metrics
-from vgrid.utils.io import validate_s2_resolution, process_input_data_vector, convert_to_output_format
+from vgrid.utils.io import validate_s2_resolution, process_input_data_vector, convert_to_output_format  
 geod = Geod(ellps="WGS84")
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
-
+        
 
 def point2s2(
     resolution,
@@ -343,7 +343,7 @@ def geometry2s2(
         >>> result = geometry2s2(geoms, 10, props, predicate="intersect")
         >>> result["type"]
         'FeatureCollection'
-    """
+    """ 
     resolution = validate_s2_resolution(resolution)
 
     # Handle single geometry or list of geometries
@@ -579,7 +579,7 @@ def vector2s2(
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    resolution = validate_s2_resolution(resolution)
+    resolution = validate_s2_resolution(resolution) 
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2s2(
         gdf, resolution, predicate, compact, topology, include_properties
@@ -650,7 +650,7 @@ def vector2s2_cli():
         default="gpd",
     )
     args = parser.parse_args()
-    args.resolution = validate_s2_resolution(args.resolution)
+    args.resolution = validate_s2_resolution(args.resolution)   
     data = args.input
     try:
         result = vector2s2(

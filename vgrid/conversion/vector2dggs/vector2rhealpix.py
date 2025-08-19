@@ -18,8 +18,7 @@ from vgrid.utils.geometry import (
     shortest_polyline_distance,
     shortest_polygon_distance,
 )
-from vgrid.utils.io import validate_rhealpix_resolution
-from vgrid.utils.io import process_input_data_vector, convert_to_output_format
+from vgrid.utils.io import validate_rhealpix_resolution,process_input_data_vector, convert_to_output_format
 rhealpix_dggs = RHEALPixDGGS()
 
 def point2rhealpix(
@@ -539,7 +538,7 @@ def vector2rhealpix(
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    resolution = validate_rhealpix_resolution(resolution)
+    resolution = validate_rhealpix_resolution(resolution)   
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2rhealpix(
         gdf, resolution, predicate, compact, topology, include_properties
@@ -626,7 +625,7 @@ def vector2rhealpix_cli():
         help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
     )
     args = parser.parse_args()
-    args.resolution = validate_rhealpix_resolution(args.resolution)
+    args.resolution = validate_rhealpix_resolution(args.resolution)     
     data = args.input
     try:
         result = vector2rhealpix(

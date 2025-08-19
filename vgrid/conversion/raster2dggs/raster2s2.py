@@ -10,7 +10,7 @@ from vgrid.stats.s2stats import s2_metrics
 from vgrid.utils.antimeridian import fix_polygon
 from vgrid.utils.geometry import geodesic_dggs_metrics
 from math import cos, radians
-from vgrid.utils.io import validate_s2_resolution, convert_to_output_format
+from vgrid.utils.io import validate_s2_resolution, convert_to_output_format 
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 # Optional imports for additional output formats

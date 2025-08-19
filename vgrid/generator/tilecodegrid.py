@@ -86,6 +86,34 @@ def tilecode_grid_resample(resolution, geojson_features):
     return gpd.GeoDataFrame(tilecode_records, geometry="geometry", crs="EPSG:4326")
 
 
+def tilecode_grid_ids(resolution):
+    """
+    Return a list of Tilecode IDs for the whole world at the given resolution.
+    """
+    resolution = validate_tilecode_resolution(resolution)
+    bbox = [-180.0, -85.05112878, 180.0, 85.05112878]
+    min_lon, min_lat, max_lon, max_lat = bbox
+    tiles = mercantile.tiles(min_lon, min_lat, max_lon, max_lat, resolution)
+    ids = []
+    for tile in tqdm(tiles, desc="Generating Tilecode IDs", unit=" cells"):
+        z, x, y = tile.z, tile.x, tile.y
+        ids.append(f"z{z}x{x}y{y}")
+    return ids
+
+
+def tilecode_grid_within_bbox_ids(resolution, bbox):
+    """
+    Return a list of Tilecode IDs intersecting the given bounding box at the given resolution.
+    """
+    resolution = validate_tilecode_resolution(resolution)
+    min_lon, min_lat, max_lon, max_lat = bbox
+    tiles = mercantile.tiles(min_lon, min_lat, max_lon, max_lat, resolution)
+    ids = []
+    for tile in tqdm(tiles, desc="Generating Tilecode IDs", unit=" cells"):
+        z, x, y = tile.z, tile.x, tile.y
+        ids.append(f"z{z}x{x}y{y}")
+    return ids
+
 def tilecodegrid(resolution, bbox=None, output_format="gpd"):
     """
     Generate Tilecode grid for pure Python usage.

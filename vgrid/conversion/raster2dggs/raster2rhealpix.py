@@ -28,7 +28,7 @@ import numpy as np
 import csv
 from vgrid.stats.rhealpixstats import rhealpix_metrics
 from vgrid.utils.geometry import geodesic_dggs_metrics, rhealpix_cell_to_polygon
-from vgrid.utils.io import validate_rhealpix_resolution, convert_to_output_format
+from vgrid.utils.io import validate_rhealpix_resolution, convert_to_output_format       
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 from math import cos, radians
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
@@ -101,7 +101,7 @@ def raster2rhealpix(raster_path, resolution=None, output_format="gpd"):
         resolution = get_nearest_rhealpix_resolution(raster_path)
         print(f"Nearest rhealpix resolution determined: {resolution}")
     else:
-        resolution = validate_rhealpix_resolution(resolution)
+        resolution = validate_rhealpix_resolution(resolution)   
     # Open the raster file to get metadata and data
     with rasterio.open(raster_path) as src:
         raster_data = src.read()  # Read all bands

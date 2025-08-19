@@ -65,8 +65,43 @@ def get_ease_cells_bbox(resolution, bbox):
     return cells_bbox
 
 
-def ease_grid(resolution):
+def ease_grid_ids(resolution):
+    """
+    Return a list of EASE-DGGS cell IDs for the whole world at a given resolution.
+
+    Args:
+        resolution (int): EASE resolution [0..6]
+
+    Returns:
+        list[str]: List of EASE cell IDs
+    """
     resolution = validate_ease_resolution(resolution)
+    level_spec = levels_specs[resolution]
+    n_row = level_spec["n_row"]
+    n_col = level_spec["n_col"]
+    total_cells = n_row * n_col   
+    return get_ease_cells(resolution)
+
+
+def ease_grid_within_bbox_ids(resolution, bbox):
+    """
+    Return a list of EASE-DGGS cell IDs that intersect a bounding box.
+
+    Args:
+        resolution (int): EASE resolution [0..6]
+        bbox (list[float]): [min_lon, min_lat, max_lon, max_lat]
+
+    Returns:
+        list[str]: List of EASE cell IDs intersecting the bbox
+    """
+    resolution = validate_ease_resolution(resolution)
+    cells_result = get_ease_cells_bbox(resolution, bbox)
+    cells = (cells_result or {}).get("result", {}).get("data", [])
+    return cells
+
+
+def ease_grid(resolution):
+    resolution = validate_ease_resolution(resolution)   
     ease_rows = []
     level_spec = levels_specs[resolution]
     n_row = level_spec["n_row"]

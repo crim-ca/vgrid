@@ -14,7 +14,7 @@ from vgrid.utils.io import validate_georef_resolution, convert_to_output_format
 from vgrid.utils.constants import GEOREF_RESOLUTION_DEGREES
 
 def georef_grid(bbox, resolution):
-    resolution = validate_georef_resolution(resolution)
+    resolution = validate_georef_resolution(resolution) # 0..4
     lon_min, lat_min, lon_max, lat_max = bbox
     resolution_degrees = GEOREF_RESOLUTION_DEGREES.get(resolution)
     longitudes = np.arange(lon_min, lon_max, resolution_degrees)
@@ -41,6 +41,35 @@ def georef_grid(bbox, resolution):
                 pbar.update(1)
 
     return gpd.GeoDataFrame(georef_records, geometry="geometry", crs="EPSG:4326")
+
+
+def georef_grid_ids(bbox, resolution):
+    """
+    Return a list of GEOREF IDs for a given bounding box at the specified resolution.
+
+    Args:
+        bbox (list[float]): [min_lon, min_lat, max_lon, max_lat]
+        resolution (int): GEOREF resolution [0..4]
+
+    Returns:
+        list[str]: List of GEOREF IDs
+    """
+    resolution = validate_georef_resolution(resolution)  # 0..4
+    lon_min, lat_min, lon_max, lat_max = bbox
+    resolution_degrees = GEOREF_RESOLUTION_DEGREES.get(resolution)
+    longitudes = np.arange(lon_min, lon_max, resolution_degrees)
+    latitudes = np.arange(lat_min, lat_max, resolution_degrees)
+
+    num_cells = len(longitudes) * len(latitudes)
+    ids = []
+    with tqdm(total=num_cells, desc="Generating GEOREF IDs", unit=" cells") as pbar:
+        for lon in longitudes:
+            for lat in latitudes:
+                georef_id = georef.encode(lat, lon, resolution)
+                ids.append(georef_id)
+                pbar.update(1)
+
+    return ids
 
 
 def georefgrid(resolution, bbox=None, output_format="gpd"):

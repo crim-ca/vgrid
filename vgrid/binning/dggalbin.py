@@ -1,12 +1,11 @@
 import os
 import argparse
 import statistics
-from collections import defaultdict, Counter
-from tqdm import tqdm
+from collections import Counter
 import geopandas as gpd
-from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_value
 from vgrid.conversion.latlon2dggs import latlon2dggal
 from vgrid.conversion.dggs2geo.dggal2geo import dggal2geojson
+from vgrid.generator.dggalgen import dggalgen
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format, validate_dggal_resolution
 from vgrid.utils.constants import STATS_OPTIONS, OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGAL_TYPES
 
@@ -23,114 +22,107 @@ def dggal_bin(
     **kwargs,
 ):
     """
-    Bin point data into DGGAL grid cells and compute statistics.
+    Bin point data into DGGAL grid cells and compute statistics using a single
+    grid generation + spatial join, followed by pandas groupby aggregation.
 
-    Args:
-        data: Input data in various formats (DataFrame, GeoDataFrame, file path, GeoJSON, etc.)
-        dggs_type: DGGAL type, one of DGGAL_TYPES
-        resolution: integer resolution for the chosen DGGAL type
-        stats: statistic to compute (see STATS_OPTIONS)
-        category: optional category field for grouping
-        numeric_field: numeric field to compute statistics (required if stats != 'count')
-        lat_col: latitude column name for tabular inputs
-        lon_col: longitude column name for tabular inputs
-        **kwargs: extra options passed to readers
+    This avoids per-point subprocess calls and is significantly faster.
 
-    Returns:
-        GeoDataFrame with DGGAL cell stats and geometry
+    Returns a GeoDataFrame with DGGAL cell stats and geometry.
     """
-    if dggs_type not in DGGAL_TYPES:
-        raise ValueError(f"dggs_type must be one of {DGGAL_TYPES}")
+
     resolution = validate_dggal_resolution(dggs_type, int(resolution))
+    
     if stats != "count" and not numeric_field:
         raise ValueError("A numeric_field is required for statistics other than 'count'")
 
-    # Process input data to GeoDataFrame
-    gdf = process_input_data_bin(data, lat_col=lat_col, lon_col=lon_col, **kwargs)
+    # 1) Normalize input to GeoDataFrame of points
+    points_gdf = process_input_data_bin(data, lat_col=lat_col, lon_col=lon_col, **kwargs)
+    # Keep only points and multipoints; ignore others
+    if not points_gdf.empty:
+        points_gdf = points_gdf[points_gdf.geometry.geom_type.isin(["Point", "MultiPoint"])].copy()
+        if "MultiPoint" in set(points_gdf.geometry.geom_type.unique()):
+            points_gdf = points_gdf.explode(index_parts=False, ignore_index=True)
 
-    bins = defaultdict(lambda: defaultdict(get_default_stats_structure))
 
-    for _, row in tqdm(gdf.iterrows(), total=len(gdf), desc="Binning points"):
-        geom = row.geometry
-        props = row.to_dict()
-        if geom is None:
-            continue
-        # Support Point and MultiPoint
-        if geom.geom_type == "Point":
-            zone = latlon2dggal(dggs_type, geom.y, geom.x, resolution)
-            if zone is not None:
-                append_stats_value(bins, zone, props, stats, category, numeric_field)
-        elif geom.geom_type == "MultiPoint":
-            for p in geom.geoms:
-                zone = latlon2dggal(dggs_type, p.y, p.x, resolution)
-                if zone is not None:
-                    append_stats_value(bins, zone, props, stats, category, numeric_field)
+    minx, miny, maxx, maxy = points_gdf.total_bounds  # lon/lat order
 
-    if not bins:
-        return gpd.GeoDataFrame(geometry=gpd.GeoSeries([], crs="EPSG:4326"))
-
-    # Resolve geometries per ZoneID and merge
-    zone_ids = list(bins.keys())
-    features = []
-    for zid in zone_ids:
-        fc = dggal2geojson(dggs_type, str(zid))
-        if isinstance(fc, dict) and fc.get("type") == "FeatureCollection":
-            feats = fc.get("features") or []
-            if isinstance(feats, list):
-                features.extend(feats)
-    if not features:
-        raise RuntimeError("Failed to retrieve DGGAL cell geometries via dggal2geojson")
-    grid_gdf = gpd.GeoDataFrame.from_features(features, crs="EPSG:4326")
     id_col = "zoneID"
-    if id_col not in grid_gdf.columns:
-        raise RuntimeError("Could not determine zoneID column from DGGAL grid output")
+    grid_gdf = dggalgen(dggs_type=dggs_type, resolution=resolution, output_format="gpd", bbox=(minx, miny, maxx, maxy))   
+    join_cols = []
+    if category and category in points_gdf.columns:
+        join_cols.append(category)
+    if stats != "count" and numeric_field:
+        if numeric_field not in points_gdf.columns:
+            raise ValueError(f"numeric_field '{numeric_field}' not found in input data")
+        join_cols.append(numeric_field)
+    left = points_gdf[[c for c in ["geometry", *join_cols] if c is not None]]
+    joined = gpd.sjoin(left, grid_gdf[[id_col, "geometry"]], how="inner", predicate="within")
+    
+    special_stats = {"range", "minority", "majority", "variety"}
+    if stats in special_stats:
+        value_field = numeric_field if numeric_field else category
+        if not value_field:
+            raise ValueError(
+                f"'{stats}' requires either numeric_field or category to be provided"
+            )
 
-    # Build geometry lookup
-    grid_gdf[id_col] = grid_gdf[id_col].astype(str)
-    geom_lookup = {str(row[id_col]): row.geometry for _, row in grid_gdf.iterrows()}
+        if category:
+            group_cols = [id_col, category]
+            if stats == "variety":
+                ser = joined.groupby(group_cols)[value_field].nunique()
+                grouped = ser.unstack(fill_value=0)
+                grouped.columns = [f"{cat}_variety" for cat in grouped.columns]
+            elif stats == "range":
+                ser = joined.groupby(group_cols)[value_field].agg(lambda s: (s.max() - s.min()) if len(s) else 0)
+                grouped = ser.unstack(fill_value=0)
+                grouped.columns = [f"{cat}_range" for cat in grouped.columns]
+            elif stats in {"minority", "majority"}:
+                def pick_value(s, pick):
+                    vc = s.value_counts()
+                    if vc.empty:
+                        return None
+                    if pick == "minority":
+                        vc = vc.sort_values(ascending=True)
+                    else:
+                        vc = vc.sort_values(ascending=False)
+                    return vc.index[0]
+                ser = joined.groupby(group_cols)[value_field].apply(lambda s: pick_value(s, stats))
+                grouped = ser.unstack()
+                grouped.columns = [f"{cat}_{stats}" for cat in grouped.columns]
+        else:
+            if stats == "variety":
+                grouped = joined.groupby(id_col)[value_field].nunique().to_frame("variety")
+            elif stats == "range":
+                grouped = joined.groupby(id_col)[value_field].agg(lambda s: (s.max() - s.min()) if len(s) else 0).to_frame("range")
+            elif stats in {"minority", "majority"}:
+                def pick_value(s, pick):
+                    vc = s.value_counts()
+                    if vc.empty:
+                        return None
+                    if pick == "minority":
+                        vc = vc.sort_values(ascending=True)
+                    else:
+                        vc = vc.sort_values(ascending=False)
+                    return vc.index[0]
+                grouped = joined.groupby(id_col)[value_field].apply(lambda s: pick_value(s, stats)).to_frame(stats)
+    else:
+        if category:
+            if stats == "count":
+                grouped = joined.groupby([id_col, category]).size().unstack(fill_value=0)
+                grouped.columns = [f"{cat}_count" for cat in grouped.columns]
+            else:
+                grouped = joined.groupby([id_col, category])[numeric_field].agg(stats).unstack()
+                grouped.columns = [f"{cat}_{stats}" for cat in grouped.columns]
+        else:
+            if stats == "count":
+                grouped = joined.groupby(id_col).size().to_frame("count")
+            else:
+                grouped = joined.groupby(id_col)[numeric_field].agg(stats).to_frame(stats)
+    grouped = grouped.reset_index()
 
-    rows = []
-    for zone_id, categories in bins.items():
-        try:
-            geom = geom_lookup.get(str(zone_id))
-            if geom is None or not getattr(geom, "is_valid", True):
-                continue
-            out_row = {
-                "zoneID": str(zone_id),
-                "geometry": geom,
-                "resolution": resolution,
-            }
-            for cat, values in categories.items():
-                key_prefix = "" if category is None else f"{cat}_"
-                if stats == "count":
-                    out_row[f"{key_prefix}count"] = values["count"]
-                elif stats == "sum":
-                    out_row[f"{key_prefix}sum"] = sum(values["sum"])
-                elif stats == "min":
-                    out_row[f"{key_prefix}min"] = min(values["min"]) if values["min"] else None
-                elif stats == "max":
-                    out_row[f"{key_prefix}max"] = max(values["max"]) if values["max"] else None
-                elif stats == "mean":
-                    out_row[f"{key_prefix}mean"] = statistics.mean(values["mean"]) if values["mean"] else 0
-                elif stats == "median":
-                    out_row[f"{key_prefix}median"] = statistics.median(values["median"]) if values["median"] else 0
-                elif stats == "std":
-                    out_row[f"{key_prefix}std"] = statistics.stdev(values["std"]) if len(values["std"]) > 1 else 0
-                elif stats == "var":
-                    out_row[f"{key_prefix}var"] = statistics.variance(values["var"]) if len(values["var"]) > 1 else 0
-                elif stats == "range":
-                    out_row[f"{key_prefix}range"] = (max(values["range"]) - min(values["range"])) if values["range"] else 0
-                elif stats == "minority":
-                    freq = Counter(values["values"]) ; out_row[f"{key_prefix}minority"] = (min(freq.items(), key=lambda x: x[1])[0] if freq else None)
-                elif stats == "majority":
-                    freq = Counter(values["values"]) ; out_row[f"{key_prefix}majority"] = (max(freq.items(), key=lambda x: x[1])[0] if freq else None)
-                elif stats == "variety":
-                    out_row[f"{key_prefix}variety"] = len(set(values["values"]))
-            rows.append(out_row)
-        except Exception:
-            continue
-
-    result_gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326")
+    out = grid_gdf[[id_col, "geometry"]].merge(grouped, on=id_col, how="inner")
+    out["resolution"] = resolution
+    result_gdf = gpd.GeoDataFrame(out, geometry="geometry", crs="EPSG:4326")
     return result_gdf
 
 

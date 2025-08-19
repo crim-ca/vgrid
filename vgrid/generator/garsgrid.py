@@ -8,7 +8,6 @@ from tqdm import tqdm
 from shapely.geometry import Polygon, box
 import numpy as np
 from vgrid.dggs.gars.garsgrid import GARSGrid  # Ensure the correct import path
-from vgrid.utils.io import validate_gars_resolution
 from vgrid.utils.constants import MAX_CELLS, OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import validate_gars_resolution, convert_to_output_format, gars_num_cells
@@ -88,6 +87,60 @@ def gars_grid_within_bbox(bbox, resolution):
 
     # Create a FeatureCollection
     return gpd.GeoDataFrame(gars_records, geometry="geometry", crs="EPSG:4326")
+
+
+def gars_grid_ids(resolution):
+    """
+    Return a list of GARS IDs for the whole world at the given resolution.
+    """
+    resolution = validate_gars_resolution(resolution)
+    lon_min, lat_min, lon_max, lat_max = -180, -90, 180, 90
+    resolution_minutes = GARS_RESOLUTION_MINUTES.get(resolution)
+    resolution_degrees = resolution_minutes / 60.0
+
+    longitudes = np.arange(lon_min, lon_max, resolution_degrees)
+    latitudes = np.arange(lat_min, lat_max, resolution_degrees)
+
+    total_cells = len(longitudes) * len(latitudes)
+    ids = []
+    with tqdm(total=total_cells, desc="Generating GARS IDs", unit=" cells") as pbar:
+        for lon in longitudes:
+            for lat in latitudes:
+                cell = GARSGrid.from_latlon(lat, lon, resolution_minutes)
+                ids.append(cell.gars_id)
+                pbar.update(1)
+
+    return ids
+
+
+def gars_grid_within_bbox_ids(bbox, resolution):
+    """
+    Return a list of GARS IDs intersecting the provided bounding box at the given resolution.
+    """
+    resolution = validate_gars_resolution(resolution)
+    bbox_polygon = box(*bbox)
+    lon_min, lat_min, lon_max, lat_max = bbox
+    resolution_minutes = GARS_RESOLUTION_MINUTES.get(resolution)
+    resolution_degrees = resolution_minutes / 60.0
+
+    longitudes = np.arange(
+        lon_min - resolution_degrees, lon_max + resolution_degrees, resolution_degrees
+    )
+    latitudes = np.arange(
+        lat_min - resolution_degrees, lat_max + resolution_degrees, resolution_degrees
+    )
+
+    ids = []
+    with tqdm(desc="Generating GARS IDs", unit=" cells") as pbar:
+        for lon in longitudes:
+            for lat in latitudes:
+                cell = GARSGrid.from_latlon(lat, lon, resolution_minutes)
+                poly = cell.polygon
+                if poly and bbox_polygon.intersects(poly):
+                    ids.append(cell.gars_id)
+                pbar.update(1)
+
+    return ids
 
 
 def garsgrid(resolution, bbox=None, output_format="gpd"):

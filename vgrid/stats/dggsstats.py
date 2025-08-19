@@ -6,6 +6,10 @@ import pandas as pd
 import numpy as np
 import geopandas as gpd
 from typing import List, Optional
+import shutil
+import subprocess
+import sys
+import re
 
 # Import all the individual inspect functions
 from vgrid.stats.h3stats import h3inspect
@@ -13,6 +17,7 @@ from vgrid.stats.s2stats import s2inspect
 from vgrid.stats.a5stats import a5inspect
 from vgrid.stats.rhealpixstats import rhealpixinspect
 from vgrid.stats.isea4tstats import isea4tinspect
+from vgrid.utils.constants import DGGAL_TYPES
 
 
 def dggsinspect(minres: int, maxres: int) -> gpd.GeoDataFrame:
@@ -164,6 +169,57 @@ def dggsinspect_cli():
         print(f"Error: {e}")
         return None
 
+def dggstats(dggs_type: str) -> pd.DataFrame:
+    """
+    List resolution and reference area by calling `dgg <dggs_type> level <res>`.
+
+    Bounds default to the range from `DGGAL_TYPES[dggs_type]`.
+    Returns a DataFrame with columns: `resolution`, `area_m2`.
+    """
+    dggs_type_norm = dggs_type.strip().lower()
+    if dggs_type_norm not in DGGAL_TYPES:
+        raise ValueError(f"dggs_type must be one of {list(DGGAL_TYPES.keys())}")
+
+    min_res, max_res = DGGAL_TYPES[dggs_type_norm]
+    lo = default_min if minres is None else max(default_min, minres)
+    hi = default_max if maxres is None else min(default_max, maxres)
+    if lo > hi:
+        raise ValueError(
+            f"No valid resolutions in range [{minres}:{maxres}] within {DGGAL_TYPES[dggs_type_norm]}"
+        )
+
+    rows = []
+    for res in range(lo, hi + 1):
+        stdout = _run_dgg_level(dggs_type_norm, res)
+        area = _parse_reference_area(stdout or "")
+        rows.append({"resolution": res, "area_m2": area})
+
+    return pd.DataFrame(rows)
+
+
+def dggstats_cli():
+    """
+    CLI to print resolution and reference area via `dgg <dggs_type> level <res>`.
+    """
+    import argparse
+
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("pos_dggs_type", nargs="?", choices=DGGAL_TYPES.keys())
+    parser.add_argument("--minres", type=int, default=None)
+    parser.add_argument("--maxres", type=int, default=None)
+    parser.add_argument("-dggs", "--dggs", dest="dggs_type", choices=DGGAL_TYPES.keys())
+    args, _ = parser.parse_known_args()
+
+    dggs_type = args.pos_dggs_type or args.dggs_type
+    if dggs_type is None:
+        raise SystemExit("Error: dggs_type is required. Usage: dggstats <dggs_type> [--minres N --maxres M]")
+
+    df = dggstats(dggs_type, minres=args.minres, maxres=args.maxres)
+
+    print("resolution,area_m2")
+    for _, row in df.iterrows():
+        val = "" if row["area_m2"] is None else f"{row['area_m2']}"
+        print(f"{int(row['resolution'])},{val}")
 
 if __name__ == "__main__":
     dggsinspect_cli()

@@ -15,7 +15,7 @@ from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
 isea3h_dggs = Eaggr(Model.ISEA3H)
 
 from vgrid.utils.geometry import isea3h_cell_to_polygon, geodesic_dggs_to_geoseries
-from vgrid.utils.io import validate_isea3h_resolution, convert_to_output_format
+from vgrid.utils.io import validate_isea3h_resolution, convert_to_output_format   
 
 from vgrid.utils.constants import (
     ISEA3H_ACCURACY_RES_DICT,
@@ -89,7 +89,7 @@ def isea3h_grid(resolution):
     """
     Generate DGGS cells and convert them to GeoJSON features.
     """
-    resolution = validate_isea3h_resolution(resolution)
+    resolution = validate_isea3h_resolution(resolution) 
     children = get_isea3h_children_cells(ISEA3H_BASE_CELLS, resolution)
     records = []
     for child in tqdm(children, desc="Generating ISEA3H DGGS", unit=" cells"):
@@ -134,6 +134,35 @@ def isea3h_grid_within_bbox(resolution, bbox):
             )
             records.append(record)
         return gpd.GeoDataFrame(records, geometry="geometry", crs="EPSG:4326")
+
+
+def isea3h_grid_ids(resolution):
+    """
+    Return a list of ISEA3H cell IDs for the whole world at a given resolution.
+    """
+    resolution = validate_isea3h_resolution(resolution)
+    children = get_isea3h_children_cells(ISEA3H_BASE_CELLS, resolution)
+    return [str(cid) for cid in children]
+
+
+def isea3h_grid_within_bbox_ids(resolution, bbox):
+    """
+    Return a list of ISEA3H cell IDs intersecting the given bounding box at a given resolution.
+    """
+    resolution = validate_isea3h_resolution(resolution)
+    accuracy = ISEA3H_RES_ACCURACY_DICT.get(resolution)
+    bounding_box = box(*bbox)
+    bounding_box_wkt = bounding_box.wkt
+    shapes = isea3h_dggs.convert_shape_string_to_dggs_shapes(
+        bounding_box_wkt, ShapeStringFormat.WKT, accuracy
+    )
+    shape = shapes[0]
+    bbox_cells = shape.get_shape().get_outer_ring().get_cells()
+    bounding_cell = isea3h_dggs.get_bounding_dggs_cell(bbox_cells)
+    bounding_children_cells = get_isea3h_children_cells_within_bbox(
+        bounding_cell.get_cell_id(), bounding_box, resolution
+    )
+    return list(bounding_children_cells or [])
 
 
 def isea3hgrid(resolution, bbox=None, output_format="gpd"):

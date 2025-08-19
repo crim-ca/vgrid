@@ -3,18 +3,16 @@ A5 Grid Generator Module.
 This module provides functionality to generate A5 DGGS grids.
 """
 
-import json
 import argparse
 import geopandas as gpd
 from tqdm import tqdm
 from vgrid.utils.constants import MAX_CELLS, OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_a5_resolution,convert_to_output_format
 from a5.core.cell_info import get_num_cells
 from vgrid.conversion.latlon2dggs import latlon2a5
 from vgrid.conversion.dggs2geo.a52geo import a52geo
-from vgrid.utils.io import validate_a5_resolution
-
+        
 def a5_grid(resolution, bbox):
     resolution = validate_a5_resolution(resolution)
     """
@@ -108,6 +106,81 @@ def a5_grid(resolution, bbox):
         raise ValueError("No A5 cells were generated. Check the input parameters and A5 library functions.")
     
     return gpd.GeoDataFrame(a5_rows, geometry="geometry", crs="EPSG:4326")
+
+
+def a5_grid_ids(resolution, bbox):
+    """
+    Generate a list of unique A5 cell IDs intersecting the given bounding box.
+
+    Note: Intentionally does not enforce MAX_CELLS limit for ID generation.
+    
+    Args:
+        resolution (int): A5 resolution [0..29]
+        bbox (list): [min_lon, min_lat, max_lon, max_lat]
+    
+    Returns:
+        list[str]: List of A5 cell IDs
+    """
+    resolution = validate_a5_resolution(resolution)
+
+    min_lng, min_lat, max_lng, max_lat = bbox
+
+    if resolution == 0:
+        lon_width = 35
+        lat_width = 35
+    elif resolution == 1:
+        lon_width = 18
+        lat_width = 18
+    elif resolution == 2:
+        lon_width = 10
+        lat_width = 10
+    elif resolution == 3:
+        lon_width = 5
+        lat_width = 5
+    elif resolution > 3:
+        base_width = 5
+        factor = 0.5 ** (resolution - 3)
+        lon_width = base_width * factor
+        lat_width = base_width * factor
+
+    longitudes = []
+    latitudes = []
+
+    lon = min_lng
+    while lon < max_lng:
+        longitudes.append(lon)
+        lon += lon_width
+
+    lat = min_lat
+    while lat < max_lat:
+        latitudes.append(lat)
+        lat += lat_width
+
+    seen_ids = set()
+    ids = []
+    total_cells = len(longitudes) * len(latitudes)
+    with tqdm(total=total_cells, desc="Generating A5 IDs", unit=" cells") as pbar:
+        for lon in longitudes:
+            for lat in latitudes:
+                min_lon = lon
+                min_lat = lat
+                max_lon = lon + lon_width
+                max_lat = lat + lat_width
+
+                centroid_lat = (min_lat + max_lat) / 2
+                centroid_lon = (min_lon + max_lon) / 2
+
+                try:
+                    a5_hex = latlon2a5(centroid_lat, centroid_lon, resolution)
+                    if a5_hex and a5_hex not in seen_ids:
+                        seen_ids.add(a5_hex)
+                        ids.append(a5_hex)
+                except Exception:
+                    pass
+                finally:
+                    pbar.update(1)
+
+    return ids
 
 
 def a5grid(resolution, bbox=None, output_format="gpd"):

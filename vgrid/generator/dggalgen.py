@@ -11,7 +11,7 @@ from vgrid.utils.io import validate_dggal_resolution
 def dggalgen(
     dggs_type: str = "gnosis",
     resolution: int = 1,
-    output_format: str = "gpd",
+    output_format: str | None = None,
     bbox: tuple[float, float, float, float] | None = None,
     compact: bool = False,
     crs: str | None = None,
@@ -27,9 +27,6 @@ def dggalgen(
     Returns either a GeoDataFrame, a path/string, a dict, or a list depending on output_format.
     """
     dggs_type_norm = str(dggs_type).strip().lower()
-    if dggs_type_norm not in DGGAL_TYPES:
-        raise ValueError(f"dggs_type must be one of {list(DGGAL_TYPES.keys())}")
-
     # Validate resolution against per-type bounds
     resolution = validate_dggal_resolution(dggs_type_norm, int(resolution))
 

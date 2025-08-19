@@ -112,8 +112,8 @@ def raster2isea4t(raster_path, resolution=None, output_format="gpd"):
     if resolution is None:
         resolution = get_nearest_isea4t_resolution(raster_path)
         print(f"Nearest isea4t resolution determined: {resolution}")
-    else:
-        resolution = validate_isea4t_resolution(resolution)
+    else:   
+        resolution = validate_isea4t_resolution(resolution)         
     # Open the raster file to get metadata and data
     with rasterio.open(raster_path) as src:
         raster_data = src.read()  # Read all bands

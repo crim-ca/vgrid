@@ -192,7 +192,7 @@ def geometry2isea4t(
 ):
     # Allow running on all platforms
 
-    resolution = validate_isea4t_resolution(resolution)
+    resolution = validate_isea4t_resolution(resolution) 
     # Handle single geometry or list of geometries
     if not isinstance(geometries, list):
         geometries = [geometries]
@@ -378,7 +378,7 @@ def vector2isea4t(
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    resolution = validate_isea4t_resolution(resolution)
+    resolution = validate_isea4t_resolution(resolution) 
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2isea4t(
         gdf, resolution, predicate, compact, topology, include_properties

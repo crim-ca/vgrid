@@ -19,7 +19,7 @@ def expand_geohash(gh, target_length, geohashes):
     if len(gh) == target_length:
         geohashes.add(gh)
         return
-    for char in "0123456789bcdefghjkmnpqrstuvwxyz":
+    for char in "0123456789bcdefghjkmnpqrstuvwxyz": 
         expand_geohash(gh + char, target_length, geohashes)
 
 
@@ -75,7 +75,7 @@ def geohash_grid_within_bbox(resolution, bbox):
 
 def geohash_grid_resample(resolution, geojson_features):
     """Generate GeoJSON for geohashes within a GeoJSON feature collection at the given resolution."""
-    resolution = validate_geohash_resolution(resolution)
+    resolution = validate_geohash_resolution(resolution)            
     geohash_records = []
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
@@ -93,6 +93,32 @@ def geohash_grid_resample(resolution, geojson_features):
         geohash_record = graticule_dggs_to_geoseries("geohash", gh, resolution, geohash2geo(gh))
         geohash_records.append(geohash_record)
     return gpd.GeoDataFrame(geohash_records, geometry="geometry", crs="EPSG:4326")
+
+
+def geohash_grid_ids(resolution):
+    """
+    Return a list of Geohash IDs for the whole world at the given resolution.
+    """
+    resolution = validate_geohash_resolution(resolution)
+    geohashes = set()
+    for gh in INITIAL_GEOHASHES:
+        expand_geohash(gh, resolution, geohashes)
+    return list(geohashes)
+
+
+def geohash_grid_within_bbox_ids(resolution, bbox):
+    """
+    Return a list of Geohash IDs intersecting the given bounding box at the given resolution.
+    """
+    resolution = validate_geohash_resolution(resolution)
+    bbox_polygon = Polygon.from_bounds(*bbox)
+    intersected_geohashes = {
+        gh for gh in INITIAL_GEOHASHES if geohash2geo(gh).intersects(bbox_polygon)
+    }
+    geohashes_bbox = set()
+    for gh in intersected_geohashes:
+        expand_geohash_bbox(gh, resolution, geohashes_bbox, bbox_polygon)
+    return list(geohashes_bbox)
 
 
 def geohashgrid(resolution, bbox=None, output_format="gpd"):

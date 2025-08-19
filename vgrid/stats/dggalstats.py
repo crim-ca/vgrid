@@ -10,18 +10,22 @@ import shutil
 import subprocess
 import sys
 import numpy as np
+import pandas as pd
+import math
 import geopandas as gpd
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 
 from vgrid.utils.geometry import check_crossing_geom, geod
-from vgrid.utils.constants import DGGAL_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD, VMIN_HEX, VMAX_HEX, VCENTER_HEX
+from vgrid.utils.constants import AUTHALIC_AREA, DGGAL_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD, VMIN_HEX, VMAX_HEX, VCENTER_HEX
 from vgrid.generator.dggalgen import dggalgen
-from pyproj import Geod, CRS
+from pyproj import Geod
+from vgrid.utils.io import validate_dggal_resolution
 geod = Geod(ellps="WGS84")
 
-def dggalstats(dggs_type: str) -> str | None:
+
+def dggalinfo(dggs_type: str) -> str | None:
 	"""
 	Return the direct stdout from `dgg <dggs_type> level`.
 
@@ -31,8 +35,7 @@ def dggalstats(dggs_type: str) -> str | None:
 	Returns:
 		stdout string on success; None on failure.
 	"""
-	if dggs_type not in DGGAL_TYPES:
-		raise ValueError(f"dggs_type must be one of {DGGAL_TYPES}")
+	dggs_type_norm = str(dggs_type).strip().lower()
 
 	dgg_exe = shutil.which("dgg")
 	if dgg_exe is None:
@@ -43,7 +46,7 @@ def dggalstats(dggs_type: str) -> str | None:
 		return None
 
 	# Use the style: `dgg <dggs_type> level`
-	cmd = [dgg_exe, dggs_type, "level"]
+	cmd = [dgg_exe, dggs_type_norm, "level"]
 
 	try:
 		completed = subprocess.run(
@@ -61,6 +64,126 @@ def dggalstats(dggs_type: str) -> str | None:
 	# Return the textual table directly for display
 	return stdout
 
+
+def dggalinfo_cli():
+	"""
+	Command-line interface for generating DGGAL DGGS statistics.
+
+	CLI options:
+	  -dggs, --dggs_type {gnosis, isea3h, isea9r, ivea3h, ivea9r, rtea3h, rtea9r, rhealpix}
+	  -unit, --unit {m,km}
+	  --minres, --maxres
+	"""
+	parser = argparse.ArgumentParser(add_help=False)
+	# Positional shorthand: dggalstats isea3h
+	parser.add_argument("pos_dggs_type", nargs="?", choices=DGGAL_TYPES.keys())
+	# Optional flag remains supported for type
+	parser.add_argument("-dggs", "--dggs_type", dest="dggs_type", choices=DGGAL_TYPES.keys())
+	args, _ = parser.parse_known_args()
+
+	# Resolve parameters from positional or flagged inputs
+	dggs_type = args.pos_dggs_type or args.dggs_type
+
+	if dggs_type is None:
+		raise SystemExit("Error: dggs_type is required. Usage: dggalstats <dggs_type> or with flag -t")
+
+	result = dggalinfo(dggs_type)
+	if result is not None:
+		print(result)
+
+
+def dggal_metrics(dggs_type: str, res: int, unit: str = "m"):
+	"""
+	Calculate metrics for DGGAL cells at a given resolution.
+	
+	Args:
+		dggs_type: DGGS type supported by DGGAL (see vgrid.utils.constants.DGGAL_TYPES)
+		res: Resolution level (0-29)
+		unit: 'm' or 'km' for length; area will be 'm^2' or 'km^2'
+	
+	Returns:
+		tuple: (num_cells, edge_length_in_unit, cell_area_in_unit_squared)
+	"""
+
+	dggs_type_norm = dggs_type.strip().lower()
+	resolution = validate_dggal_resolution(dggs_type_norm, int(res))
+	num_cells = 1
+
+	unit_norm = unit.strip().lower()
+	if unit_norm not in {"m", "km"}:
+		raise ValueError("unit must be one of {'m','km'}")
+
+	if dggs_type_norm == "gnosis": 
+		num_cells = (16 * (4**res) + 8) // 3 
+	elif dggs_type_norm in ["isea9r", "ivea9r", "rtea9r"]:
+		num_cells = 10*(9**res)
+	elif dggs_type_norm in ["isea3h", "ivea3h", "rtea3h"]:
+		num_cells = 10*(3**res) + 2
+	elif dggs_type_norm == "rhealpix":
+		num_cells = 6 * 9 ** (res)
+
+	avg_cell_area_km2 = AUTHALIC_AREA / num_cells
+	avg_edge_len_km = 1
+	if dggs_type_norm == "gnosis":
+		avg_edge_len_km = math.sqrt(avg_cell_area_km2) 
+	elif dggs_type_norm in ["isea9r", "ivea9r", "rtea9r"]:
+		avg_edge_len_km = math.sqrt(avg_cell_area_km2) 
+	elif dggs_type_norm in ["isea3h", "ivea3h", "rtea3h"]:
+		avg_edge_len_km = math.sqrt((2 * avg_cell_area_km2) / (3 * math.sqrt(3)))
+	elif dggs_type_norm == "rhealpix":
+		avg_edge_len_km = math.sqrt(avg_cell_area_km2)
+		
+	# Convert to requested unit
+	if unit_norm == "m":
+		avg_edge_len = avg_edge_len_km * 1000
+		avg_cell_area = avg_cell_area_km2 * (10**6)
+	else:  # unit == "km"
+		avg_edge_len = avg_edge_len_km
+		avg_cell_area = avg_cell_area_km2
+
+	return num_cells, avg_edge_len, avg_cell_area 
+
+
+def dggalstats(dggs_type: str, unit: str = "m") -> pd.DataFrame | None:
+	"""
+	Compute and return a DataFrame of DGGAL metrics per resolution for the given type.
+
+	Args:
+		dggs_type: DGGS type supported by DGGAL (see vgrid.utils.constants.DGGAL_TYPES)
+		unit: 'm' or 'km' for length; area columns will reflect the squared unit
+
+	Returns:
+		pandas DataFrame with columns for resolution, number of cells, average edge length,
+		and average cell area in the requested units.
+	"""
+	min_res, max_res = DGGAL_TYPES[dggs_type]
+	
+	# Initialize lists to store data
+	resolutions = []
+	num_cells_list = []
+	avg_edge_lens = []
+	avg_cell_areas = []
+	
+	for res in range(min_res, max_res + 1):
+		num_cells, avg_edge_len, avg_cell_area = dggal_metrics(dggs_type, res, unit=unit)
+		resolutions.append(res)
+		num_cells_list.append(num_cells)
+		avg_edge_lens.append(avg_edge_len)
+		avg_cell_areas.append(avg_cell_area)
+	
+	# Build column labels with unit awareness
+	avg_edge_len_col = f"avg_edge_len_{unit}"
+	unit_area_label = {"m": "m2", "km": "km2"}[unit]
+	avg_cell_area_col = f"avg_cell_area_{unit_area_label}"
+
+	df = pd.DataFrame({
+		"resolution": resolutions,
+		"number_of_Cells": num_cells_list,
+		avg_edge_len_col: avg_edge_lens,
+		avg_cell_area_col: avg_cell_areas,
+	})
+	
+	return df
 
 def dggalstats_cli():
 	"""
@@ -87,7 +210,6 @@ def dggalstats_cli():
 	result = dggalstats(dggs_type)
 	if result is not None:
 		print(result)
-
 
 def dggalinspect(dggs_type: str, res: int, crs: str | None = None) -> gpd.GeoDataFrame:
 	"""

@@ -112,6 +112,87 @@ def maidenhead_grid_within_bbox(resolution, bbox):
     return gpd.GeoDataFrame(maidenhead_records, geometry="geometry", crs="EPSG:4326")
    
 
+def maidenhead_grid_ids(resolution):
+    """
+    Return a list of Maidenhead IDs for the whole world at the given resolution.
+    """
+    resolution = validate_maidenhead_resolution(resolution)
+    if resolution == 1:
+        lon_width, lat_width = 20, 10
+    elif resolution == 2:
+        lon_width, lat_width = 2, 1
+    elif resolution == 3:
+        lon_width, lat_width = 0.083333, 0.041666
+    elif resolution == 4:
+        lon_width, lat_width = 0.008333, 0.004167
+    else:
+        raise ValueError("Unsupported resolution")
+
+    min_lon, min_lat, max_lon, max_lat = [-180, -90, 180, 90]
+    x_cells = int((max_lon - min_lon) / lon_width)
+    y_cells = int((max_lat - min_lat) / lat_width)
+
+    ids = []
+    with tqdm(total=x_cells * y_cells, desc="Generating Maidenhead IDs", unit=" cells") as pbar:
+        for i in range(x_cells):
+            for j in range(y_cells):
+                cell_min_lon = min_lon + i * lon_width
+                cell_max_lon = cell_min_lon + lon_width
+                cell_min_lat = min_lat + j * lat_width
+                cell_max_lat = cell_min_lat + lat_width
+
+                cell_center_lat = (cell_min_lat + cell_max_lat) / 2
+                cell_center_lon = (cell_min_lon + cell_max_lon) / 2
+                maidenhead_id = maidenhead.toMaiden(cell_center_lat, cell_center_lon, resolution)
+                ids.append(maidenhead_id)
+                pbar.update(1)
+
+    return ids
+
+
+def maidenhead_grid_within_bbox_ids(resolution, bbox):
+    """
+    Return a list of Maidenhead IDs intersecting the given bbox at the given resolution.
+    """
+    resolution = validate_maidenhead_resolution(resolution)
+    if resolution == 1:
+        lon_width, lat_width = 20, 10
+    elif resolution == 2:
+        lon_width, lat_width = 2, 1
+    elif resolution == 3:
+        lon_width, lat_width = 0.083333, 0.041666
+    elif resolution == 4:
+        lon_width, lat_width = 0.008333, 0.004167
+    else:
+        raise ValueError("Unsupported resolution")
+
+    min_lon, min_lat, max_lon, max_lat = bbox
+    base_lat, base_lon = -90, -180
+    start_x = math.floor((min_lon - base_lon) / lon_width)
+    end_x = math.floor((max_lon - base_lon) / lon_width)
+    start_y = math.floor((min_lat - base_lat) / lat_width)
+    end_y = math.floor((max_lat - base_lat) / lat_width)
+
+    ids = []
+    total_cells = (end_x - start_x + 1) * (end_y - start_y + 1)
+    with tqdm(total=total_cells, desc="Generating Maidenhead IDs") as pbar:
+        for x in range(start_x, end_x + 1):
+            for y in range(start_y, end_y + 1):
+                cell_min_lon = base_lon + x * lon_width
+                cell_max_lon = cell_min_lon + lon_width
+                cell_min_lat = base_lat + y * lat_width
+                cell_max_lat = cell_min_lat + lat_width
+
+                if not (cell_max_lon < min_lon or cell_min_lon > max_lon or cell_max_lat < min_lat or cell_min_lat > max_lat):
+                    cell_center_lat = (cell_min_lat + cell_max_lat) / 2
+                    cell_center_lon = (cell_min_lon + cell_max_lon) / 2
+                    maidenhead_id = maidenhead.toMaiden(cell_center_lat, cell_center_lon, resolution)
+                    ids.append(maidenhead_id)
+
+                pbar.update(1)
+
+    return ids
+
 def maidenheadgrid(resolution, bbox=None, output_format="gpd"):
     """
     Generate Maidenhead grid for pure Python usage.

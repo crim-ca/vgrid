@@ -19,7 +19,7 @@ from vgrid.utils.geometry import (
     geodesic_dggs_to_geoseries,
 )
 from vgrid.stats.qtmstats import qtm_metrics
-from vgrid.utils.io import validate_qtm_resolution, process_input_data_vector, convert_to_output_format
+from vgrid.utils.io import validate_qtm_resolution, process_input_data_vector, convert_to_output_format    
 
 # QTM facet points
 p90_n180, p90_n90, p90_p0, p90_p90, p90_p180 = (
@@ -563,7 +563,7 @@ def vector2qtm(
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    resolution = validate_qtm_resolution(resolution)
+    resolution = validate_qtm_resolution(resolution)       
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2qtm(
         gdf, resolution, predicate, compact, topology, include_properties
@@ -655,7 +655,7 @@ def vector2qtm_cli():
         help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
     )
     args = parser.parse_args()
-    args.resolution = validate_qtm_resolution(args.resolution)
+    args.resolution = validate_qtm_resolution(args.resolution)              
     data = args.input
     try:
         result = vector2qtm(

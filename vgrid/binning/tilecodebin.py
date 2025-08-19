@@ -1,90 +1,99 @@
 import argparse
-import re
-import statistics
-from collections import defaultdict, Counter
-from shapely.geometry import Polygon
-from tqdm import tqdm
-from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_value
-from vgrid.conversion.latlon2dggs import latlon2tilecode
-from vgrid.dggs import mercantile
-import pandas as pd
 import geopandas as gpd
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format, validate_tilecode_resolution
 from vgrid.utils.constants import STATS_OPTIONS, OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 def tilecode_bin(data, resolution, stats="count", category=None, numeric_field=None, lat_col="lat", lon_col="lon", **kwargs):
     resolution = validate_tilecode_resolution(resolution)
-    gdf = process_input_data_bin(data, lat_col=lat_col, lon_col=lon_col, **kwargs)
-    tilecode_bins = defaultdict(lambda: defaultdict(get_default_stats_structure))
-    for _, row in tqdm(gdf.iterrows(), total=len(gdf), desc="Binning points"):
-        geom = row.geometry
-        props = row.to_dict()
-        if geom is None:
-            continue
-        if geom.geom_type == "Point":
-            tilecode_id = latlon2tilecode(geom.y, geom.x, resolution)
-            append_stats_value(tilecode_bins, tilecode_id, props, stats, category, numeric_field)
-        elif geom.geom_type == "MultiPoint":
-            for p in geom.geoms:
-                tilecode_id = latlon2tilecode(p.y, p.x, resolution)
-                append_stats_value(tilecode_bins, tilecode_id, props, stats, category, numeric_field)
-    tilecode_rows = []
-    for tilecode_id, categories in tilecode_bins.items():
-        match = re.match(r"z(\d+)x(\d+)y(\d+)", tilecode_id)
-        z = int(match.group(1))
-        x = int(match.group(2))
-        y = int(match.group(3))
-        bounds = mercantile.bounds(x, y, z)
-        min_lat, min_lon = bounds.south, bounds.west
-        max_lat, max_lon = bounds.north, bounds.east
-        cell_polygon = Polygon(
-            [
-                [min_lon, min_lat],
-                [max_lon, min_lat],
-                [max_lon, max_lat],
-                [min_lon, max_lat],
-                [min_lon, min_lat],
-            ]
-        )
-        if not cell_polygon.is_valid:
-            continue
-        tilecode_row = {
-            "tilecode": tilecode_id,
-            "geometry": cell_polygon,
-            "resolution": resolution,
-        }
-        for cat, values in categories.items():
-            key_prefix = "" if category is None else f"{cat}_"
-            if stats == "count":
-                tilecode_row[f"{key_prefix}count"] = values["count"]
-            elif stats == "sum":
-                tilecode_row[f"{key_prefix}sum"] = sum(values["sum"])
-            elif stats == "min":
-                tilecode_row[f"{key_prefix}min"] = min(values["min"])
-            elif stats == "max":
-                tilecode_row[f"{key_prefix}max"] = max(values["max"])
-            elif stats == "mean":
-                tilecode_row[f"{key_prefix}mean"] = statistics.mean(values["mean"])
-            elif stats == "median":
-                tilecode_row[f"{key_prefix}median"] = statistics.median(values["median"])
-            elif stats == "std":
-                tilecode_row[f"{key_prefix}std"] = statistics.stdev(values["std"]) if len(values["std"]) > 1 else 0
-            elif stats == "var":
-                tilecode_row[f"{key_prefix}var"] = statistics.variance(values["var"]) if len(values["var"]) > 1 else 0
+    points_gdf = process_input_data_bin(data, lat_col=lat_col, lon_col=lon_col, **kwargs)
+    # Keep only points and multipoints; ignore others
+    if not points_gdf.empty:
+        points_gdf = points_gdf[points_gdf.geometry.geom_type.isin(["Point", "MultiPoint"])].copy()
+        if "MultiPoint" in set(points_gdf.geometry.geom_type.unique()):
+            points_gdf = points_gdf.explode(index_parts=False, ignore_index=True)
+
+    # Generate Tilecode grid covering the points' bbox
+    minx, miny, maxx, maxy = points_gdf.total_bounds
+    id_col = "tilecode"
+    from vgrid.generator.tilecodegrid import tilecode_grid
+    grid_gdf = tilecode_grid(resolution=resolution, bbox=(minx, miny, maxx, maxy))
+
+    # Spatial join points -> cells with only needed columns
+    join_cols = []
+    if category and category in points_gdf.columns:
+        join_cols.append(category)
+    if stats != "count" and numeric_field:
+        if numeric_field not in points_gdf.columns:
+            raise ValueError(f"numeric_field '{numeric_field}' not found in input data")
+        join_cols.append(numeric_field)
+    left = points_gdf[[c for c in ["geometry", *join_cols] if c is not None]]
+    joined = gpd.sjoin(left, grid_gdf[[id_col, "geometry"]], how="inner", predicate="within")
+
+    # Aggregate
+    special_stats = {"range", "minority", "majority", "variety"}
+    if stats in special_stats:
+        value_field = numeric_field if numeric_field else category
+        if not value_field:
+            raise ValueError(f"'{stats}' requires either numeric_field or category to be provided")
+
+        if category:
+            group_cols = [id_col, category]
+            if stats == "variety":
+                ser = joined.groupby(group_cols)[value_field].nunique()
+                grouped = ser.unstack(fill_value=0)
+                grouped.columns = [f"{cat}_variety" for cat in grouped.columns]
             elif stats == "range":
-                tilecode_row[f"{key_prefix}range"] = max(values["range"]) - min(values["range"]) if values["range"] else 0
-            elif stats == "minority":
-                freq = Counter(values["values"])
-                min_item = min(freq.items(), key=lambda x: x[1])[0] if freq else None
-                tilecode_row[f"{key_prefix}minority"] = min_item
-            elif stats == "majority":
-                freq = Counter(values["values"])
-                max_item = max(freq.items(), key=lambda x: x[1])[0] if freq else None
-                tilecode_row[f"{key_prefix}majority"] = max_item
-            elif stats == "variety":
-                tilecode_row[f"{key_prefix}variety"] = len(set(values["values"]))
-        tilecode_rows.append(tilecode_row)
-    result_gdf = gpd.GeoDataFrame(tilecode_rows, geometry="geometry", crs="EPSG:4326")
+                ser = joined.groupby(group_cols)[value_field].agg(lambda s: (s.max() - s.min()) if len(s) else 0)
+                grouped = ser.unstack(fill_value=0)
+                grouped.columns = [f"{cat}_range" for cat in grouped.columns]
+            elif stats in {"minority", "majority"}:
+                def pick_value(s, pick):
+                    vc = s.value_counts()
+                    if vc.empty:
+                        return None
+                    if pick == "minority":
+                        vc = vc.sort_values(ascending=True)
+                    else:
+                        vc = vc.sort_values(ascending=False)
+                    return vc.index[0]
+                ser = joined.groupby(group_cols)[value_field].apply(lambda s: pick_value(s, stats))
+                grouped = ser.unstack()
+                grouped.columns = [f"{cat}_{stats}" for cat in grouped.columns]
+        else:
+            if stats == "variety":
+                grouped = joined.groupby(id_col)[value_field].nunique().to_frame("variety")
+            elif stats == "range":
+                grouped = joined.groupby(id_col)[value_field].agg(lambda s: (s.max() - s.min()) if len(s) else 0).to_frame("range")
+            elif stats in {"minority", "majority"}:
+                def pick_value(s, pick):
+                    vc = s.value_counts()
+                    if vc.empty:
+                        return None
+                    if pick == "minority":
+                        vc = vc.sort_values(ascending=True)
+                    else:
+                        vc = vc.sort_values(ascending=False)
+                    return vc.index[0]
+                grouped = joined.groupby(id_col)[value_field].apply(lambda s: pick_value(s, stats)).to_frame(stats)
+    else:
+        if category:
+            if stats == "count":
+                grouped = joined.groupby([id_col, category]).size().unstack(fill_value=0)
+                grouped.columns = [f"{cat}_count" for cat in grouped.columns]
+            else:
+                grouped = joined.groupby([id_col, category])[numeric_field].agg(stats).unstack()
+                grouped.columns = [f"{cat}_{stats}" for cat in grouped.columns]
+        else:
+            if stats == "count":
+                grouped = joined.groupby(id_col).size().to_frame("count")
+            else:
+                grouped = joined.groupby(id_col)[numeric_field].agg(stats).to_frame(stats)
+    grouped = grouped.reset_index()
+
+    # Join back to grid and return GeoDataFrame
+    out = grid_gdf[[id_col, "geometry"]].merge(grouped, on=id_col, how="inner")
+    out["resolution"] = resolution
+    result_gdf = gpd.GeoDataFrame(out, geometry="geometry", crs="EPSG:4326")
     return result_gdf
 
 def tilecodebin(

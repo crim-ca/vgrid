@@ -94,7 +94,7 @@ def rhealpix_grid_within_bbox(resolution, bbox):
 
 
 def rhealpix_grid_resample(resolution, geojson_features):
-    resolution = validate_rhealpix_resolution(resolution)
+    resolution = validate_rhealpix_resolution(resolution)   
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
     ]
@@ -142,6 +142,58 @@ def rhealpix_grid_resample(resolution, geojson_features):
             )
             rhealpix_rows.append(row)
     return gpd.GeoDataFrame(rhealpix_rows, geometry="geometry", crs="EPSG:4326")
+
+
+def rhealpix_grid_ids(resolution):
+    """
+    Return a list of rHEALPix cell IDs for the whole world at a given resolution.
+    """
+    resolution = validate_rhealpix_resolution(resolution)
+    ids = []
+    total_cells = rhealpix_dggs.num_cells(resolution)
+    for rhealpix_cell in tqdm(rhealpix_dggs.grid(resolution), total=total_cells, desc="Generating rHEALPix IDs", unit=" cells"):
+        ids.append(str(rhealpix_cell))
+    return ids
+
+
+def rhealpix_grid_within_bbox_ids(resolution, bbox):
+    """
+    Return a list of rHEALPix cell IDs intersecting the given bounding box at a given resolution.
+    """
+    resolution = validate_rhealpix_resolution(resolution)
+    bbox_polygon = box(*bbox)
+    bbox_center_lon = bbox_polygon.centroid.x
+    bbox_center_lat = bbox_polygon.centroid.y
+    seed_point = (bbox_center_lon, bbox_center_lat)
+    seed_cell = rhealpix_dggs.cell_from_point(resolution, seed_point, plane=False)
+    seed_cell_id = str(seed_cell)
+    seed_cell_polygon = rhealpix_cell_to_polygon(seed_cell)
+    if seed_cell_polygon.contains(bbox_polygon):
+        return [seed_cell_id]
+    covered_cells = set()
+    queue = [seed_cell]
+    while queue:
+        current_cell = queue.pop()
+        current_cell_id = str(current_cell)
+        if current_cell_id in covered_cells:
+            continue
+        covered_cells.add(current_cell_id)
+        cell_polygon = rhealpix_cell_to_polygon(current_cell)
+        if not cell_polygon.intersects(bbox_polygon):
+            continue
+        neighbors = current_cell.neighbors(plane=False)
+        for _, neighbor in neighbors.items():
+            neighbor_id = str(neighbor)
+            if neighbor_id not in covered_cells:
+                queue.append(neighbor)
+    ids = []
+    for cell_id in tqdm(covered_cells, desc="Generating rHEALPix IDs", unit=" cells"):
+        rhealpix_uids = (cell_id[0],) + tuple(map(int, cell_id[1:]))
+        cell = rhealpix_dggs.cell(rhealpix_uids)
+        cell_polygon = rhealpix_cell_to_polygon(cell)
+        if cell_polygon.intersects(bbox_polygon):
+            ids.append(cell_id)
+    return ids
 
 
 # Remove convert_rhealpixgrid_output_format and handle output logic in rhealpixgrid

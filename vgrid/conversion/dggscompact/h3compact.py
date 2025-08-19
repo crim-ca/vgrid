@@ -18,7 +18,7 @@ import argparse
 import geopandas as gpd
 import h3
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
-from vgrid.utils.io import process_input_data_compact, convert_to_output_format, validate_h3_resolution
+from vgrid.utils.io import process_input_data_compact, convert_to_output_format, validate_h3_resolution   
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.conversion.dggs2geo.h32geo import h32geo     
 

@@ -1,95 +1,111 @@
 import argparse
-from shapely.geometry import Point
-from collections import defaultdict, Counter
-import statistics
-from tqdm import tqdm
-from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_value
 import geopandas as gpd
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format
 from vgrid.utils.constants import STATS_OPTIONS, OUTPUT_FORMATS, STRUCTURED_FORMATS     
 
 def polygon_bin(polygon_data, point_data, stat="count", category=None, field_name=None, lat_col="lat", lon_col="lon", **kwargs):
     """
-    Bins points into arbitrary polygon features and computes statistics.
-
-    :param polygon_data: polygon data in various formats (file, DataFrame, GeoDataFrame, GeoJSON)
-    :param point_data: point data in various formats (file, DataFrame, GeoDataFrame, GeoJSON)
-    :param stat: statistic type (count, sum, mean, etc.)
-    :param category: optional grouping field in properties
-    :param field_name: field to use for statistical calculation (except for count)
-    :return: GeoDataFrame with polygon features and stats
+    Bin points into provided polygons using spatial join + pandas groupby aggregation.
+    No grid generation is performed; the input polygons are used directly.
     """
-    # Process input data
+    # Read inputs
     polygon_gdf = process_input_data_bin(polygon_data, lat_col=lat_col, lon_col=lon_col, **kwargs)
     point_gdf = process_input_data_bin(point_data, lat_col=lat_col, lon_col=lon_col, **kwargs)
-    
-    # Preprocess polygons
-    polygons = []
-    for idx, row in polygon_gdf.iterrows():
-        poly = row.geometry
-        if not poly.is_valid:
-            continue
-        polygons.append((idx, row, poly))
 
-    # Initialize stat structure per polygon ID
-    polygon_bins = defaultdict(lambda: defaultdict(get_default_stats_structure))
+    # Ensure valid polygons only
+    polygon_gdf = polygon_gdf[polygon_gdf.geometry.notnull()]
+    polygon_gdf = polygon_gdf[polygon_gdf.geometry.is_valid]
 
-    for _, point_row in tqdm(point_gdf.iterrows(), total=len(point_gdf), desc="Binning points into polygons"):
-        point_geom = point_row.geometry
-        props = point_row.to_dict()
+    # Keep Points/MultiPoints for points and explode MultiPoints
+    if not point_gdf.empty:
+        point_gdf = point_gdf[point_gdf.geometry.geom_type.isin(["Point", "MultiPoint"])].copy()
+        if "MultiPoint" in set(point_gdf.geometry.geom_type.unique()):
+            point_gdf = point_gdf.explode(index_parts=False, ignore_index=True)
 
-        if not isinstance(point_geom, Point):
-            continue
+    # Create a stable polygon id for join/merge
+    polygon_gdf = polygon_gdf.reset_index(drop=True).copy()
+    id_col = "poly_id"
+    polygon_gdf[id_col] = polygon_gdf.index
 
-        for poly_idx, poly_row, poly_shape in polygons:
-            if poly_shape.contains(point_geom):
-                append_stats_value(
-                    polygon_bins, poly_idx, props, stat, category, field_name
-                )
-                break  # one point belongs to only one polygon
+    # Select required columns from points for join and aggregation
+    join_cols = []
+    if category and category in point_gdf.columns:
+        join_cols.append(category)
+    if stat != "count" and field_name:
+        if field_name not in point_gdf.columns:
+            raise ValueError(f"field_name '{field_name}' not found in point data")
+        join_cols.append(field_name)
+    left = point_gdf[[c for c in ["geometry", *join_cols] if c is not None]]
 
-    # Attach stats to polygon properties
-    result_records = []
-    for poly_idx, poly_row, poly_shape in polygons:
-        categories = polygon_bins.get(poly_idx, {})
-        polygon_row = poly_row.to_dict()
-        polygon_row["geometry"] = poly_shape
+    # Spatial join: assign each point to a polygon
+    joined = gpd.sjoin(left, polygon_gdf[[id_col, "geometry"]], how="inner", predicate="within")
 
-        for cat, values in categories.items():
-            key_prefix = "" if category is None else f"{cat}_"
+    # Aggregate per polygon (and optional category)
+    special_stats = {"range", "minority", "majority", "variety"}
+    if stat in special_stats:
+        value_field = field_name if field_name else category
+        if not value_field:
+            raise ValueError(f"'{stat}' requires either field_name or category to be provided")
 
-            if stat == "count":
-                polygon_row[f"{key_prefix}count"] = values["count"]
-            elif stat == "sum":
-                polygon_row[f"{key_prefix}sum"] = sum(values["sum"])
-            elif stat == "min":
-                polygon_row[f"{key_prefix}min"] = min(values["min"])
-            elif stat == "max":
-                polygon_row[f"{key_prefix}max"] = max(values["max"])
-            elif stat == "mean":
-                polygon_row[f"{key_prefix}mean"] = statistics.mean(values["mean"])
-            elif stat == "median":
-                polygon_row[f"{key_prefix}median"] = statistics.median(values["median"])
-            elif stat == "std":
-                polygon_row[f"{key_prefix}std"] = statistics.stdev(values["std"]) if len(values["std"]) > 1 else 0
-            elif stat == "var":
-                polygon_row[f"{key_prefix}var"] = statistics.variance(values["var"]) if len(values["var"]) > 1 else 0
+        if category:
+            group_cols = [id_col, category]
+            if stat == "variety":
+                ser = joined.groupby(group_cols)[value_field].nunique()
+                grouped = ser.unstack(fill_value=0)
+                grouped.columns = [f"{cat}_variety" for cat in grouped.columns]
             elif stat == "range":
-                polygon_row[f"{key_prefix}range"] = max(values["range"]) - min(values["range"]) if values["range"] else 0
-            elif stat == "minority":
-                freq = Counter(values["values"])
-                min_item = min(freq.items(), key=lambda x: x[1])[0] if freq else None
-                polygon_row[f"{key_prefix}minority"] = min_item
-            elif stat == "majority":
-                freq = Counter(values["values"])
-                max_item = max(freq.items(), key=lambda x: x[1])[0] if freq else None
-                polygon_row[f"{key_prefix}majority"] = max_item
-            elif stat == "variety":
-                polygon_row[f"{key_prefix}variety"] = len(set(values["values"]))
+                ser = joined.groupby(group_cols)[value_field].agg(lambda s: (s.max() - s.min()) if len(s) else 0)
+                grouped = ser.unstack(fill_value=0)
+                grouped.columns = [f"{cat}_range" for cat in grouped.columns]
+            elif stat in {"minority", "majority"}:
+                def pick_value(s, pick):
+                    vc = s.value_counts()
+                    if vc.empty:
+                        return None
+                    if pick == "minority":
+                        vc = vc.sort_values(ascending=True)
+                    else:
+                        vc = vc.sort_values(ascending=False)
+                    return vc.index[0]
+                ser = joined.groupby(group_cols)[value_field].apply(lambda s: pick_value(s, stat))
+                grouped = ser.unstack()
+                grouped.columns = [f"{cat}_{stat}" for cat in grouped.columns]
+        else:
+            if stat == "variety":
+                grouped = joined.groupby(id_col)[value_field].nunique().to_frame("variety")
+            elif stat == "range":
+                grouped = joined.groupby(id_col)[value_field].agg(lambda s: (s.max() - s.min()) if len(s) else 0).to_frame("range")
+            elif stat in {"minority", "majority"}:
+                def pick_value(s, pick):
+                    vc = s.value_counts()
+                    if vc.empty:
+                        return None
+                    if pick == "minority":
+                        vc = vc.sort_values(ascending=True)
+                    else:
+                        vc = vc.sort_values(ascending=False)
+                    return vc.index[0]
+                grouped = joined.groupby(id_col)[value_field].apply(lambda s: pick_value(s, stat)).to_frame(stat)
+    else:
+        if category:
+            if stat == "count":
+                grouped = joined.groupby([id_col, category]).size().unstack(fill_value=0)
+                grouped.columns = [f"{cat}_count" for cat in grouped.columns]
+            else:
+                grouped = joined.groupby([id_col, category])[field_name].agg(stat).unstack()
+                grouped.columns = [f"{cat}_{stat}" for cat in grouped.columns]
+        else:
+            if stat == "count":
+                grouped = joined.groupby(id_col).size().to_frame("count")
+            else:
+                grouped = joined.groupby(id_col)[field_name].agg(stat).to_frame(stat)
 
-        result_records.append(polygon_row)
+    grouped = grouped.reset_index()
 
-    result_gdf = gpd.GeoDataFrame(result_records, geometry="geometry", crs="EPSG:4326")
+    # Merge aggregates back to polygons; keep original polygon attributes
+    out = polygon_gdf.merge(grouped, on=id_col, how="left")
+    out = out.drop(columns=[id_col])
+    result_gdf = gpd.GeoDataFrame(out, geometry="geometry", crs="EPSG:4326")
     return result_gdf
 
 def polygonbin(

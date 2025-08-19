@@ -55,18 +55,7 @@ def dggal2geojson(dggs_type: str, zone_id: str) -> dict | None:
         elif isinstance(data, dict) and data.get("type") == "Feature":
             features = [data]
         else:
-            features = []
-
-        # Build enriched features
-        # out_features = []
-        # for feat in features:
-        #     try:
-        #         geom = shape(feat.get("geometry"))
-        #     except Exception:
-        #         continue
-        #     enriched = dggal_to_feature(dggs_type_norm, zone_id, geom)
-        #     if isinstance(enriched, dict) and enriched.get("type") == "Feature":
-        #         out_features.append(enriched)
+            features = []    
 
         return {"type": "FeatureCollection", "features": features}
     except Exception as exc:

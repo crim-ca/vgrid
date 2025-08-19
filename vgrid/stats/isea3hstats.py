@@ -9,13 +9,11 @@ import geopandas as gpd
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
-from vgrid.utils.constants import AUTHALIC_AREA, VMIN_HEX, VMAX_HEX, VCENTER_HEX
+from vgrid.utils.constants import AUTHALIC_AREA, DGGS_TYPES, VMIN_HEX, VMAX_HEX, VCENTER_HEX
 from vgrid.generator.isea3hgrid import isea3hgrid
 from vgrid.utils.geometry import check_crossing_geom
 
-from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
 from vgrid.dggs.eaggr.eaggr import Eaggr
-from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
 from vgrid.dggs.eaggr.enums.model import Model
 isea3h_dggs = Eaggr(Model.ISEA3H)
 
@@ -74,8 +72,7 @@ def isea3hstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res = 0
-    max_res = 40
+    min_res, max_res = DGGS_TYPES["isea3h"]   
     
     # Initialize lists to store data
     resolutions = []

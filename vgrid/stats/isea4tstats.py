@@ -13,11 +13,6 @@ from vgrid.generator.isea4tgrid import isea4tgrid
 from vgrid.utils.geometry import check_crossing_geom
 import math
 
-from vgrid.dggs.eaggr.eaggr import Eaggr
-from vgrid.dggs.eaggr.enums.model import Model
-isea4t_dggs = Eaggr(Model.ISEA4T)
-
-
 def isea4t_metrics(res, unit: str = "m"):
     """
     Calculate metrics for ISEA4T DGGS cells at a given resolution.

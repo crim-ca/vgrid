@@ -21,6 +21,7 @@ def quadkey_grid(resolution, bbox):
     quadkey_records = []
     min_lon, min_lat, max_lon, max_lat = bbox
     tiles = mercantile.tiles(min_lon, min_lat, max_lon, max_lat, resolution)
+   
     for tile in tqdm(tiles, desc="Generating Quadkey DGGS", unit=" cells"):
         z, x, y = tile.z, tile.x, tile.y
         bounds = mercantile.bounds(x, y, z)
@@ -80,6 +81,33 @@ def quadkey_grid_resample(resolution, geojson_features):
             quadkey_records.append(quadkey_record)
     import geopandas as gpd
     return gpd.GeoDataFrame(quadkey_records, geometry="geometry", crs="EPSG:4326")
+
+
+def quadkey_grid_ids(resolution):
+    """
+    Return a list of Quadkey IDs for the whole world at the given resolution.
+    """
+    resolution = validate_quadkey_resolution(resolution)
+    bbox = [-180.0, -85.05112878, 180.0, 85.05112878]
+    min_lon, min_lat, max_lon, max_lat = bbox
+    tiles = mercantile.tiles(min_lon, min_lat, max_lon, max_lat, resolution)
+    ids = []
+    for tile in tqdm(tiles, desc="Generating Quadkey IDs", unit=" cells"):
+        ids.append(mercantile.quadkey(tile))
+    return ids
+
+
+def quadkey_grid_within_bbox_ids(resolution, bbox):
+    """
+    Return a list of Quadkey IDs intersecting the given bounding box at the given resolution.
+    """
+    resolution = validate_quadkey_resolution(resolution)
+    min_lon, min_lat, max_lon, max_lat = bbox
+    tiles = mercantile.tiles(min_lon, min_lat, max_lon, max_lat, resolution)
+    ids = []
+    for tile in tqdm(tiles, desc="Generating Quadkey IDs", unit=" cells"):
+        ids.append(mercantile.quadkey(tile))
+    return ids
 
 
 def quadkeygrid(resolution, bbox=None, output_format="gpd"):

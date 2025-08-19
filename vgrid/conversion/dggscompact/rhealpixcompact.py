@@ -18,7 +18,7 @@ import argparse
 import geopandas as gpd
 from vgrid.dggs.rhealpixdggs.dggs import WGS84_003 as rhealpix_dggs
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries, rhealpix_cell_to_polygon
-from vgrid.utils.io import process_input_data_compact, convert_to_output_format,validate_rhealpix_resolution
+from vgrid.utils.io import process_input_data_compact, convert_to_output_format,validate_rhealpix_resolution        
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 from collections import defaultdict
 
@@ -160,7 +160,7 @@ def rhealpixexpand(
     rhealpix_id="rhealpix",
     output_format="gpd",
 ):
-    resolution = validate_rhealpix_resolution(resolution)
+    resolution = validate_rhealpix_resolution(resolution)       
     gdf = process_input_data_compact(input_data, rhealpix_id)
     rhealpix_ids = gdf[rhealpix_id].drop_duplicates().tolist()
     if not rhealpix_ids:

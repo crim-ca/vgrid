@@ -511,7 +511,7 @@ def vector2ease(
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    resolution = validate_ease_resolution(resolution)
+    resolution = validate_ease_resolution(resolution)                           
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2ease(
         gdf, resolution, predicate, compact, topology, include_properties

@@ -16,7 +16,7 @@ import argparse
 import geopandas as gpd
 from vgrid.dggs import s2
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
-from vgrid.utils.io import process_input_data_compact, convert_to_output_format, validate_s2_resolution
+from vgrid.utils.io import process_input_data_compact, convert_to_output_format, validate_s2_resolution                                 
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.conversion.dggs2geo.s22geo import s22geo     
 
@@ -118,7 +118,7 @@ def s2expand(
     output_format: None, 'csv', 'geojson', 'shapefile', 'gpd', 'geojson_dict', 'gpkg', 'parquet', 'geoparquet'
     Output is always written to the current directory if file-based.
     """
-    resolution = validate_s2_resolution(resolution)
+    resolution = validate_s2_resolution(resolution)     
     gdf = process_input_data_compact(input_data, s2_token)
     s2_tokens = gdf[s2_token].drop_duplicates().tolist()
     if not s2_tokens:

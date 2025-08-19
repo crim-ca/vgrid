@@ -1,74 +1,123 @@
 import argparse
 import os
-import statistics
-from collections import defaultdict, Counter
-from tqdm import tqdm
-from vgrid.binning.bin_helper import get_default_stats_structure, append_stats_value
-from vgrid.conversion.latlon2dggs import latlon2geohash
-from vgrid.dggs import geohash
 import geopandas as gpd
+from vgrid.generator.geohashgrid import geohash_grid_within_bbox
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format, validate_geohash_resolution
 from vgrid.utils.constants import STATS_OPTIONS, OUTPUT_FORMATS, STRUCTURED_FORMATS
-from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo   
 
-def geohash_bin(data, resolution, stats="count", category=None, numeric_field=None, lat_col="lat", lon_col="lon", **kwargs):
-    resolution = validate_geohash_resolution(resolution)
-    gdf = process_input_data_bin(data, lat_col=lat_col, lon_col=lon_col, **kwargs)
-    geohash_bins = defaultdict(lambda: defaultdict(get_default_stats_structure))
-    for _, row in tqdm(gdf.iterrows(), total=len(gdf), desc="Binning points"):
-        geom = row.geometry
-        props = row.to_dict()
-        if geom is None:
-            continue
-        if geom.geom_type == "Point":
-            geohash_id = latlon2geohash(geom.y, geom.x, resolution)
-            append_stats_value(geohash_bins, geohash_id, props, stats, category, numeric_field)
-        elif geom.geom_type == "MultiPoint":
-            for p in geom.geoms:
-                geohash_id = latlon2geohash(p.y, p.x, resolution)
-                append_stats_value(geohash_bins, geohash_id, props, stats, category, numeric_field)
-    geohash_rows = []
-    for geohash_id, categories in geohash_bins.items():
-        cell_polygon = geohash2geo(geohash_id)
-        if not cell_polygon.is_valid:
-            continue
-        geohash_row = {
-            "geohash": geohash_id,
-            "geometry": cell_polygon,
-            "resolution": resolution,
-        }
-        for cat, values in categories.items():
-            key_prefix = "" if category is None else f"{cat}_"
-            if stats == "count":
-                geohash_row[f"{key_prefix}count"] = values["count"]
-            elif stats == "sum":
-                geohash_row[f"{key_prefix}sum"] = sum(values["sum"])
-            elif stats == "min":
-                geohash_row[f"{key_prefix}min"] = min(values["min"])
-            elif stats == "max":
-                geohash_row[f"{key_prefix}max"] = max(values["max"])
-            elif stats == "mean":
-                geohash_row[f"{key_prefix}mean"] = statistics.mean(values["mean"])
-            elif stats == "median":
-                geohash_row[f"{key_prefix}median"] = statistics.median(values["median"])
-            elif stats == "std":
-                geohash_row[f"{key_prefix}std"] = statistics.stdev(values["std"]) if len(values["std"]) > 1 else 0
-            elif stats == "var":
-                geohash_row[f"{key_prefix}var"] = statistics.variance(values["var"]) if len(values["var"]) > 1 else 0
+def geohash_bin(
+    data,
+    resolution,
+    stats="count",
+    category=None,
+    numeric_field=None,
+    lat_col="lat",
+    lon_col="lon",
+    **kwargs,
+):
+    """
+    Bin point data into Geohash grid cells and compute statistics using a single
+    grid generation + spatial join, followed by pandas groupby aggregation.
+
+    Returns a GeoDataFrame with Geohash cell stats and geometry.
+    """
+    resolution = validate_geohash_resolution(int(resolution))
+
+    if stats != "count" and not numeric_field:
+        raise ValueError("A numeric_field is required for statistics other than 'count'")
+
+    # 1) Normalize input to GeoDataFrame of points
+    points_gdf = process_input_data_bin(data, lat_col=lat_col, lon_col=lon_col, **kwargs)
+    # Keep only points and multipoints; ignore others
+    if not points_gdf.empty:
+        points_gdf = points_gdf[points_gdf.geometry.geom_type.isin(["Point", "MultiPoint"])].copy()
+        if "MultiPoint" in set(points_gdf.geometry.geom_type.unique()):
+            points_gdf = points_gdf.explode(index_parts=False, ignore_index=True)
+
+
+    # 2) Generate Geohash grid covering the points' bounding box
+    minx, miny, maxx, maxy = points_gdf.total_bounds  # lon/lat order
+    id_col = "geohash"
+    grid_gdf = geohash_grid_within_bbox(resolution=resolution, bbox=(minx, miny, maxx, maxy))
+
+    # 3) Spatial join points -> cells with only needed columns
+    join_cols = []
+    if category and category in points_gdf.columns:
+        join_cols.append(category)
+    if stats != "count" and numeric_field:
+        if numeric_field not in points_gdf.columns:
+            raise ValueError(f"numeric_field '{numeric_field}' not found in input data")
+        join_cols.append(numeric_field)
+    left = points_gdf[[c for c in ["geometry", *join_cols] if c is not None]]
+    joined = gpd.sjoin(left, grid_gdf[[id_col, "geometry"]], how="inner", predicate="within")
+
+    # 4) Aggregate
+    special_stats = {"range", "minority", "majority", "variety"}
+    if stats in special_stats:
+        value_field = numeric_field if numeric_field else category
+        if not value_field:
+            raise ValueError(
+                f"'{stats}' requires either numeric_field or category to be provided"
+            )
+
+        if category:
+            group_cols = [id_col, category]
+            if stats == "variety":
+                ser = joined.groupby(group_cols)[value_field].nunique()
+                grouped = ser.unstack(fill_value=0)
+                grouped.columns = [f"{cat}_variety" for cat in grouped.columns]
             elif stats == "range":
-                geohash_row[f"{key_prefix}range"] = max(values["range"]) - min(values["range"]) if values["range"] else 0
-            elif stats == "minority":
-                freq = Counter(values["values"])
-                min_item = min(freq.items(), key=lambda x: x[1])[0] if freq else None
-                geohash_row[f"{key_prefix}minority"] = min_item
-            elif stats == "majority":
-                freq = Counter(values["values"])
-                max_item = max(freq.items(), key=lambda x: x[1])[0] if freq else None
-                geohash_row[f"{key_prefix}majority"] = max_item
-            elif stats == "variety":
-                geohash_row[f"{key_prefix}variety"] = len(set(values["values"]))
-        geohash_rows.append(geohash_row)
-    result_gdf = gpd.GeoDataFrame(geohash_rows, geometry="geometry", crs="EPSG:4326")
+                ser = joined.groupby(group_cols)[value_field].agg(lambda s: (s.max() - s.min()) if len(s) else 0)
+                grouped = ser.unstack(fill_value=0)
+                grouped.columns = [f"{cat}_range" for cat in grouped.columns]
+            elif stats in {"minority", "majority"}:
+                def pick_value(s, pick):
+                    vc = s.value_counts()
+                    if vc.empty:
+                        return None
+                    if pick == "minority":
+                        vc = vc.sort_values(ascending=True)
+                    else:
+                        vc = vc.sort_values(ascending=False)
+                    return vc.index[0]
+                ser = joined.groupby(group_cols)[value_field].apply(lambda s: pick_value(s, stats))
+                grouped = ser.unstack()
+                grouped.columns = [f"{cat}_{stats}" for cat in grouped.columns]
+        else:
+            if stats == "variety":
+                grouped = joined.groupby(id_col)[value_field].nunique().to_frame("variety")
+            elif stats == "range":
+                grouped = joined.groupby(id_col)[value_field].agg(lambda s: (s.max() - s.min()) if len(s) else 0).to_frame("range")
+            elif stats in {"minority", "majority"}:
+                def pick_value(s, pick):
+                    vc = s.value_counts()
+                    if vc.empty:
+                        return None
+                    if pick == "minority":
+                        vc = vc.sort_values(ascending=True)
+                    else:
+                        vc = vc.sort_values(ascending=False)
+                    return vc.index[0]
+                grouped = joined.groupby(id_col)[value_field].apply(lambda s: pick_value(s, stats)).to_frame(stats)
+    else:
+        if category:
+            if stats == "count":
+                grouped = joined.groupby([id_col, category]).size().unstack(fill_value=0)
+                grouped.columns = [f"{cat}_count" for cat in grouped.columns]
+            else:
+                grouped = joined.groupby([id_col, category])[numeric_field].agg(stats).unstack()
+                grouped.columns = [f"{cat}_{stats}" for cat in grouped.columns]
+        else:
+            if stats == "count":
+                grouped = joined.groupby(id_col).size().to_frame("count")
+            else:
+                grouped = joined.groupby(id_col)[numeric_field].agg(stats).to_frame(stats)
+    grouped = grouped.reset_index()
+
+    # 5) Join back to grid and return GeoDataFrame
+    out = grid_gdf[[id_col, "geometry"]].merge(grouped, on=id_col, how="inner")
+    out["resolution"] = resolution
+    result_gdf = gpd.GeoDataFrame(out, geometry="geometry", crs="EPSG:4326")
     return result_gdf
 
 def geohashbin(

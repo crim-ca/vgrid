@@ -18,7 +18,7 @@ from vgrid.utils.geometry import (
     
 )
 from vgrid.utils.io import process_input_data_vector, convert_to_output_format
-from vgrid.utils.io import validate_h3_resolution
+from vgrid.utils.io import validate_h3_resolution                           
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 
@@ -602,7 +602,7 @@ def vector2h3_cli():
     args = parser.parse_args()
 
     # Validate resolution if provided
-    args.resolution = validate_h3_resolution(args.resolution)
+    args.resolution = validate_h3_resolution(args.resolution)   
 
     # Handle input (no stdin support)
     data = args.input

@@ -12,7 +12,7 @@ from vgrid.utils.geometry import check_crossing_geom
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
-from vgrid.utils.constants import VMIN_PEN, VMAX_PEN, VCENTER_PEN
+from vgrid.utils.constants import DGGS_TYPES, VMIN_PEN, VMAX_PEN, VCENTER_PEN
 
 def a5_metrics(res, unit: str = "m"):
     """
@@ -67,8 +67,8 @@ def a5stats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res = 0
-    max_res = 29
+    # Derive bounds from central constants registry
+    min_res, max_res = DGGS_TYPES["a5"]
     
     # Initialize lists to store data
     resolutions = []

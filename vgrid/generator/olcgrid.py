@@ -218,6 +218,50 @@ def olc_grid_resample(resolution, geojson_features):
     return gdf
 
 
+def olc_grid_ids(resolution):
+    """
+    Return a list of OLC (Plus Code) IDs for the whole world at the given resolution.
+    """
+    resolution = validate_olc_resolution(resolution)
+    sw_lat, sw_lng = -90, -180
+    ne_lat, ne_lng = 90, 180
+
+    area = olc.decode(olc.encode(sw_lat, sw_lng, resolution))
+    lat_step = area.latitudeHi - area.latitudeLo
+    lng_step = area.longitudeHi - area.longitudeLo
+
+    ids = []
+    total_lat_steps = int((ne_lat - sw_lat) / lat_step)
+    total_lng_steps = int((ne_lng - sw_lng) / lng_step)
+    total_steps = total_lat_steps * total_lng_steps
+
+    with tqdm(total=total_steps, desc="Generating OLC IDs", unit=" cells") as pbar:
+        lat = sw_lat
+        while lat < ne_lat:
+            lng = sw_lng
+            while lng < ne_lng:
+                center_lat = lat + lat_step / 2
+                center_lon = lng + lng_step / 2
+                olc_id = olc.encode(center_lat, center_lon, resolution)
+                ids.append(olc_id)
+                lng += lng_step
+                pbar.update(1)
+            lat += lat_step
+
+    return ids
+
+
+def olc_grid_within_bbox_ids(resolution, bbox):
+    """
+    Return a list of OLC (Plus Code) IDs within a bounding box at the given resolution.
+    """
+    resolution = validate_olc_resolution(resolution)
+    gdf = olc_grid_within_bbox(resolution, bbox)
+    if gdf is None or gdf.empty:
+        return []
+    return list(gdf["olc"].drop_duplicates())
+
+
 def olcgrid(resolution, bbox=None, output_format="gpd"):
     """
     Generate OLC grid for pure Python usage.
