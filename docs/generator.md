@@ -22,6 +22,8 @@ The generator module supports the creation of grid systems for multiple DGGS typ
 - **Quadkey**: Microsoft's hierarchical spatial index
 - **Maidenhead**: Amateur radio grid square system
 - **GARS**: Global Area Reference System
+ - **DGGAL**: External DGGS family via the `dgg` CLI (e.g., GNOSIS, ISEA3H/9R, IVEA3H/9R, RTEA3H/9R, RHEALPix)
+ - **DGGRID**: DGGRIDv7-based generators
 
 ## Generation Methods
 
@@ -34,8 +36,13 @@ Each DGGS system supports multiple generation methods:
 
 Grid generation functions support multiple output formats:
 
-- **GeoJSON**: Standard geographic data output_format with feature collections
-- **CSV**: Tabular output_format with cell identifiers
+- **GeoPandas**: `gpd` / `geopandas` / `gdf` / `geodataframe` (returns a GeoDataFrame)
+- **GeoJSON dict**: `geojson_dict` / `json_dict` (returns a Python dict)
+- **GeoJSON file**: `geojson` / `json`
+- **Shapefile**: `shapefile` / `shp`
+- **GeoPackage**: `gpkg` / `geopackage`
+- **Parquet**: `parquet` / `geoparquet`
+- **CSV**: `csv`
 
 ## Usage Examples
 
@@ -53,5 +60,30 @@ grid = h3_grid_within_bbox(8, bbox=bbox)
 # Generate H3 grid as CSV
 grid_csv = h3grid(8, output_format="csv")
 ```
+
+### Generate S2 Grid
+```python
+from vgrid.generator.s2grid import s2_grid, s2grid
+
+# Generate S2 grid within bounding box at level 13
+bbox = [106.699007, 10.762811, 106.717674, 10.778649]
+grid = s2_grid(13, bbox)
+
+# Save as GeoJSON
+s2grid(13, bbox=bbox, output_format="geojson")
+```
+
+### Generate DGGAL Grid
+```python
+from vgrid.generator.dggalgen import dggalgen
+
+# Generate ISEA3H grid via the external `dgg` CLI (requires `dggal` installed and `dgg` on PATH)
+gdf = dggalgen(dggs_type="isea3h", resolution=10, output_format="gpd")
+```
+
+Note: When writing files, outputs are saved in the current folder with an auto-generated name like `<base>_grid_<resolution>.<ext>`.
+
+### DGGRID (Linux only)
+DGGRID generation is available on Linux and requires an installed DGGRID executable. See `vgrid.generator.dggridgen` for CLI usage and details.
 
 ::: vgrid.generator 

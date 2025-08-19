@@ -30,6 +30,7 @@ The statistics module supports comprehensive analysis of all major DGGS systems:
 - **Quadkey**: Microsoft's hierarchical spatial index
 - **Maidenhead**: Amateur radio grid square system
 - **GARS**: Global Area Reference System
+ - **DGGAL**: External DGGS family accessed via the `dgg` CLI (e.g., GNOSIS, ISEA3H/9R, IVEA3H/9R, RTEA3H/9R, RHEALPix)
 
 ## Key Metrics
 
@@ -72,6 +73,16 @@ from vgrid.stats import rhealpix_stats
 
 # Display RHEALPix statistics
 rhealpix_stats()
+```
+
+### DGGAL Statistics
+```python
+from vgrid.stats import dggalstats
+
+# Get DGGAL statistics (DataFrame) for a specific model
+# Available types include: "gnosis", "isea3h", "isea9r", "ivea3h", "ivea9r", "rtea3h", "rtea9r", "rhealpix"
+df = dggalstats("isea3h", unit="m")
+print(df.head())
 ```
 
 ### Compare Multiple Systems

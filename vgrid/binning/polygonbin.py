@@ -3,7 +3,7 @@ import geopandas as gpd
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format
 from vgrid.utils.constants import STATS_OPTIONS, OUTPUT_FORMATS, STRUCTURED_FORMATS     
 
-def polygon_bin(polygon_data, point_data, stat="count", category=None, field_name=None, lat_col="lat", lon_col="lon", **kwargs):
+def polygon_bin(polygon_data, point_data, stats="count", category=None, numeric_field=None, lat_col="lat", lon_col="lon", **kwargs):
     """
     Bin points into provided polygons using spatial join + pandas groupby aggregation.
     No grid generation is performed; the input polygons are used directly.
@@ -31,10 +31,10 @@ def polygon_bin(polygon_data, point_data, stat="count", category=None, field_nam
     join_cols = []
     if category and category in point_gdf.columns:
         join_cols.append(category)
-    if stat != "count" and field_name:
-        if field_name not in point_gdf.columns:
-            raise ValueError(f"field_name '{field_name}' not found in point data")
-        join_cols.append(field_name)
+    if stats != "count" and numeric_field:
+        if numeric_field not in point_gdf.columns:
+            raise ValueError(f"numeric_field '{numeric_field}' not found in point data")
+        join_cols.append(numeric_field)
     left = point_gdf[[c for c in ["geometry", *join_cols] if c is not None]]
 
     # Spatial join: assign each point to a polygon
@@ -42,23 +42,23 @@ def polygon_bin(polygon_data, point_data, stat="count", category=None, field_nam
 
     # Aggregate per polygon (and optional category)
     special_stats = {"range", "minority", "majority", "variety"}
-    if stat in special_stats:
-        value_field = field_name if field_name else category
+    if stats in special_stats:
+        value_field = numeric_field if numeric_field else category
         if not value_field:
-            raise ValueError(f"'{stat}' requires either field_name or category to be provided")
-
+            raise ValueError(f"'{stats}' requires either numeric_field or category to be provided")
+    
         if category:
             group_cols = [id_col, category]
-            if stat == "variety":
+            if stats == "variety":
                 ser = joined.groupby(group_cols)[value_field].nunique()
                 grouped = ser.unstack(fill_value=0)
                 grouped.columns = [f"{cat}_variety" for cat in grouped.columns]
-            elif stat == "range":
+            elif stats == "range":
                 ser = joined.groupby(group_cols)[value_field].agg(lambda s: (s.max() - s.min()) if len(s) else 0)
                 grouped = ser.unstack(fill_value=0)
                 grouped.columns = [f"{cat}_range" for cat in grouped.columns]
-            elif stat in {"minority", "majority"}:
-                def pick_value(s, pick):
+            elif stats in {"minority", "majority"}:
+                def pick_value(s, pick):    
                     vc = s.value_counts()
                     if vc.empty:
                         return None
@@ -67,15 +67,15 @@ def polygon_bin(polygon_data, point_data, stat="count", category=None, field_nam
                     else:
                         vc = vc.sort_values(ascending=False)
                     return vc.index[0]
-                ser = joined.groupby(group_cols)[value_field].apply(lambda s: pick_value(s, stat))
+                ser = joined.groupby(group_cols)[value_field].apply(lambda s: pick_value(s, stats))
                 grouped = ser.unstack()
-                grouped.columns = [f"{cat}_{stat}" for cat in grouped.columns]
+                grouped.columns = [f"{cat}_{stats}" for cat in grouped.columns]
         else:
-            if stat == "variety":
+            if stats == "variety":
                 grouped = joined.groupby(id_col)[value_field].nunique().to_frame("variety")
-            elif stat == "range":
+            elif stats == "range":
                 grouped = joined.groupby(id_col)[value_field].agg(lambda s: (s.max() - s.min()) if len(s) else 0).to_frame("range")
-            elif stat in {"minority", "majority"}:
+            elif stats in {"minority", "majority"}:
                 def pick_value(s, pick):
                     vc = s.value_counts()
                     if vc.empty:
@@ -85,20 +85,20 @@ def polygon_bin(polygon_data, point_data, stat="count", category=None, field_nam
                     else:
                         vc = vc.sort_values(ascending=False)
                     return vc.index[0]
-                grouped = joined.groupby(id_col)[value_field].apply(lambda s: pick_value(s, stat)).to_frame(stat)
+                grouped = joined.groupby(id_col)[value_field].apply(lambda s: pick_value(s, stats)).to_frame(stats)
     else:
         if category:
-            if stat == "count":
+            if stats == "count":
                 grouped = joined.groupby([id_col, category]).size().unstack(fill_value=0)
                 grouped.columns = [f"{cat}_count" for cat in grouped.columns]
             else:
-                grouped = joined.groupby([id_col, category])[field_name].agg(stat).unstack()
-                grouped.columns = [f"{cat}_{stat}" for cat in grouped.columns]
+                grouped = joined.groupby([id_col, category])[numeric_field].agg(stats).unstack()
+                grouped.columns = [f"{cat}_{stats}" for cat in grouped.columns]
         else:
-            if stat == "count":
+            if stats == "count":
                 grouped = joined.groupby(id_col).size().to_frame("count")
             else:
-                grouped = joined.groupby(id_col)[field_name].agg(stat).to_frame(stat)
+                grouped = joined.groupby(id_col)[numeric_field].agg(stats).to_frame(stats)
 
     grouped = grouped.reset_index()
 
@@ -111,17 +111,17 @@ def polygon_bin(polygon_data, point_data, stat="count", category=None, field_nam
 def polygonbin(
     polygon_data,
     point_data,
-    stat="count",
+    stats="count",
     category=None,
-    field_name=None,
+    numeric_field=None,
     output_format="gpd",
     **kwargs,
 ):
-    if stat not in STATS_OPTIONS:
-        raise ValueError(f"Unsupported statistic: {stat}")
-    if stat != "count" and not field_name:
-        raise ValueError("A field_name is required for statistics other than 'count'")
-    result_gdf = polygon_bin(polygon_data, point_data, stat, category, field_name, **kwargs)
+    if stats not in STATS_OPTIONS:
+        raise ValueError(f"Unsupported statistic: {stats}")
+    if stats != "count" and not numeric_field:
+        raise ValueError("A numeric_field is required for statistics other than 'count'")
+    result_gdf = polygon_bin(polygon_data, point_data, stats, category, numeric_field, **kwargs)
     output_name = None
     if output_format in OUTPUT_FORMATS:
         import os
@@ -135,9 +135,9 @@ def polygonbin(
         ext = ext_map.get(output_format, "")
         if isinstance(point_data, str):
             base = os.path.splitext(os.path.basename(point_data))[0]
-            output_name = f"{base}_polygonbin_{stat}{ext}"
+            output_name = f"{base}_polygonbin_{stats}{ext}"
         else:
-            output_name = f"polygonbin_{stat}{ext}"
+            output_name = f"polygonbin_{stats}{ext}"
     return convert_to_output_format(result_gdf, output_format, output_name)
 
 def polygonbin_cli():
@@ -168,7 +168,7 @@ def polygonbin_cli():
         help="Optional category field for grouping",
     )
     parser.add_argument(
-        "-field", "--field", dest="field_name", required=False, help="Field name for numeric values (required if stats != 'count')"
+        "-field", "--field", dest="numeric_field", required=False, help="Numeric field to compute statistics (required if stats != 'count')"
     )
     # Removed -o/--output; output saved in CWD with predefined name
     parser.add_argument(
@@ -182,9 +182,9 @@ def polygonbin_cli():
         result = polygonbin(
             polygon_data=args.polygon,
             point_data=args.input,
-            stat=args.statistic,
+            stats=args.statistic,
             category=args.category,
-            field_name=args.field_name,
+            numeric_field=args.numeric_field,
             output_format=args.output_format            
         )
         if args.output_format in STRUCTURED_FORMATS:
