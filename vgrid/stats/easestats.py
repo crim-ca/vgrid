@@ -88,8 +88,8 @@ def easestats(unit: str = "m"):
     avg_cell_area = f"avg_cell_area_{unit_area_label}"
 
     df = pd.DataFrame({
-        'Resolution': resolutions,
-        'Number_of_Cells': num_cells_list,
+        'resolution': resolutions,
+        'number_of_cells': num_cells_list,
         avg_edge_len: avg_edge_lens,
         avg_cell_area: avg_cell_areas
     })
