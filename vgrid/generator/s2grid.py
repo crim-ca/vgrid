@@ -11,13 +11,12 @@ Reference:
     https://s2.readthedocs.io/en/latest/quickstart.html
 """
 
-import json
 import argparse
 from shapely.geometry import shape
 from shapely.ops import unary_union
 import geopandas as gpd
 from tqdm import tqdm
-from vgrid.utils.constants import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS, OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.dggs import s2
 from vgrid.utils.io import validate_s2_resolution, convert_to_output_format
@@ -68,6 +67,31 @@ def s2_grid(resolution, bbox):
     return gpd.GeoDataFrame(s2_rows, geometry="geometry", crs="EPSG:4326")
 
 
+def s2_grid_ids(resolution, bbox):
+    """
+    Return a list of S2 cell tokens for a given resolution and bounding box.
+
+    Args:
+        resolution (int): S2 level [0..30]
+        bbox (list[float]): [min_lon, min_lat, max_lon, max_lat]
+
+    Returns:
+        list[str]: List of S2 cell tokens
+    """
+    resolution = validate_s2_resolution(resolution)
+    min_lng, min_lat, max_lng, max_lat = bbox
+    level = resolution
+    coverer = s2.RegionCoverer()
+    coverer.min_level = level
+    coverer.max_level = level
+    region = s2.LatLngRect(
+        s2.LatLng.from_degrees(min_lat, min_lng),
+        s2.LatLng.from_degrees(max_lat, max_lng),
+    )
+    covering = coverer.get_covering(region)
+    return [cell_id.to_token() for cell_id in covering]
+
+
 def s2_grid_resample(resolution, geojson_features):
     """
     Generate an S2 DGGS grid for a given resolution and GeoJSON features.
@@ -113,7 +137,7 @@ def s2_grid_resample(resolution, geojson_features):
     return gpd.GeoDataFrame(s2_rows, geometry="geometry", crs="EPSG:4326")
 
 
-def s2grid(resolution, bbox=None, output_format=None):
+def s2grid(resolution, bbox=None, output_format="gpd"):
     """
     Generate S2 grid for pure Python usage.
 
@@ -133,33 +157,8 @@ def s2grid(resolution, bbox=None, output_format=None):
                 f"Resolution {resolution} will generate {num_cells} cells which exceeds the limit of {MAX_CELLS}"
             )
     gdf = s2_grid(resolution, bbox)
-    base_name = f"s2_grid_{resolution}"
-    if output_format is None:
-        return gdf
-    elif output_format in ["gpd", "geo"]:
-        return gdf
-    elif output_format == "geojson_dict":
-        return gdf.__geo_interface__
-    elif output_format == "geojson":
-        output_name = base_name + ".geojson"
-        geojson = gdf.__geo_interface__
-        with open(output_name, "w", encoding="utf-8") as f:
-            json.dump(geojson, f, indent=2)
-        return output_name
-    elif output_format == "csv":
-        output_name = base_name + ".csv"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format == "shapefile":
-        output_name = base_name + ".shp"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format == "gpkg":
-        output_name = base_name + ".gpkg"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format in ["geoparquet", "parquet"]:
-        output_name = base_name + ".parquet"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    else:
-        return convert_to_output_format(gdf, output_format)
+    output_name = f"s2_grid_{resolution}"
+    return convert_to_output_format(gdf, output_format, output_name)
 
 
 def s2grid_cli():
@@ -179,35 +178,14 @@ def s2grid_cli():
         "-f",
         "--output_format",
         type=str,
-        choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
-        default=None,
-        help="Output output_format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of S2 IDs)",
+        choices=OUTPUT_FORMATS,
+        default="gpd",
     )
     args = parser.parse_args()
-    # Ensure Python None, not string 'None'
-    if args.output_format == "None":
-        args.output_format = None
     try:
         result = s2grid(args.resolution, args.bbox, args.output_format)
-        if result is None:
-            return
-        if args.output_format is None:
-            # Print the entire Python list of S2 IDs at once
+        if args.output_format in STRUCTURED_FORMATS:
             print(result)
-        elif args.output_format in ["geo", "gpd"]:
-            print(result)
-        elif args.output_format in [
-            "csv",
-            "parquet",
-            "gpkg",
-            "shapefile",
-            "geojson",
-        ] and isinstance(result, str):
-            print(f"Output saved as {result}")
-        elif args.output_format == "geojson" and isinstance(result, dict):
-            print(json.dumps(result, indent=2))
-        else:
-            print(f"Output saved in current directory.")
     except ValueError as e:
         print(f"Error: {str(e)}")
         return

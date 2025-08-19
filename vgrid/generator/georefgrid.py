@@ -7,14 +7,14 @@ from tqdm import tqdm
 from shapely.geometry import Polygon, box
 import numpy as np
 from vgrid.dggs import georef
-from vgrid.utils.constants import MAX_CELLS
+from vgrid.utils.constants import MAX_CELLS, OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 import geopandas as gpd
 from vgrid.utils.io import validate_georef_resolution, convert_to_output_format
 from vgrid.utils.constants import GEOREF_RESOLUTION_DEGREES
 
 def georef_grid(bbox, resolution):
-    resolution = validate_georef_resolution(resolution)
+    resolution = validate_georef_resolution(resolution) # 0..4
     lon_min, lat_min, lon_max, lat_max = bbox
     resolution_degrees = GEOREF_RESOLUTION_DEGREES.get(resolution)
     longitudes = np.arange(lon_min, lon_max, resolution_degrees)
@@ -43,7 +43,36 @@ def georef_grid(bbox, resolution):
     return gpd.GeoDataFrame(georef_records, geometry="geometry", crs="EPSG:4326")
 
 
-def georefgrid(resolution, bbox=None, output_format=None):
+def georef_grid_ids(bbox, resolution):
+    """
+    Return a list of GEOREF IDs for a given bounding box at the specified resolution.
+
+    Args:
+        bbox (list[float]): [min_lon, min_lat, max_lon, max_lat]
+        resolution (int): GEOREF resolution [0..4]
+
+    Returns:
+        list[str]: List of GEOREF IDs
+    """
+    resolution = validate_georef_resolution(resolution)  # 0..4
+    lon_min, lat_min, lon_max, lat_max = bbox
+    resolution_degrees = GEOREF_RESOLUTION_DEGREES.get(resolution)
+    longitudes = np.arange(lon_min, lon_max, resolution_degrees)
+    latitudes = np.arange(lat_min, lat_max, resolution_degrees)
+
+    num_cells = len(longitudes) * len(latitudes)
+    ids = []
+    with tqdm(total=num_cells, desc="Generating GEOREF IDs", unit=" cells") as pbar:
+        for lon in longitudes:
+            for lat in latitudes:
+                georef_id = georef.encode(lat, lon, resolution)
+                ids.append(georef_id)
+                pbar.update(1)
+
+    return ids
+
+
+def georefgrid(resolution, bbox=None, output_format="gpd"):
     """
     Generate GEOREF grid for pure Python usage.
 
@@ -58,34 +87,8 @@ def georefgrid(resolution, bbox=None, output_format=None):
     if bbox is None:
         bbox = [-180, -90, 180, 90]
     gdf = georef_grid(bbox, resolution)
-    base_name = f"georef_grid_{resolution}"
-    if output_format is None:
-        return gdf.to_dict(orient="records")
-    elif output_format in ["gpd", "geo"]:
-        return gdf
-    elif output_format == "geojson_dict":
-        return gdf.__geo_interface__
-    elif output_format == "geojson":
-        output_name = base_name + ".geojson"
-        geojson = gdf.__geo_interface__
-        with open(output_name, "w", encoding="utf-8") as f:
-            json.dump(geojson, f, indent=2)
-
-        return output_name
-    elif output_format == "csv":
-        output_name = base_name + ".csv"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format == "shapefile":
-        output_name = base_name + ".shp"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format == "gpkg":
-        output_name = base_name + ".gpkg"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format in ["geoparquet", "parquet"]:
-        output_name = base_name + ".parquet"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    else:
-        return convert_to_output_format(gdf, output_format)
+    output_name = f"georef_grid_{resolution}"
+    return convert_to_output_format(gdf, output_format, output_name)
 
 
 def georefgrid_cli():
@@ -104,27 +107,14 @@ def georefgrid_cli():
         "-f",
         "--output_format",
         type=str,
-        choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
-        default=None,
-        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of GEOREF IDs)",
+        choices=OUTPUT_FORMATS,
+        default="gpd",
     )
     args = parser.parse_args()
-    if args.output_format == "None":
-        args.output_format = None
     try:
         result = georefgrid(args.resolution, args.bbox, args.output_format)
-        if result is None:
-            return
-        if args.output_format is None:
+        if args.output_format in STRUCTURED_FORMATS:
             print(result)
-        elif args.output_format in ["geo", "gpd"]:
-            print(result)
-        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
-            print(f"Output saved as {result}")
-        elif args.output_format == "geojson" and isinstance(result, dict):
-            print(json.dumps(result, indent=2))
-        else:
-            print(f"Output saved in current directory.")
     except ValueError as e:
         print(f"Error: {str(e)}")
         return

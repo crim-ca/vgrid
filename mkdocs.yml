@@ -105,12 +105,14 @@ nav:
           - notebooks/05_isea4t.ipynb
           - notebooks/06_isea3h.ipynb
           - notebooks/07_ease.ipynb
-          - notebooks/08_qtm.ipynb
-          - notebooks/09_olc.ipynb
-          - notebooks/10_geohash.ipynb
-          - notebooks/11_georef.ipynb
-          - notebooks/12_mgrs.ipynb
-          - notebooks/13_tilecode.ipynb
-          - notebooks/14_quadkey.ipynb
-          - notebooks/15_maidenhead.ipynb
-          - notebooks/16_gars.ipynb
+          - notebooks/08_dggal.ipynb
+          - notebooks/09_dggrid.ipynb
+          - notebooks/10_qtm.ipynb
+          - notebooks/11_olc.ipynb
+          - notebooks/12_geohash.ipynb
+          - notebooks/13_georef.ipynb
+          - notebooks/14_mgrs.ipynb
+          - notebooks/15_tilecode.ipynb
+          - notebooks/16_quadkey.ipynb
+          - notebooks/17_maidenhead.ipynb
+          - notebooks/18_gars.ipynb

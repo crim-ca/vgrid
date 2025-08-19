@@ -9,7 +9,7 @@ import json
 from shapely.geometry import Polygon, shape
 from shapely.ops import unary_union
 from tqdm import tqdm
-from vgrid.utils.constants import MAX_CELLS, INITIAL_GEOHASHES
+from vgrid.utils.constants import MAX_CELLS, INITIAL_GEOHASHES, OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 import geopandas as gpd
 from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
@@ -19,7 +19,7 @@ def expand_geohash(gh, target_length, geohashes):
     if len(gh) == target_length:
         geohashes.add(gh)
         return
-    for char in "0123456789bcdefghjkmnpqrstuvwxyz":
+    for char in "0123456789bcdefghjkmnpqrstuvwxyz": 
         expand_geohash(gh + char, target_length, geohashes)
 
 
@@ -75,7 +75,7 @@ def geohash_grid_within_bbox(resolution, bbox):
 
 def geohash_grid_resample(resolution, geojson_features):
     """Generate GeoJSON for geohashes within a GeoJSON feature collection at the given resolution."""
-    resolution = validate_geohash_resolution(resolution)
+    resolution = validate_geohash_resolution(resolution)            
     geohash_records = []
     geometries = [
         shape(feature["geometry"]) for feature in geojson_features["features"]
@@ -95,14 +95,40 @@ def geohash_grid_resample(resolution, geojson_features):
     return gpd.GeoDataFrame(geohash_records, geometry="geometry", crs="EPSG:4326")
 
 
-def geohashgrid(resolution, bbox=None, output_format=None):
+def geohash_grid_ids(resolution):
+    """
+    Return a list of Geohash IDs for the whole world at the given resolution.
+    """
+    resolution = validate_geohash_resolution(resolution)
+    geohashes = set()
+    for gh in INITIAL_GEOHASHES:
+        expand_geohash(gh, resolution, geohashes)
+    return list(geohashes)
+
+
+def geohash_grid_within_bbox_ids(resolution, bbox):
+    """
+    Return a list of Geohash IDs intersecting the given bounding box at the given resolution.
+    """
+    resolution = validate_geohash_resolution(resolution)
+    bbox_polygon = Polygon.from_bounds(*bbox)
+    intersected_geohashes = {
+        gh for gh in INITIAL_GEOHASHES if geohash2geo(gh).intersects(bbox_polygon)
+    }
+    geohashes_bbox = set()
+    for gh in intersected_geohashes:
+        expand_geohash_bbox(gh, resolution, geohashes_bbox, bbox_polygon)
+    return list(geohashes_bbox)
+
+
+def geohashgrid(resolution, bbox=None, output_format="gpd"):
     """
     Generate Geohash grid for pure Python usage.
 
     Args:
         resolution (int): Geohash resolution [1..10]
         bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
-        output_format (str, optional): Output format ('geojson', 'csv', 'geo', 'gpd', 'shapefile', 'gpkg', 'parquet', or None for list of Geohash IDs).
+        output_format (str, optional): Output format ('geojson', 'csv', 'gpd', 'shapefile', 'gpkg', 'parquet', or None for list of Geohash IDs).
 
     Returns:
         dict, list, or str: Output in the requested format or file path.
@@ -115,34 +141,8 @@ def geohashgrid(resolution, bbox=None, output_format=None):
         gdf = geohash_grid(resolution)
     else:
         gdf = geohash_grid_within_bbox(resolution, bbox)
-    base_name = f"geohash_grid_{resolution}"
-    if output_format is None:
-        return gdf.to_dict(orient="records")
-    elif output_format in ["gpd", "geo"]:
-        return gdf
-    elif output_format == "geojson_dict":
-        return gdf.__geo_interface__
-    elif output_format == "geojson":
-        output_name = base_name + ".geojson"
-        geojson = gdf.__geo_interface__
-        with open(output_name, "w", encoding="utf-8") as f:
-            json.dump(geojson, f, indent=2)
-
-        return output_name
-    elif output_format == "csv":
-        output_name = base_name + ".csv"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format == "shapefile":
-        output_name = base_name + ".shp"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format == "gpkg":
-        output_name = base_name + ".gpkg"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    elif output_format in ["geoparquet", "parquet"]:
-        output_name = base_name + ".parquet"
-        return convert_to_output_format(gdf, output_format, output_name=output_name)
-    else:
-        return convert_to_output_format(gdf, output_format)
+    output_name = f"geohash_grid_{resolution}"
+    return convert_to_output_format(gdf, output_format, output_name)
 
 
 def geohashgrid_cli():
@@ -161,27 +161,14 @@ def geohashgrid_cli():
         "-f",
         "--output_format",
         type=str,
-        choices=["geojson", "csv", "geo", "gpd", "shapefile", "gpkg", "parquet", None],
-        default=None,
-        help="Output format (geojson, csv, geo, gpd, shapefile, gpkg, parquet, or None for list of Geohash IDs)",
+        choices=OUTPUT_FORMATS,
+        default="gpd",
     )
     args = parser.parse_args()
-    if args.output_format == "None":
-        args.output_format = None
     try:
         result = geohashgrid(args.resolution, args.bbox, args.output_format)
-        if result is None:
-            return
-        if args.output_format is None:
+        if args.output_format in STRUCTURED_FORMATS:
             print(result)
-        elif args.output_format in ["geo", "gpd"]:
-            print(result)
-        elif args.output_format in ["csv", "parquet", "gpkg", "shapefile", "geojson"] and isinstance(result, str):
-            print(f"Output saved as {result}")
-        elif args.output_format == "geojson" and isinstance(result, dict):
-            print(json.dumps(result, indent=2))
-        else:
-            print(f"Output saved in current directory.")
     except ValueError as e:
         print(f"Error: {str(e)}")
         return

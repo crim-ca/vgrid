@@ -7,7 +7,7 @@ import numpy as np
 import argparse
 import geopandas as gpd
 from vgrid.dggs.easedggs.constants import levels_specs
-from vgrid.utils.constants import VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
+from vgrid.utils.constants import DGGS_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
 from vgrid.generator.easegrid import easegrid
 from vgrid.utils.geometry import check_crossing_geom
 import matplotlib.pyplot as plt
@@ -66,8 +66,7 @@ def easestats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res = 0
-    max_res = 6
+    min_res, max_res = DGGS_TYPES["ease"]   
     
     # Initialize lists to store data
     resolutions = []
@@ -162,9 +161,6 @@ def ease_norm_area(ease_gpd):
         ease_gpd: GeoDataFrame from easeinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = ease_gpd['norm_area'].min(), ease_gpd['norm_area'].max(), 1
@@ -193,9 +189,6 @@ def ease_compactness(ease_gpd):
         ease_gpd: GeoDataFrame from easeinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # For EASE (square cells), ideal IPQ is π/4 ≈ 0.785

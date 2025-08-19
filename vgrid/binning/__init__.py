@@ -19,8 +19,6 @@ from .tilecodebin import tilecodebin, tilecode_bin
 from .quadkeybin import quadkeybin, quadkey_bin
 from .polygonbin import polygonbin, polygon_bin
 
-# Import helper functions
-from .bin_helper import get_default_stats_structure, append_stats_value
 
 __all__ = [
     # Main binning functions
@@ -35,6 +33,4 @@ __all__ = [
     'tilecodebin', 'tilecode_bin',
     'quadkeybin', 'quadkey_bin',
     'polygonbin', 'polygon_bin',
-    # Helper functions
-    'get_default_stats_structure', 'append_stats_value'
 ]

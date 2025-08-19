@@ -6,7 +6,7 @@ import pandas as pd
 import numpy as np
 import argparse
 import geopandas as gpd
-from vgrid.utils.constants import AUTHALIC_AREA, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
+from vgrid.utils.constants import AUTHALIC_AREA, DGGS_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD     
 from vgrid.generator.rhealpixgrid import rhealpixgrid
 from vgrid.utils.geometry import check_crossing_geom
 import matplotlib.pyplot as plt
@@ -65,8 +65,7 @@ def rhealpixstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res = 0
-    max_res = 15
+    min_res, max_res = DGGS_TYPES["rhealpix"]   
     
     # Initialize lists to store data
     resolutions = []
@@ -88,8 +87,8 @@ def rhealpixstats(unit: str = "m"):
     avg_cell_area = f"avg_cell_area_{unit_area_label}"
 
     df = pd.DataFrame({
-        'Resolution': resolutions,
-        'Number_of_Cells': num_cells_list,
+        'resolution': resolutions,
+        'number_of_Cells': num_cells_list,
         avg_edge_len: avg_edge_lens,
         avg_cell_area: avg_cell_areas
     })
@@ -161,9 +160,6 @@ def rhealpix_norm_area(rhealpix_gpd):
         rhealpix_gpd: GeoDataFrame from rhealpixinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = rhealpix_gpd['norm_area'].min(), rhealpix_gpd['norm_area'].max(), 1
@@ -192,9 +188,6 @@ def rhealpix_compactness(rhealpix_gpd):
         rhealpix_gpd: GeoDataFrame from rhealpixinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = rhealpix_gpd['ipq'].min(), rhealpix_gpd['ipq'].max(), np.mean([rhealpix_gpd['ipq'].min(), rhealpix_gpd['ipq'].max()])

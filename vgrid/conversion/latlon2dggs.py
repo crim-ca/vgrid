@@ -1,3 +1,5 @@
+
+import re
 from vgrid.dggs import s2, olc, geohash, georef, mgrs, maidenhead, tilecode, qtm
 import h3
 import a5       
@@ -8,14 +10,13 @@ from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 import platform
 
-if platform.system() == "Windows":
-    from vgrid.dggs.eaggr.eaggr import Eaggr
-    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
-    from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.utils.constants import ISEA3H_RES_ACCURACY_DICT, ISEA4T_RES_ACCURACY_DICT
-    isea4t_dggs = Eaggr(Model.ISEA4T)
-    isea3h_dggs = Eaggr(Model.ISEA3H)
+from vgrid.dggs.eaggr.eaggr import Eaggr
+from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
+from vgrid.dggs.eaggr.enums.model import Model
+from vgrid.utils.constants import ISEA3H_RES_ACCURACY_DICT, ISEA4T_RES_ACCURACY_DICT, DGGAL_TYPES
+isea4t_dggs = Eaggr(Model.ISEA4T)
+isea3h_dggs = Eaggr(Model.ISEA3H)
 
 if platform.system() == "Linux":
     from vgrid.dggs.healpy_helper import _latlon2cellid
@@ -25,28 +26,33 @@ if platform.system() == "Linux":
 
 from shapely import Point
 from vgrid.utils.io import  (
-    validate_h3_resolution, 
-    validate_s2_resolution, 
-    validate_a5_resolution, 
+    validate_h3_resolution,
+    validate_s2_resolution,
+    validate_a5_resolution,
     validate_healpix_resolution,
     validate_rhealpix_resolution,
     validate_isea4t_resolution,
     validate_isea3h_resolution,
     validate_ease_resolution,
     validate_qtm_resolution,
-    validate_olc_resolution, 
     validate_geohash_resolution,
     validate_georef_resolution,
-    validate_mgrs_resolution, 
+    validate_mgrs_resolution,
     validate_tilecode_resolution,
     validate_quadkey_resolution,
     validate_maidenhead_resolution,
     validate_gars_resolution,
+    validate_olc_resolution,
+    validate_dggal_resolution,
+    validate_dggal_resolution,
 )
 
 from vgrid.dggs.easedggs.dggs.grid_addressing import geos_to_grid_ids
 
 import argparse
+import shutil
+import subprocess
+import sys
 
 
 def latlon2h3(lat, lon, res=13):
@@ -210,14 +216,13 @@ def latlon2rhealpix_cli():
 
 
 def latlon2isea4t(lat, lon, res=21):
-    if platform.system() == "Windows":
-        res = validate_isea4t_resolution(res)
-        max_accuracy = ISEA4T_RES_ACCURACY_DICT[39]  # maximum cell_id length with 41 characters
-        lat_long_point = LatLongPoint(lat, lon, max_accuracy)
-        isea4t_cell_max_accuracy = isea4t_dggs.convert_point_to_dggs_cell(lat_long_point)
-        cell_id_len = res + 2
-        isea4t_cell = DggsCell(isea4t_cell_max_accuracy._cell_id[:cell_id_len])
-        return isea4t_cell._cell_id
+    res = validate_isea4t_resolution(res)
+    max_accuracy = ISEA4T_RES_ACCURACY_DICT[39]  # maximum cell_id length with 41 characters
+    lat_long_point = LatLongPoint(lat, lon, max_accuracy)
+    isea4t_cell_max_accuracy = isea4t_dggs.convert_point_to_dggs_cell(lat_long_point)
+    cell_id_len = res + 2
+    isea4t_cell = DggsCell(isea4t_cell_max_accuracy._cell_id[:cell_id_len])
+    return isea4t_cell._cell_id
 
 def latlon2isea4t_cli():
     """
@@ -242,13 +247,12 @@ def latlon2isea4t_cli():
 
 
 def latlon2isea3h(lat, lon, res=27):
-    if platform.system() == "Windows":
-        # res: [0..40], res=27 is suitable for geocoding
-        res = validate_isea3h_resolution(res)
-        accuracy = ISEA3H_RES_ACCURACY_DICT.get(res)
-        lat_long_point = LatLongPoint(lat, lon, accuracy)
-        isea3h_cell = isea3h_dggs.convert_point_to_dggs_cell(lat_long_point)
-        return str(isea3h_cell.get_cell_id())
+    # res: [0..40], res=27 is suitable for geocoding
+    res = validate_isea3h_resolution(res)
+    accuracy = ISEA3H_RES_ACCURACY_DICT.get(res)
+    lat_long_point = LatLongPoint(lat, lon, accuracy)
+    isea3h_cell = isea3h_dggs.convert_point_to_dggs_cell(lat_long_point)
+    return str(isea3h_cell.get_cell_id())
 
 
 def latlon2isea3h_cli():
@@ -620,3 +624,81 @@ def latlon2gars_cli():
     lon = args.lon
     gars_id = latlon2gars(lat, lon, res)
     print(gars_id)
+
+
+def latlon2dggal(dggs_type: str, lat: float, lon: float, res: int = 8) -> str | None:
+    """
+    Convert latitude and longitude to a DGGAL ZoneID using the external `dgg` CLI.
+
+    Calls: dgg <dggs_type> zone <lat,lon> <res>
+
+    Returns the ZoneID string if found, otherwise None.
+    """
+    dggs_type_norm = str(dggs_type).strip().lower()
+    # Validate resolution against per-type bounds
+    res = validate_dggal_resolution(dggs_type_norm, int(res))
+
+    dgg_exe = shutil.which("dgg")
+    if dgg_exe is None:
+        print(
+            "Error: `dgg` command not found. Please ensure the `dggal` package is installed",
+            file=sys.stderr,
+        )
+        return None
+
+    # Per CLI: expects latitude,longitude order
+    latlon_arg = f"{lat},{lon}"
+    cmd = [dgg_exe, dggs_type_norm, "zone", latlon_arg, str(res)]
+    try:
+        completed = subprocess.run(cmd, check=True, capture_output=True, text=True)
+        stdout = (completed.stdout or "").strip()
+        if not stdout:
+            return None
+
+        # Plain text: extract the textual zone id line
+        match = re.search(r"(?im)^\s*Textual\s+Zone\s+ID\s*:\s*([^\s]+)", stdout)
+        if match:
+            return match.group(1).strip()
+
+        # Optional fallback if format changes slightly
+        match = re.search(r"(?im)^\s*Zone\s*ID\s*:\s*([^\s]+)", stdout)
+        if match:
+            return match.group(1).strip()
+
+        # Final fallback: return the first non-empty line
+        for line in stdout.splitlines():
+            line = line.strip()
+            if line:
+                if (line.startswith('"') and line.endswith('"')) or (line.startswith("'") and line.endswith("'")):
+                    line = line[1:-1].strip()
+                return line
+        return None
+    except Exception:
+        return None
+
+
+def latlon2dggal_cli():
+    """
+    Command-line interface for latlon2dggal.
+
+    Usage: latlon2dggal <dggs_type> <lat> <lon> <res>
+    """
+    parser = argparse.ArgumentParser(
+        description=(
+            "Convert Lat, Long to DGGAL ZoneID via dgg CLI (zone). "
+            "Usage: latlon2dggal <dggs_type> <lat> <lon> <res>. "
+            "Ex: latlon2dggal gnosis 10.775275567242561 106.70679737574993 8"
+        )
+    )
+    parser.add_argument("dggs_type", type=str, choices=DGGAL_TYPES.keys(), help="DGGAL DGGS type")
+    parser.add_argument("lat", type=float, help="Input Latitude")
+    parser.add_argument("lon", type=float,  help="Input Longitude")
+    parser.add_argument("res", type=int, help="Input Resolution")
+
+    args = parser.parse_args()
+
+    # Default res=8
+    zone_id = latlon2dggal(args.dggs_type, args.lat, args.lon, args.res)
+    if zone_id is None:
+        raise SystemExit("Failed to compute DGGAL ZoneID. Ensure `dgg` is installed and on PATH.")
+    print(zone_id)

@@ -6,13 +6,13 @@ import pandas as pd
 import numpy as np
 import argparse
 import geopandas as gpd
-from vgrid.utils.constants import AUTHALIC_AREA, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
+from vgrid.utils.constants import AUTHALIC_AREA, DGGS_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
 from vgrid.generator.maidenheadgrid import maidenheadgrid
 from vgrid.utils.geometry import check_crossing_geom
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
-from vgrid.dggs import maidenhead
+from vgrid.dggs import maidenhead       
 
 def maidenhead_metrics(res, unit: str = "m"):
     """
@@ -69,8 +69,7 @@ def maidenheadstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
     
-    min_res = 1
-    max_res = 4
+    min_res, max_res = DGGS_TYPES["maidenhead"]   
     
     # Initialize lists to store data
     resolutions = []
@@ -165,9 +164,6 @@ def maidenhead_norm_area(maidenhead_gpd):
         maidenhead_gpd: GeoDataFrame from maidenheadinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = maidenhead_gpd['norm_area'].min(), maidenhead_gpd['norm_area'].max(), 1
@@ -196,9 +192,6 @@ def maidenhead_compactness(maidenhead_gpd):
         maidenhead_gpd: GeoDataFrame from maidenheadinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = maidenhead_gpd['ipq'].min(), maidenhead_gpd['ipq'].max(), np.mean([maidenhead_gpd['ipq'].min(), maidenhead_gpd['ipq'].max()])

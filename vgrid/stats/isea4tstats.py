@@ -1,7 +1,6 @@
 """
 This module provides functions for generating statistics for ISEA4T DGGS cells.
 """
-import platform
 import pandas as pd
 import numpy as np
 import argparse
@@ -13,13 +12,6 @@ from vgrid.utils.constants import AUTHALIC_AREA, VMIN_TRI, VMAX_TRI, VCENTER_TRI
 from vgrid.generator.isea4tgrid import isea4tgrid
 from vgrid.utils.geometry import check_crossing_geom
 import math
-
-if platform.system() == "Windows":
-    from vgrid.dggs.eaggr.eaggr import Eaggr
-    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.dggs.eaggr.enums.model import Model
-    isea4t_dggs = Eaggr(Model.ISEA4T)
-
 
 def isea4t_metrics(res, unit: str = "m"):
     """
@@ -110,18 +102,17 @@ def isea4tstats_cli(unit: str = "m"):
     CLI options:
       -unit, --unit {m,km}
     """
-    if platform.system() == "Windows":
-        parser = argparse.ArgumentParser(add_help=False)
-        parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
-        args, _ = parser.parse_known_args()
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    args, _ = parser.parse_known_args()
 
-        unit = args.unit if args.unit is not None else unit
+    unit = args.unit if args.unit is not None else unit
 
-        # Get the DataFrame
-        df = isea4tstats(unit=unit)
-        
-        # Display the DataFrame
-        print(df.to_string(index=False))
+    # Get the DataFrame
+    df = isea4tstats(unit=unit)
+    
+    # Display the DataFrame
+    print(df.to_string(index=False))
 
 
 def isea4tinspect(res):
@@ -146,8 +137,7 @@ def isea4tinspect(res):
             - ipq: Isoperimetric Quotient compactness
             - zsc: Zonal Standardized Compactness
     """
-    if platform.system() != "Windows":
-        raise RuntimeError("ISEA4T inspection is only supported on Windows due to EAGGR dependency")
+    # Allow running on all platforms
     
     isea4t_gpd = isea4tgrid(res, output_format="gpd")
     isea4t_gpd['crossed'] = isea4t_gpd['geometry'].apply(check_crossing_geom)
@@ -171,9 +161,6 @@ def isea4t_norm_area(isea4t_gpd):
         isea4t_gpd: GeoDataFrame from isea4tinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = isea4t_gpd['norm_area'].min(), isea4t_gpd['norm_area'].max(), 1
@@ -202,9 +189,6 @@ def isea4t_compactness(isea4t_gpd):
         isea4t_gpd: GeoDataFrame from isea4tinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = isea4t_gpd['ipq'].min(), isea4t_gpd['ipq'].max(), np.mean([isea4t_gpd['ipq'].min(), isea4t_gpd['ipq'].max()])
@@ -227,11 +211,7 @@ def isea4tinspect_cli():
     
     CLI options:
       -r, --resolution: ISEA4T resolution level (0-15)
-    """
-    if platform.system() != "Windows":
-        print("ISEA4T inspection is only supported on Windows due to EAGGR dependency")
-        return
-        
+    """        
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument('-r', '--resolution', dest='resolution', type=int, default=None)
     args, _ = parser.parse_known_args()

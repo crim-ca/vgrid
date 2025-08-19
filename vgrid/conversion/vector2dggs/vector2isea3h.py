@@ -1,7 +1,6 @@
 import sys
 import os
 import argparse
-import platform
 from tqdm import tqdm
 from shapely.geometry import box
 from vgrid.utils.geometry import (
@@ -16,27 +15,23 @@ from vgrid.utils.io import (
     convert_to_output_format,
 )
 
-def is_windows():
-    return platform.system() == "Windows"
-
-
-if is_windows():
-    from vgrid.dggs.eaggr.eaggr import Eaggr
-    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
-    from vgrid.stats.isea3hstats import isea3h_metrics
-    from vgrid.utils.constants import (
-        ISEA3H_RES_ACCURACY_DICT,
-        ISEA3H_ACCURACY_RES_DICT,
-    )
-    from vgrid.generator.isea3hgrid import (
-        get_isea3h_children_cells_within_bbox,
-    )
-    from vgrid.conversion.dggscompact.isea3hcompact import isea3h_compact
-    from vgrid.utils.geometry import geodesic_dggs_to_geoseries, isea3h_cell_to_polygon
-    isea3h_dggs = Eaggr(Model.ISEA3H)
+from vgrid.dggs.eaggr.eaggr import Eaggr
+from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+from vgrid.dggs.eaggr.enums.model import Model
+from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
+from vgrid.stats.isea3hstats import isea3h_metrics
+from vgrid.utils.constants import (
+    ISEA3H_RES_ACCURACY_DICT,
+    ISEA3H_ACCURACY_RES_DICT,
+)
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
+from vgrid.generator.isea3hgrid import (
+    get_isea3h_children_cells_within_bbox,
+)
+from vgrid.conversion.dggscompact.isea3hcompact import isea3h_compact
+from vgrid.utils.geometry import geodesic_dggs_to_geoseries, isea3h_cell_to_polygon
+isea3h_dggs = Eaggr(Model.ISEA3H)
 
 
 def point2isea3h(
@@ -280,7 +275,7 @@ def geometry2isea3h(
         dict: GeoJSON FeatureCollection with ISEA3H grid cells
     """
 
-    resolution = validate_isea3h_resolution(resolution)
+    resolution = validate_isea3h_resolution(resolution) 
     # Handle single geometry or list of geometries
     if not isinstance(geometries, list):
         geometries = [geometries]
@@ -486,7 +481,7 @@ def vector2isea3h(
     predicate=None,
     compact=False,
     topology=False,
-    output_format=None,
+    output_format="gpd",
     include_properties=True,
     **kwargs,
 ):
@@ -496,39 +491,39 @@ def vector2isea3h(
     the output will be saved to a file in the current directory with a default name based on the input.
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
-    if not is_windows():
-        raise NotImplementedError("ISEA3H DGGS conversion is only supported on Windows")
+    # Allow running on all platforms
     resolution = validate_isea3h_resolution(resolution)
     gdf = process_input_data_vector(data, **kwargs)
     result = geodataframe2isea3h(
         gdf, resolution, predicate, compact, topology, include_properties
     )
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
+    file_formats = [
+        "csv",
+        "geojson",
+        "json",
+        "shapefile",
+        "shp",
+        "gpkg",
+        "geopackage",
+        "parquet",
+        "geoparquet",
+    ]
     output_name = None
     if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
         if isinstance(data, str):
             base = os.path.splitext(os.path.basename(data))[0]
-            output_name = f"{base}2isea3h_{resolution}{ext}"
+            output_name = f"{base}2isea3h_{resolution}"
         else:
-            output_name = f"isea3h_{resolution}{ext}"
+            output_name = f"isea3h_{resolution}"
     return convert_to_output_format(result, output_format, output_name)
 
 
 def vector2isea3h_cli():
     """
-    Command-line interface for vector2isea3h conversion (Windows only).
+    Command-line interface for vector2isea3h conversion.
     """
     parser = argparse.ArgumentParser(
-        description="Convert vector data to ISEA3H grid cells (Windows only)"
+        description="Convert vector data to ISEA3H grid cells"
     )
     parser.add_argument("-i", "--input", help="Input file path, URL")
     parser.add_argument(
@@ -564,43 +559,16 @@ def vector2isea3h_cli():
     parser.add_argument(
         "-f",
         "--output_format",
-        default="geojson",
-        choices=[
-            "geojson",
-            "geojson_dict",
-            "gpkg",
-            "parquet",
-            "csv",
-            "shapefile",
-            None,
-        ],
-        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
+        type=str,
+        choices=OUTPUT_FORMATS,
+        default="gpd",
     )
-    parser.add_argument("-o", "--output", help="Output file path (optional)")
     args = parser.parse_args()  
     
-    if not is_windows():
-        print("ISEA3H DGGS conversion is only supported on Windows", file=sys.stderr)
-        sys.exit(1)
+    # Allow running on all platforms
     
-    args.resolution = validate_isea3h_resolution(args.resolution)
+    args.resolution = validate_isea3h_resolution(args.resolution)           
     data = args.input
-    output_name = args.output
-    if not output_name and args.output_format in [
-        "geojson",
-        "gpkg",
-        "parquet",
-        "csv",
-        "shapefile",
-    ]:
-        extensions = {
-            "geojson": ".geojson",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "csv": ".csv",
-            "shapefile": ".shp",
-        }
-        output_name = f"vector2isea3h{extensions.get(args.output_format, '')}"
     try:
         result = vector2isea3h(
             data,
@@ -608,18 +576,12 @@ def vector2isea3h_cli():
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
-            include_properties=args.include_properties,
             output_format=args.output_format,
-            output_name=output_name,
+            include_properties=args.include_properties,
         )
-        if args.output_format == "geojson":
-            print(f"Output saved to {result}")
-        elif args.output_format == "geojson_dict":
-            print(f"GeoJSON dict generated with {len(result['features'])} features.")
-        elif args.output_format is None:
-            print(f"List of {len(result)} ISEA3H cell dicts returned.")
-        elif output_name:
-            print(f"Output saved to {output_name}")
+        if args.output_format in STRUCTURED_FORMATS:
+            print(result)
+        # For file outputs, the utility prints the saved path
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)
         sys.exit(1)

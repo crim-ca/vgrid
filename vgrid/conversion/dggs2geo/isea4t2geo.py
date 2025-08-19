@@ -1,14 +1,11 @@
 import json
 import argparse
-import platform
 
-if platform.system() == "Windows":
-    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.dggs.eaggr.eaggr import Eaggr
-    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.utils.geometry import fix_isea4t_wkt, fix_isea4t_antimeridian_cells
-    isea4t_dggs = Eaggr(Model.ISEA4T)
+from vgrid.dggs.eaggr.eaggr import Eaggr
+from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+from vgrid.dggs.eaggr.enums.model import Model
+from vgrid.utils.geometry import fix_isea4t_antimeridian_cells
+isea4t_dggs = Eaggr(Model.ISEA4T)
 
 from vgrid.utils.geometry import isea4t_cell_to_polygon, geodesic_dggs_to_feature
 from vgrid.utils.antimeridian import fix_polygon
@@ -23,27 +20,24 @@ def isea4t2geo(isea4t_ids):
     if isinstance(isea4t_ids, str):
         isea4t_ids = [isea4t_ids]
     isea4t_polygons = []
-    if platform.system() == "Windows":
-        for isea4t_id in isea4t_ids:
-            try:
-                isea4t_cell = DggsCell(isea4t_id)
-                cell_polygon = isea4t_cell_to_polygon(isea4t_cell)
-                resolution = len(isea4t_id) - 2
-                if resolution == 0: #
-                    cell_polygon = fix_polygon(cell_polygon)
-                elif (
-                    isea4t_id.startswith("00")
-                    or isea4t_id.startswith("09")
-                    or isea4t_id.startswith("14")
-                    or isea4t_id.startswith("04")
-                    or isea4t_id.startswith("19")
-                ):
-                    cell_polygon = fix_isea4t_antimeridian_cells(cell_polygon)
-                isea4t_polygons.append(cell_polygon)
-            except Exception:
-                continue
-    else:
-        raise NotImplementedError("isea4t2geo is only available on Windows.")
+    for isea4t_id in isea4t_ids:
+        try:
+            isea4t_cell = DggsCell(isea4t_id)
+            cell_polygon = isea4t_cell_to_polygon(isea4t_cell)
+            resolution = len(isea4t_id) - 2
+            if resolution == 0: #
+                cell_polygon = fix_polygon(cell_polygon)
+            elif (
+                isea4t_id.startswith("00")
+                or isea4t_id.startswith("09")
+                or isea4t_id.startswith("14")
+                or isea4t_id.startswith("04")
+                or isea4t_id.startswith("19")
+            ):
+                cell_polygon = fix_isea4t_antimeridian_cells(cell_polygon)
+            isea4t_polygons.append(cell_polygon)
+        except Exception:
+            continue
     if len(isea4t_polygons) == 1:
         return isea4t_polygons[0]
     return isea4t_polygons
@@ -70,19 +64,18 @@ def isea4t2geojson(isea4t_ids):
     if isinstance(isea4t_ids, str):
         isea4t_ids = [isea4t_ids]
     isea4t_features = []
-    if platform.system() == "Windows":
-        for isea4t_id in isea4t_ids:
-            try:                
-                cell_polygon = isea4t2geo(isea4t_id)               
-                resolution = len(isea4t_id) - 2
-                num_edges = 3
-                isea4t_feature = geodesic_dggs_to_feature(
-                    "isea4t", isea4t_id, resolution, cell_polygon, num_edges
-                )
-                isea4t_features.append(isea4t_feature)
-            except Exception:
-                continue
-        return {"type": "FeatureCollection", "features": isea4t_features}
+    for isea4t_id in isea4t_ids:
+        try:                
+            cell_polygon = isea4t2geo(isea4t_id)               
+            resolution = len(isea4t_id) - 2
+            num_edges = 3
+            isea4t_feature = geodesic_dggs_to_feature(
+                "isea4t", isea4t_id, resolution, cell_polygon, num_edges
+            )
+            isea4t_features.append(isea4t_feature)
+        except Exception:
+            continue
+    return {"type": "FeatureCollection", "features": isea4t_features}
 
 
 def isea4t2geojson_cli():

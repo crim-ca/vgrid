@@ -12,7 +12,8 @@ from vgrid.utils.geometry import check_crossing_geom
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
-from vgrid.utils.constants import VMIN_PEN, VMAX_PEN, VCENTER_PEN
+from vgrid.utils.constants import DGGS_TYPES, VMIN_PEN, VMAX_PEN, VCENTER_PEN
+
 def a5_metrics(res, unit: str = "m"):
     """
     Calculate metrics for A5 DGGS cells at a given resolution.
@@ -66,8 +67,8 @@ def a5stats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res = 0
-    max_res = 29
+    # Derive bounds from central constants registry
+    min_res, max_res = DGGS_TYPES["a5"]
     
     # Initialize lists to store data
     resolutions = []
@@ -161,9 +162,6 @@ def a5_norm_area(a5_gpd):
         a5_gpd: GeoDataFrame from a5inspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = a5_gpd['norm_area'].min(), a5_gpd['norm_area'].max(), 1
@@ -192,9 +190,6 @@ def a5_compactness(a5_gpd):
         a5_gpd: GeoDataFrame from a5inspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = a5_gpd['ipq'].min(), a5_gpd['ipq'].max(),np.mean([a5_gpd['ipq'].min(), a5_gpd['ipq'].max()])

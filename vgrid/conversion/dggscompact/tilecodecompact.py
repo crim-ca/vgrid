@@ -20,6 +20,7 @@ import geopandas as gpd
 from collections import defaultdict
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.dggs import tilecode
 from vgrid.dggs.tilecode import tilecode_resolution
 from vgrid.conversion.dggs2geo.tilecode2geo import tilecode2geo
@@ -69,12 +70,10 @@ def tilecode_compact(tilecode_ids):
 
 def tilecodecompact(
     input_data,
-    tilecode_id=None,
-    output_format=None,
+    tilecode_id="tilecode",
+    output_format="gpd",
 ):
     """Compact Tilecode cells from input data."""
-    if not tilecode_id:
-        tilecode_id = "tilecode"
     
     gdf = process_input_data_compact(input_data, tilecode_id)
     tilecode_ids = gdf[tilecode_id].drop_duplicates().tolist()
@@ -105,23 +104,13 @@ def tilecodecompact(
     
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
-    if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
+    if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_name = f"{base}_tilecode_compacted{ext}"
+            output_name = f"{base}_tilecode_compacted"
         else:
-            output_name = f"tilecode_compacted{ext}"
+            output_name = f"tilecode_compacted"
     
     return convert_to_output_format(out_gdf, output_format, output_name)
 
@@ -136,7 +125,7 @@ def tilecodecompact_cli():
         help="Input Tilecode (GeoJSON, Shapefile, CSV, Parquet, or pickled GeoDataFrame .gpd/.geopandas)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="Tilecode ID field")
-    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+    parser.add_argument("-f", "--output_format", type=str, default="gpd", choices=OUTPUT_FORMATS, help="Output format")
 
     args = parser.parse_args()
     input_data = args.input
@@ -149,29 +138,8 @@ def tilecodecompact_cli():
         output_format=output_format,
     )
     
-    if output_format is None:
+    if output_format in STRUCTURED_FORMATS:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_tilecode_compacted{ext}"
-        else:
-            output = f"tilecode_compacted{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
-    else:
-        print("Tilecode compact completed.")
 
 def tilecode_expand(tilecode_ids, resolution):
     """Expands a list of Tilecode cells to the target resolution."""
@@ -193,12 +161,10 @@ def tilecode_expand(tilecode_ids, resolution):
 def tilecodeexpand(
     input_data,
     resolution,
-    tilecode_id=None,
-    output_format=None,
+    tilecode_id="tilecode",
+    output_format="gpd",
 ):
     """Expand Tilecode cells to a target resolution."""
-    if tilecode_id is None:
-        tilecode_id = "tilecode"
     
     gdf = process_input_data_compact(input_data, tilecode_id)
     tilecode_ids = gdf[tilecode_id].drop_duplicates().tolist()
@@ -236,23 +202,13 @@ def tilecodeexpand(
     
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
-    if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
+    if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_name = f"{base}_tilecode_expanded{ext}"
+            output_name = f"{base}_tilecode_expanded"
         else:
-            output_name = f"tilecode_expanded{ext}"
+            output_name = f"tilecode_expanded"
     
     return convert_to_output_format(out_gdf, output_format, output_name)
 
@@ -274,7 +230,7 @@ def tilecodeexpand_cli():
         help="Target Tilecode resolution to expand to (must be greater than input cells)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="Tilecode ID field")
-    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+    parser.add_argument("-f", "--output_format", type=str, default="gpd", choices=OUTPUT_FORMATS, help="Output format")
 
     args = parser.parse_args()
     input_data = args.input
@@ -289,26 +245,5 @@ def tilecodeexpand_cli():
         output_format=output_format,
     )
     
-    if output_format is None:
+    if output_format in STRUCTURED_FORMATS:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_tilecode_expanded{ext}"
-        else:
-            output = f"tilecode_expanded{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
-    else:
-        print("Tilecode expand completed.") 

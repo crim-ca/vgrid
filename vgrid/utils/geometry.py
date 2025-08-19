@@ -1,22 +1,20 @@
 import re
+import shutil
+import subprocess
+from shapely.geometry import shape
 import geopandas as gpd
-import platform
 import shapely
 from pyproj import Geod
 from shapely.geometry import LineString, Point, Polygon,mapping
 from shapely.wkt import loads
 from vgrid.dggs.rhealpixdggs.utils import my_round
 from vgrid.dggs import s2
-if platform.system() == "Windows":
-    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.dggs.eaggr.eaggr import Eaggr
-    from vgrid.dggs.eaggr.enums.model import Model
-    isea4t_dggs = Eaggr(Model.ISEA4T)
-    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.dggs.eaggr.eaggr import Eaggr
-    from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.utils.antimeridian import fix_polygon
-    isea3h_dggs = Eaggr(Model.ISEA3H)
+from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+from vgrid.dggs.eaggr.eaggr import Eaggr
+from vgrid.dggs.eaggr.enums.model import Model
+from vgrid.utils.antimeridian import fix_polygon
+isea4t_dggs = Eaggr(Model.ISEA4T)
+isea3h_dggs = Eaggr(Model.ISEA3H)
 
 # Initialize Geod with WGS84 ellipsoid
 geod = Geod(ellps="WGS84")
@@ -63,15 +61,12 @@ def fix_isea4t_antimeridian_cells(isea4t_boundary, threshold=-100):
 
 
 def isea4t_cell_to_polygon(isea4t_cell):
-    if platform.system() == "Windows":
-        cell_to_shp = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
-            isea4t_cell, ShapeStringFormat.WKT
-        )
-        cell_to_shp_fixed = fix_isea4t_wkt(cell_to_shp)
-        cell_polygon = loads(cell_to_shp_fixed)
-        return cell_polygon
-    else:
-        raise NotImplementedError("isea4t_cell_to_polygon is only available on Windows.")
+    cell_to_shp = isea4t_dggs.convert_dggs_cell_outline_to_shape_string(
+        isea4t_cell, ShapeStringFormat.WKT
+    )
+    cell_to_shp_fixed = fix_isea4t_wkt(cell_to_shp)
+    cell_polygon = loads(cell_to_shp_fixed)
+    return cell_polygon
 
 def get_ease_resolution(ease_id):
     """Get the resolution level of an EASE cell ID."""
@@ -85,16 +80,13 @@ def get_ease_resolution(ease_id):
 
 
 def isea3h_cell_to_polygon(isea3h_cell):
-    if platform.system() == "Windows":
-        cell_to_shape = isea3h_dggs.convert_dggs_cell_outline_to_shape_string(
-            isea3h_cell, ShapeStringFormat.WKT
-        )
-        cell_to_shp_fixed = fix_isea4t_wkt(cell_to_shape)
-        cell_polygon = loads(cell_to_shp_fixed)
-        fixed_polygon = fix_polygon(cell_polygon)
-        return fixed_polygon
-    else:
-        raise NotImplementedError("isea3h_cell_to_polygon is only available on Windows.")
+    cell_to_shape = isea3h_dggs.convert_dggs_cell_outline_to_shape_string(
+        isea3h_cell, ShapeStringFormat.WKT
+    )
+    cell_to_shp_fixed = fix_isea4t_wkt(cell_to_shape)
+    cell_polygon = loads(cell_to_shp_fixed)
+    fixed_polygon = fix_polygon(cell_polygon)
+    return fixed_polygon
 
 
 def s2_cell_to_polygon(s2_id):
@@ -220,6 +212,134 @@ def geodesic_dggs_to_geoseries(dggs_name, cell_id, resolution, cell_polygon, num
         "cell_perimeter": cell_perimeter,
         "geometry": cell_polygon,
     }
+
+def dggal_to_feature(dggs_type: str, zone_id: str, cell_polygon) -> dict | None:
+    """
+    Build a GeoJSON Feature for a DGGAL Zone using an existing cell polygon.
+
+    - Geometry: provided via `cell_polygon` (Shapely geometry)
+    - Resolution (level) from: dgg <dggs_type> info <ZoneID>
+    - Metrics computed geodesically from `cell_polygon`: center_lat, center_lon,
+      avg_edge_len, cell_area, cell_perimeter
+
+    Returns a GeoJSON Feature with enriched properties, or None on failure.
+    """
+    if cell_polygon is None:
+        return None
+
+    # 1) Parse level and number of edges from `dgg <type> info <zone_id>`
+    level = None
+    edges_from_info = None
+    dgg_exe = shutil.which("dgg")
+    if dgg_exe is not None:
+        cmd_info = [dgg_exe, dggs_type, "info", str(zone_id)]
+        try:
+            res = subprocess.run(cmd_info, check=True, capture_output=True, text=True)
+            text = res.stdout or ""
+            m = re.search(r"(?i)level\s+(\d+)\s+zone", text)
+            if m:
+                level = int(m.group(1))
+            # Try to parse number of edges, e.g. "Level 1 zone (5 edges, centroid child)"
+            em = re.search(r"(?i)(\d+)\s+edges", text)
+            if em:
+                try:
+                    edges_from_info = int(em.group(1))
+                except Exception:
+                    edges_from_info = None
+        except Exception:
+            level = None
+            edges_from_info = None
+
+    # 2) Compute geodesic metrics from provided geometry, preferring edges from info
+    try:
+        if edges_from_info is not None and edges_from_info >= 3:
+            num_edges = edges_from_info
+        else:
+            num_edges = 0
+            if hasattr(cell_polygon, "exterior") and cell_polygon.exterior is not None:
+                num_edges = max(3, len(list(cell_polygon.exterior.coords)) - 1)
+        center_lat, center_lon, avg_edge_len, cell_area, cell_perimeter = geodesic_dggs_metrics(
+            cell_polygon, num_edges or 5
+        )
+    except Exception:
+        center_lat = center_lon = avg_edge_len = cell_area = cell_perimeter = None
+
+    # 3) Assemble and return Feature
+    feature = {
+        "type": "Feature",
+        "geometry": shape(cell_polygon).__geo_interface__,
+        "properties": {
+            f"dggal_{dggs_type}": str(zone_id),
+            **({"resolution": level} if level is not None else {}),
+            **({"center_lat": center_lat} if center_lat is not None else {}),
+            **({"center_lon": center_lon} if center_lon is not None else {}),
+            **({"avg_edge_len": avg_edge_len} if avg_edge_len is not None else {}),
+            **({"cell_area": cell_area} if cell_area is not None else {}),
+            **({"cell_perimeter": cell_perimeter} if cell_perimeter is not None else {}),
+        },
+    }
+    return feature
+
+
+def dggal_to_geoseries(dggs_type: str, zone_id: str, cell_polygon):
+    """
+    Build a GeoSeries-like dict for a DGGAL Zone using an existing cell polygon.
+
+    Mirrors `dggal_to_feature` but returns a mapping suitable for
+    constructing a GeoDataFrame row (includes the Shapely geometry under
+    the key "geometry").
+    """
+    if cell_polygon is None:
+        return None
+
+    # 1) Parse level and number of edges from `dgg <type> info <zone_id>`
+    level = None
+    edges_from_info = None
+    dgg_exe = shutil.which("dgg")
+    if dgg_exe is not None:
+        cmd_info = [dgg_exe, dggs_type, "info", str(zone_id)]
+        try:
+            res = subprocess.run(cmd_info, check=True, capture_output=True, text=True)
+            text = res.stdout or ""
+            m = re.search(r"(?i)level\s+(\d+)\s+zone", text)
+            if m:
+                level = int(m.group(1))
+            em = re.search(r"(?i)(\d+)\s+edges", text)
+            if em:
+                try:
+                    edges_from_info = int(em.group(1))
+                except Exception:
+                    edges_from_info = None
+        except Exception:
+            level = None
+            edges_from_info = None
+
+    # 2) Compute geodesic metrics from provided geometry, preferring edges from info
+    try:
+        if edges_from_info is not None and edges_from_info >= 3:
+            num_edges = edges_from_info
+        else:
+            num_edges = 0
+            if hasattr(cell_polygon, "exterior") and cell_polygon.exterior is not None:
+                num_edges = max(3, len(list(cell_polygon.exterior.coords)) - 1)
+        center_lat, center_lon, avg_edge_len, cell_area, cell_perimeter = geodesic_dggs_metrics(
+            cell_polygon, num_edges or 5
+        )
+    except Exception:
+        center_lat = center_lon = avg_edge_len = cell_area = cell_perimeter = None
+
+    # 3) Assemble and return row-like dict
+    return {
+        f"dggal_{dggs_type}": str(zone_id),
+        **({"resolution": level} if level is not None else {}),
+        **({"center_lat": center_lat} if center_lat is not None else {}),
+        **({"center_lon": center_lon} if center_lon is not None else {}),
+        **({"avg_edge_len": avg_edge_len} if avg_edge_len is not None else {}),
+        **({"cell_area": cell_area} if cell_area is not None else {}),
+        **({"cell_perimeter": cell_perimeter} if cell_perimeter is not None else {}),
+        "geometry": cell_polygon,
+    }
+
 
 def shortest_point_distance(points):
     """

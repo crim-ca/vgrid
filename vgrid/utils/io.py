@@ -6,7 +6,7 @@ import zipfile
 import tarfile
 import requests
 from urllib.parse import urlparse
-
+from vgrid.utils.constants import DGGS_TYPES, DGGAL_TYPES
 
 def process_input_data_compact(input_data, id_field=None, crs="EPSG:4326"):
     """
@@ -168,28 +168,34 @@ def process_input_data_vector(input_data, crs="EPSG:4326", **kwargs):
 def convert_to_output_format(gdf, output_format=None, output_name=None):
     """
     Utility to output a GeoDataFrame in various formats.
-    output_format: None, 'csv','geojson', 'shapefile', 'gpd', 'geojson_dict', 'gpkg', 'geoparquet'
-    output_name: if provided, write to file in the current directory
+    output_format: None, 'csv','geojson', 'shapefile'/'shp', 'gpd'/'geopandas'/'gdf'/'geodataframe',
+                   'geojson_dict'/'json_dict', 'gpkg'/'geopackage', 'geoparquet'/'parquet'
+    output_name: base name or full filename; if provided without extension, an appropriate extension is appended.
     """
     if output_format is None:
         return gdf.to_dict(orient="records")
-    elif output_format in ["gpd", "geopandas"]:
+    elif output_format in ["gpd", "geopandas","gdf","geodataframe"]:
         if gdf.crs is None:
             gdf.set_crs("EPSG:4326", inplace=True)
         return gdf
     elif output_format == "csv":
         if output_name:
+            # Append extension only if missing
+            if not output_name.lower().endswith(".csv"):
+                output_name = f"{output_name}.csv"
             output_name = os.path.join(os.getcwd(), output_name)
             gdf.to_csv(output_name, index=False)
             print(f"Output file saved as: {output_name}")
             return output_name
         else:
             return gdf.to_csv(index=False)
-    elif output_format == "geojson_dict":
+    elif output_format in ["geojson_dict", "json_dict"]:
         return gdf.__geo_interface__
-    elif output_format == "geojson":
+    elif output_format in ["geojson", "json"]:
         geojson = gdf.__geo_interface__
         if output_name:
+            if not output_name.lower().endswith(".geojson"):
+                output_name = f"{output_name}.geojson"
             output_name = os.path.join(os.getcwd(), output_name)
             with open(output_name, "w", encoding="utf-8") as f:
                 json.dump(geojson, f, indent=2)
@@ -197,20 +203,24 @@ def convert_to_output_format(gdf, output_format=None, output_name=None):
             return output_name
         else:
             return geojson
-    elif output_format == "shapefile":
+    elif output_format in ["shapefile", "shp"]:
         if not output_name:
             output_name = os.path.join(os.getcwd(), "output.shp")
         else:
+            if not output_name.lower().endswith(".shp"):
+                output_name = f"{output_name}.shp"
             output_name = os.path.join(os.getcwd(), output_name)
         if gdf.crs is None:
             gdf.set_crs("EPSG:4326", inplace=True)
         gdf.to_file(output_name, driver="ESRI Shapefile")
         print(f"Output file saved as: {output_name}")
         return output_name
-    elif output_format == "gpkg":
+    elif output_format in ["gpkg", "geopackage"]:
         if not output_name:
             output_name = os.path.join(os.getcwd(), "output.gpkg")
         else:
+            if not output_name.lower().endswith(".gpkg"):
+                output_name = f"{output_name}.gpkg"
             output_name = os.path.join(os.getcwd(), output_name)
         if gdf.crs is None:
             gdf.set_crs("EPSG:4326", inplace=True)
@@ -221,9 +231,89 @@ def convert_to_output_format(gdf, output_format=None, output_name=None):
         if not output_name:
             output_name = os.path.join(os.getcwd(), "output.parquet")
         else:
+            if not output_name.lower().endswith(".parquet"):
+                output_name = f"{output_name}.parquet"
             output_name = os.path.join(os.getcwd(), output_name)
         if gdf.crs is None:
             gdf.set_crs("EPSG:4326", inplace=True)
+        gdf.to_parquet(output_name)
+        print(f"Output file saved as: {output_name}")
+        return output_name
+    else:
+        raise ValueError(f"Unsupported output_format: {output_format}")
+
+def dggal_convert_to_output_format(gdf, output_format=None, crs=None, output_name=None):
+    """
+    Utility to output a GeoDataFrame in various formats.
+    output_format: None, 'csv','geojson', 'shapefile'/'shp', 'gpd'/'geopandas'/'gdf'/'geodataframe',
+                   'geojson_dict'/'json_dict', 'gpkg'/'geopackage', 'geoparquet'/'parquet'
+    output_name: base name or full filename; if provided without extension, an appropriate extension is appended.
+    """
+    if crs:
+        gdf.set_crs(f"proj={crs}", inplace=True)
+    else:
+        gdf.set_crs("EPSG:4326", inplace=True)
+
+    if output_format is None:      
+        return gdf["zoneID"].astype(str).tolist()
+
+    elif output_format in ["gpd", "geopandas","gdf","geodataframe"]:
+        return gdf
+    elif output_format == "csv":
+        if output_name:
+            # Append extension only if missing
+            if not output_name.lower().endswith(".csv"):
+                output_name = f"{output_name}.csv"
+            output_name = os.path.join(os.getcwd(), output_name)
+            gdf.to_csv(output_name, index=False)
+            print(f"Output file saved as: {output_name}")
+            return output_name
+        else:
+            return gdf.to_csv(index=False)
+    elif output_format in ["geojson_dict", "json_dict"]:
+        return gdf.__geo_interface__
+    elif output_format in ["geojson", "json"]:
+        geojson = gdf.__geo_interface__
+        if output_name:
+            if not output_name.lower().endswith(".geojson"):
+                output_name = f"{output_name}.geojson"
+            output_name = os.path.join(os.getcwd(), output_name)
+            with open(output_name, "w", encoding="utf-8") as f:
+                json.dump(geojson, f, indent=2)
+            print(f"Output file saved as: {output_name}")
+            return output_name
+        else:
+            return geojson
+    elif output_format in ["shapefile", "shp"]:
+        if not output_name:
+            output_name = os.path.join(os.getcwd(), "output.shp")
+        else:
+            if not output_name.lower().endswith(".shp"):
+                output_name = f"{output_name}.shp"
+            output_name = os.path.join(os.getcwd(), output_name)
+
+        gdf.to_file(output_name, driver="ESRI Shapefile")
+        print(f"Output file saved as: {output_name}")
+        return output_name
+    elif output_format in ["gpkg", "geopackage"]:
+        if not output_name:
+            output_name = os.path.join(os.getcwd(), "output.gpkg")
+        else:
+            if not output_name.lower().endswith(".gpkg"):
+                output_name = f"{output_name}.gpkg"
+            output_name = os.path.join(os.getcwd(), output_name)
+
+        gdf.to_file(output_name, driver="GPKG")
+        print(f"Output file saved as: {output_name}")
+        return output_name
+    elif output_format in ["geoparquet", "parquet"]:
+        if not output_name:
+            output_name = os.path.join(os.getcwd(), "output.parquet")
+        else:
+            if not output_name.lower().endswith(".parquet"):
+                output_name = f"{output_name}.parquet"
+            output_name = os.path.join(os.getcwd(), output_name)
+
         gdf.to_parquet(output_name)
         print(f"Output file saved as: {output_name}")
         return output_name
@@ -234,142 +324,78 @@ def convert_to_output_format(gdf, output_format=None, output_name=None):
 # Resolution Validators
 # =============================
 
-def validate_h3_resolution(resolution):
+def validate_dggs_resolution(dggs_type: str, resolution: int) -> int:
     """
-    Validate that H3 resolution is in the valid range [0..15].
+    Validate resolution for a DGGS type using DGGS_TYPES uniform (min, max) bounds.
+
     Args:
-        resolution: Resolution value to validate
+        dggs_type: DGGS name present in DGGS_TYPES
+        resolution: integer resolution value
+
     Returns:
-        int: Validated resolution value
+        int: Validated resolution
+
     Raises:
-        ValueError: If resolution is not in range [0..15]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
+        ValueError: If DGGS type unknown or resolution out of bounds
+        TypeError: If inputs are of incorrect types
+    """        
+    dggs_type_norm = dggs_type.strip().lower()
+    min_res, max_res = DGGS_TYPES[dggs_type_norm]
+    if resolution < min_res or resolution > max_res:
+        raise ValueError(
+            f"Resolution for '{dggs_type_norm}' must be in range [{min_res}..{max_res}], got {resolution}"
         )
-    if resolution < 0 or resolution > 15:
-        raise ValueError(f"Resolution must be in range [0..15], got {resolution}")
     return resolution
 
-def validate_a5_resolution(resolution):
-    """
-    Validate that A5 resolution is in the valid range [0..29].
-    Args:
-        resolution: Resolution value to validate
-    Returns:
-        int: Validated resolution value
-    Raises:
-        ValueError: If resolution is not in range [0..29]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 0 or resolution > 29:
-        raise ValueError(f"Resolution must be in range [0..29], got {resolution}")
-    return resolution
+def validate_h3_resolution(resolution: int) -> int:
+    return validate_dggs_resolution("h3", resolution)
 
+def validate_s2_resolution(resolution: int) -> int:
+    return validate_dggs_resolution("s2", resolution)
 
+def validate_a5_resolution(resolution: int) -> int:
+    return validate_dggs_resolution("a5", resolution)
 
-def validate_geohash_resolution(resolution):
-    """
-    Validate that Geohash resolution is in the valid range [1..12] (1=coarsest, 12=finest).
-    Args:
-        resolution (int): Resolution value to validate
-    Returns:
-        int: Validated resolution value
-    Raises:
-        ValueError: If resolution is not in range [1..12]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 1 or resolution > 12:
-        raise ValueError(f"Resolution must be in range [1..12], got {resolution}")
-    return resolution
+def validate_healpix_resolution(resolution: int) -> int:
+    return validate_dggs_resolution("healpix", resolution)
 
-def validate_ease_resolution(resolution):
-    """
-    Validate that EASE resolution is in the valid range [0..6].
-    Args:
-        resolution (int): Resolution value to validate
-    Returns:
-        int: Validated resolution value
-    Raises:
-        ValueError: If resolution is not in range [0..6]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 0 or resolution > 6:
-        raise ValueError(f"Resolution must be in range [0..6], got {resolution}")
-    return resolution
+def validate_rhealpix_resolution(resolution: int) -> int:
+    return validate_dggs_resolution("rhealpix", resolution)
 
-def validate_isea3h_resolution(resolution):
-    """
-    Validate that ISEA3H resolution is in the valid range [0..32].
-    Args:
-        resolution (int): Resolution value to validate
-    Returns:
-        int: Validated resolution value
-    Raises:
-        ValueError: If resolution is not in range [0..32]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 0 or resolution > 40:
-        raise ValueError(f"Resolution must be in range [0..40], got {resolution}")
-    return resolution
+def validate_isea3h_resolution(resolution: int) -> int:
+    return validate_dggs_resolution("isea3h", resolution)
 
-def validate_isea4t_resolution(resolution):
-    """
-    Validate that ISEA4T resolution is in the valid range [0..39].
-    Args:
-        resolution: Resolution value to validate
-    Returns:
-        int: Validated resolution value
-    Raises:
-        ValueError: If resolution is not in range [0..39]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 0 or resolution > 39:
-        raise ValueError(f"Resolution must be in range [0..39], got {resolution}")
-    return resolution
+def validate_isea4t_resolution(resolution: int) -> int:
+    return validate_dggs_resolution("isea4t", resolution)
 
-def validate_qtm_resolution(resolution):
-    """
-    Validate that QTM resolution is in the valid range [1..24].
-    Args:
-        resolution (int): Resolution value to validate
-    Returns:
-        int: Validated resolution value
-    Raises:
-        ValueError: If resolution is not in range [1..24]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 1 or resolution > 24:
-        raise ValueError(f"Resolution must be in range [1..24], got {resolution}")
-    return resolution
+def validate_qtm_resolution(resolution: int) -> int:
+    return validate_dggs_resolution("qtm", resolution)
 
-def validate_olc_resolution(resolution):
+def validate_ease_resolution(resolution: int) -> int:
+    return validate_dggs_resolution("ease", resolution)
+
+def validate_geohash_resolution(resolution: int) -> int:
+    return validate_dggs_resolution("geohash", resolution)
+
+def validate_georef_resolution(resolution: int) -> int:
+    return validate_dggs_resolution("georef", resolution)
+
+def validate_mgrs_resolution(resolution: int) -> int:
+    return validate_dggs_resolution("mgrs", resolution)
+
+def validate_tilecode_resolution(resolution: int) -> int:
+    return validate_dggs_resolution("tilecode", resolution)
+
+def validate_quadkey_resolution(resolution: int) -> int:
+    return validate_dggs_resolution("quadkey", resolution)
+
+def validate_gars_resolution(resolution: int) -> int:
+    return validate_dggs_resolution("gars", resolution)
+
+def validate_maidenhead_resolution(resolution: int) -> int:
+    return validate_dggs_resolution("maidenhead", resolution)
+
+def validate_olc_resolution(resolution: int) -> int:
     """
     Validate that OLC resolution is in the valid range [2,4,6,8,10,11,12,13,14,15].
     Args:
@@ -390,197 +416,36 @@ def validate_olc_resolution(resolution):
         )
     return resolution
 
-def validate_geohash_resolution(resolution):
-    """
-    Validate that Geohash resolution is in the valid range [0..12] (0=coarsest, 12=finest).
-    Args:
-        resolution: Resolution value to validate
-    Returns:
-        int: Validated resolution value
-    Raises:
-        ValueError: If resolution is not in range [0..12]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 0 or resolution > 12:
-        raise ValueError(f"Resolution must be in range [0..12], got {resolution}")
-    return resolution
 
-def validate_georef_resolution(resolution):
+def validate_dggal_resolution(dggs_type: str, resolution: int) -> int:
     """
-    Validate that Georef resolution is in the valid range [0..10] (0=coarsest, 10=finest).
-    Args:       
-        resolution: Resolution value to validate
-    Returns:
-        int: Validated resolution value
-    Raises:
-        ValueError: If resolution is not in range [0..10]
-        TypeError: If resolution is not an integer  
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 0 or resolution > 10:
-        raise ValueError(f"Resolution must be in range [0..10], got {resolution}")
-    return resolution
+    Validate resolution for DGGAL-based DGGS types.
 
-def validate_mgrs_resolution(resolution):
-    """
-    Validate that MGRS resolution is in the valid range [0..5] (0=coarsest, 5=finest).
-    Args:
-        resolution: Resolution value to validate
-    Returns:
-        int: Validated resolution value
-    Raises:
-        ValueError: If resolution is not in range [0..5]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 0 or resolution > 5:
-        raise ValueError(f"Resolution must be in range [0..5], got {resolution}")
-    return resolution
+    Dispatches to specific validators when available; otherwise enforces a
+    conservative default range suitable for most DGGAL models.
 
-def validate_tilecode_resolution(resolution):
-    """
-    Validate that Tilecode resolution is in the valid range [0..29] (0=coarsest, 29=finest).
     Args:
-        resolution (int): Resolution value to validate
-    Returns:
-        int: Validated resolution value
-    Raises:
-        ValueError: If resolution is not in range [0..29]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 0 or resolution > 29:
-        raise ValueError(f"Resolution must be in range [0..29], got {resolution}")
-    return resolution
+        dggs_type: One of DGGAL_TYPES (e.g., 'gnosis', 'isea3h', 'rhealpix', ...)
+        resolution: Requested resolution level
 
-def validate_quadkey_resolution(resolution):
-    """
-    Validate that Quadkey resolution is in the valid range [0..29] (0=coarsest, 29=finest).
-    Args:
-        resolution (int): Resolution value to validate
     Returns:
         int: Validated resolution value
+
     Raises:
-        ValueError: If resolution is not in range [0..29] (0=coarsest, 29=finest)
+        ValueError: If dggs_type is unsupported or resolution is out of range
         TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 0 or resolution > 29:
+    """   
+    dggs_type_norm = dggs_type.strip().lower()
+    if dggs_type_norm not in DGGAL_TYPES:
+        raise ValueError(f"dggs_type must be one of {DGGAL_TYPES}")
+    
+    min_res, max_res = DGGAL_TYPES[dggs_type_norm]
+    if resolution < min_res or resolution > max_res:
         raise ValueError(
-            f"Resolution must be in range [0..29] (0=coarsest, 29=finest), got {resolution}"
+            f"Resolution for '{dggs_type_norm}' must be in range [{min_res}..{max_res}], got {resolution}"
         )
     return resolution
 
-def validate_maidenhead_resolution(resolution):
-    """
-    Validate that Maidenhead resolution is in the valid range [1..4].
-    Args:
-        resolution: Resolution value to validate
-    Returns:
-        int: Validated resolution value
-    Raises:
-        ValueError: If resolution is not in range [1..4]    
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(    
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 1 or resolution > 4:
-        raise ValueError("Resolution must be in range [1..4]")
-    return resolution
-
-def validate_gars_resolution(resolution):
-    """
-    Validate that Maidenhead resolution is in the valid range [1..4].
-    Args:
-        resolution: Resolution value to validate
-    Returns:
-        int: Validated resolution value
-    Raises:
-        ValueError: If resolution is not in range [1..4]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 1 or resolution > 4:
-        raise ValueError("Resolution must be in range [1..4]")
-    return resolution
-
-def validate_healpix_resolution(resolution):
-    """
-    Validate that HEALPix resolution is in the valid range [0..29].
-    Args:
-        resolution: Resolution value to validate
-    Returns:
-        int: Validated resolution value
-    Raises:
-        ValueError: If resolution is not in range [0..29]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 0 or resolution > 29:
-        raise ValueError(f"Resolution must be in range [0..29], got {resolution}")
-    return resolution
-
-def validate_rhealpix_resolution(resolution):
-    """
-    Validate that rHEALPix resolution is in the valid range [0..15].
-    Args:
-        resolution: Resolution value to validate
-    Returns:
-        int: Validated resolution value
-    Raises:
-        ValueError: If resolution is not in range [0..15]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 0 or resolution > 15:
-        raise ValueError(f"Resolution must be in range [0..15], got {resolution}")
-    return resolution
-
-def validate_s2_resolution(resolution):
-    """
-    Validate that S2 resolution is in the valid range [0..28].
-    Args:
-        resolution: Resolution value to validate
-    Returns:
-        int: Validated resolution value
-    Raises:
-        ValueError: If resolution is not in range [0..28]
-        TypeError: If resolution is not an integer
-    """
-    if not isinstance(resolution, int):
-        raise TypeError(
-            f"Resolution must be an integer, got {type(resolution).__name__}"
-        )
-    if resolution < 0 or resolution > 28:
-        raise ValueError(f"Resolution must be in range [0..28], got {resolution}")
-    return resolution
 
 def gars_num_cells(resolution: int) -> int:
     """
@@ -592,7 +457,7 @@ def gars_num_cells(resolution: int) -> int:
     3 = 5' × 5' area (keypad)
     4 = 1' × 1' sub-cell (optional extension)
     """
-    resolution = validate_gars_resolution(resolution)
+    resolution = validate_gars_resolution(resolution)         
     # Base 30' × 30' cells
     lon_bands = 720
     lat_bands = 360
@@ -917,6 +782,7 @@ def download_files(
 
         for file in filepaths:
             os.remove(file)
+
 
 def download_folder(
     url=None,

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "vgrid"
-version = "1.3.25"
+version = "1.3.26"
 description = "Vgrid - DGGS and Cell-based Geocoding Utilites"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -18,6 +18,7 @@ dependencies = [
     "tqdm~=4.67.1",
     "h3~=4.1.1",
     "pya5~=0.4.1",
+    "dggal",
     "geopandas",
     "fiona",
     "scipy",
@@ -50,7 +51,7 @@ latlon2tilecode = "vgrid.conversion.latlon2dggs:latlon2tilecode_cli"
 latlon2quadkey = "vgrid.conversion.latlon2dggs:latlon2quadkey_cli"
 latlon2maidenhead = "vgrid.conversion.latlon2dggs:latlon2maidenhead_cli"
 latlon2gars = "vgrid.conversion.latlon2dggs:latlon2gars_cli"
-
+latlon2dggal = "vgrid.conversion.latlon2dggs:latlon2dggal_cli"
 
 # DGGS IDs to Shapely geometry
 h32geo = "vgrid.conversion.dggs2geo.h32geo:h32geo_cli"
@@ -70,6 +71,7 @@ tilecode2geo = "vgrid.conversion.dggs2geo:tilecode2geo_cli"
 quadkey2geo = "vgrid.conversion.dggs2geo:quadkey2geo_cli"
 maidenhead2geo = "vgrid.conversion.dggs2geo:maidenhead2geo_cli"
 gars2geo = "vgrid.conversion.dggs2geo:gars2geo_cli"
+dggal2geo = "vgrid.conversion.dggs2geo.dggal2geo:dggal2geo_cli"
 
 # DGGS IDs to GeoJSON
 h32geojson = "vgrid.conversion.dggs2geo.h32geo:h32geojson_cli"
@@ -90,6 +92,7 @@ tilecode2geojson = "vgrid.conversion.dggs2geo.tilecode2geo:tilecode2geojson_cli"
 quadkey2geojson = "vgrid.conversion.dggs2geo.quadkey2geo:quadkey2geojson_cli"
 maidenhead2geojson = "vgrid.conversion.dggs2geo.maidenhead2geo:maidenhead2geojson_cli"
 gars2geojson = "vgrid.conversion.dggs2geo.gars2geo:gars2geojson_cli"
+dggal2geojson = "vgrid.conversion.dggs2geo.dggal2geo:dggal2geojson_cli"
 
 # Vector to DGGS
 vector2h3 = "vgrid.conversion.vector2dggs.vector2h3:vector2h3_cli"
@@ -105,6 +108,7 @@ vector2geohash = "vgrid.conversion.vector2dggs.vector2geohash:vector2geohash_cli
 vector2mgrs = "vgrid.conversion.vector2dggs.vector2mgrs:vector2mgrs_cli"
 vector2tilecode = "vgrid.conversion.vector2dggs.vector2tilecode:vector2tilecode_cli"
 vector2quadkey = "vgrid.conversion.vector2dggs.vector2quadkey:vector2quadkey_cli"
+vector2dggal = "vgrid.conversion.vector2dggs.vector2dggal:vector2dggal_cli"
 
 # DGGS compact/expand
 h3compact = "vgrid.conversion.dggscompact.h3compact:h3compact_cli"
@@ -164,7 +168,6 @@ rhealpixgrid = "vgrid.generator.rhealpixgrid:rhealpixgrid_cli"
 isea4tgrid = "vgrid.generator.isea4tgrid:isea4tgrid_cli"
 isea3hgrid = "vgrid.generator.isea3hgrid:isea3hgrid_cli"
 easegrid = "vgrid.generator.easegrid:easegrid_cli"
-dggridgen = "vgrid.generator.dggridgen:dggridgen_cli"
 qtmgrid = "vgrid.generator.qtmgrid:qtmgrid_cli"
 olcgrid = "vgrid.generator.olcgrid:olcgrid_cli"
 geohashgrid = "vgrid.generator.geohashgrid:geohashgrid_cli"
@@ -175,6 +178,9 @@ tilecodegrid = "vgrid.generator.tilecodegrid:tilecodegrid_cli"
 quadkeygrid = "vgrid.generator.quadkeygrid:quadkeygrid_cli"
 maidenheadgrid = "vgrid.generator.maidenheadgrid:maidenheadgrid_cli"
 garsgrid = "vgrid.generator.garsgrid:garsgrid_cli"
+
+dggridgen = "vgrid.generator.dggridgen:dggridgen_cli"
+dggalgen = "vgrid.generator.dggalgen:dggalgen_cli"
 
 # DGGS Inspect
 h3inspect = "vgrid.stats.h3stats:h3inspect_cli"
@@ -192,6 +198,8 @@ tilecodeinspect = "vgrid.stats.tilecodestats:tilecodeinspect_cli"
 quadkeyinspect = "vgrid.stats.quadkeystats:quadkeyinspect_cli"
 maidenheadinspect = "vgrid.stats.maidenheadstats:maidenheadinspect_cli"
 garsinspect = "vgrid.stats.garsstats:garsinspect_cli"
+dggsinspect = "vgrid.stats.dggsstats:dggsinspect_cli"
+dggalinspect = "vgrid.stats.dggalstats:dggalinspect_cli"
 
 # DGGS Stats
 h3stats = "vgrid.stats.h3stats:h3stats_cli"
@@ -211,6 +219,9 @@ tilecodestats = "vgrid.stats.tilecodestats:tilecodestats_cli"
 quadkeystats = "vgrid.stats.quadkeystats:quadkeystats_cli"
 maidenheadstats = "vgrid.stats.maidenheadstats:maidenheadstats_cli"
 garsstats = "vgrid.stats.garsstats:garsstats_cli"
+dggalinfo = "vgrid.stats.dggalstats:dggalinfo_cli"
+dggalstats = "vgrid.stats.dggalstats:dggalstats_cli"
+dggstats = "vgrid.stats.dggsstats:dggstats_cli"
 
 # Polyhedra Generator
 tetrahedron = "vgrid.generator.polyhedra.tetrahedron:tetrahedron_cli"

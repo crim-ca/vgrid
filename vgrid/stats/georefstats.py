@@ -6,8 +6,7 @@ import pandas as pd
 import numpy as np
 import argparse
 import geopandas as gpd
-from vgrid.utils.constants import GEOREF_RESOLUTION_DEGREES
-from vgrid.utils.constants import AUTHALIC_AREA, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
+from vgrid.utils.constants import GEOREF_RESOLUTION_DEGREES, AUTHALIC_AREA, DGGS_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
 from vgrid.generator.georefgrid import georefgrid
 from vgrid.utils.geometry import check_crossing_geom
 import matplotlib.pyplot as plt
@@ -75,8 +74,7 @@ def georefstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
     
-    min_res = 0
-    max_res = 10
+    min_res, max_res = DGGS_TYPES["georef"]  
     
     # Initialize lists to store data
     resolutions = []
@@ -171,9 +169,6 @@ def georef_norm_area(georef_gpd):
         georef_gpd: GeoDataFrame from georefinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = georef_gpd['norm_area'].min(), georef_gpd['norm_area'].max(), 1
@@ -202,9 +197,6 @@ def georef_compactness(georef_gpd):
         georef_gpd: GeoDataFrame from georefinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = georef_gpd['ipq'].min(), georef_gpd['ipq'].max(), np.mean([georef_gpd['ipq'].min(), georef_gpd['ipq'].max()])

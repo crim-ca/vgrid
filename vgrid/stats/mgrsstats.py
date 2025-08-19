@@ -3,6 +3,7 @@ This module provides functions for generating statistics for MGRS DGGS cells.
 """
 import pandas as pd
 import argparse
+from vgrid.utils.constants import DGGS_TYPES
 
 def mgrs_metrics(res, unit: str = "m"):
     """
@@ -72,8 +73,7 @@ def mgrsstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
     
-    min_res = 0
-    max_res = 5
+    min_res, max_res = DGGS_TYPES["mgrs"]   
     
     # Initialize lists to store data
     resolutions = []

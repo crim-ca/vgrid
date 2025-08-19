@@ -21,6 +21,7 @@ import re
 from vgrid.conversion.dggs2geo.ease2geo import ease2geo
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries, get_ease_resolution
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.dggs.easedggs.dggs.hierarchy import _parent_to_children
 
 # --- EASE Compaction/Expansion Logic ---
@@ -77,7 +78,7 @@ def ease_compact(ease_ids):
 def easecompact(
     input_data,
     ease_id=None,
-    output_format=None,
+    output_format="gpd",    
 ):
     """Compact EASE cells from input data."""
     if not ease_id:
@@ -113,23 +114,13 @@ def easecompact(
     
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
-    if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
+    if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_name = f"{base}_ease_compacted{ext}"
+            output_name = f"{base}_ease_compacted"
         else:
-            output_name = f"ease_compacted{ext}"
+            output_name = f"ease_compacted"
     
     return convert_to_output_format(out_gdf, output_format, output_name)
 
@@ -144,7 +135,7 @@ def easecompact_cli():
         help="Input EASE (GeoJSON, Shapefile, CSV, Parquet, or pickled GeoDataFrame .gpd/.geopandas)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="EASE ID field")
-    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+    parser.add_argument("-f", "--output_format", type=str, default="gpd", choices=OUTPUT_FORMATS, help="Output format")
 
     args = parser.parse_args()
     input_data = args.input
@@ -157,29 +148,8 @@ def easecompact_cli():
         output_format=output_format,
     )
     
-    if output_format is None:
+    if output_format in STRUCTURED_FORMATS:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_ease_compacted{ext}"
-        else:
-            output = f"ease_compacted{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
-    else:
-        print("EASE compact completed.")
 
 def ease_expand(ease_ids, resolution):
     """Expands a list of EASE cells to the target resolution."""
@@ -199,7 +169,7 @@ def easeexpand(
     input_data,
     resolution,
     ease_id=None,
-    output_format=None,
+    output_format="gpd", 
 ):
     """Expand EASE cells to a target resolution."""
     if ease_id is None:
@@ -240,23 +210,13 @@ def easeexpand(
     
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
-    if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
+    if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_name = f"{base}_ease_expanded{ext}"
+            output_name = f"{base}_ease_expanded"
         else:
-            output_name = f"ease_expanded{ext}"
+            output_name = f"ease_expanded"
     
     return convert_to_output_format(out_gdf, output_format, output_name)
 
@@ -278,7 +238,7 @@ def easeexpand_cli():
         help="Target EASE resolution to expand to (must be greater than input cells)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="EASE ID field")
-    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+    parser.add_argument("-f", "--output_format", type=str, default="gpd", choices=OUTPUT_FORMATS, help="Output format")
 
     args = parser.parse_args()
     input_data = args.input
@@ -293,26 +253,5 @@ def easeexpand_cli():
         output_format=output_format,
     )
     
-    if output_format is None:
+    if output_format in STRUCTURED_FORMATS:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_ease_expanded{ext}"
-        else:
-            output = f"ease_expanded{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
-    else:
-        print("EASE expand completed.") 

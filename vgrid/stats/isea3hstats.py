@@ -1,7 +1,6 @@
 """
 This module provides functions for generating statistics for ISEA3H DGGS cells.
 """
-import platform
 import math
 import pandas as pd
 import numpy as np
@@ -10,16 +9,13 @@ import geopandas as gpd
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
-from vgrid.utils.constants import AUTHALIC_AREA, VMIN_HEX, VMAX_HEX, VCENTER_HEX
+from vgrid.utils.constants import AUTHALIC_AREA, DGGS_TYPES, VMIN_HEX, VMAX_HEX, VCENTER_HEX
 from vgrid.generator.isea3hgrid import isea3hgrid
 from vgrid.utils.geometry import check_crossing_geom
 
-if platform.system() == "Windows":
-    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.dggs.eaggr.eaggr import Eaggr
-    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.dggs.eaggr.enums.model import Model
-    isea3h_dggs = Eaggr(Model.ISEA3H)
+from vgrid.dggs.eaggr.eaggr import Eaggr
+from vgrid.dggs.eaggr.enums.model import Model
+isea3h_dggs = Eaggr(Model.ISEA3H)
 
 
 def isea3h_metrics(res, unit: str = "m"):
@@ -76,8 +72,7 @@ def isea3hstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res = 0
-    max_res = 40
+    min_res, max_res = DGGS_TYPES["isea3h"]   
     
     # Initialize lists to store data
     resolutions = []
@@ -115,18 +110,17 @@ def isea3hstats_cli(unit: str = "m"):
     CLI options:
       -unit, --unit {m,km}
     """
-    if platform.system() == "Windows":
-        parser = argparse.ArgumentParser(add_help=False)
-        parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
-        args, _ = parser.parse_known_args()
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    args, _ = parser.parse_known_args()
 
-        unit = args.unit if args.unit is not None else unit
+    unit = args.unit if args.unit is not None else unit
 
-        # Get the DataFrame
-        df = isea3hstats(unit=unit)
-        
-        # Display the DataFrame
-        print(df.to_string(index=False))
+    # Get the DataFrame
+    df = isea3hstats(unit=unit)
+    
+    # Display the DataFrame
+    print(df.to_string(index=False))
 
 
 def isea3hinspect(res):
@@ -151,8 +145,7 @@ def isea3hinspect(res):
             - ipq: Isoperimetric Quotient compactness
             - zsc: Zonal Standardized Compactness
     """
-    if platform.system() != "Windows":
-        raise RuntimeError("ISEA3H inspection is only supported on Windows due to EAGGR dependency")
+    # Allow running on all platforms
     
     isea3h_gpd = isea3hgrid(res, output_format="gpd")
     isea3h_gpd['crossed'] = isea3h_gpd['geometry'].apply(check_crossing_geom)
@@ -176,9 +169,6 @@ def isea3h_norm_area(isea3h_gpd):
         isea3h_gpd: GeoDataFrame from isea3hinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = isea3h_gpd['norm_area'].min(), isea3h_gpd['norm_area'].max(), 1
@@ -207,9 +197,6 @@ def isea3h_compactness(isea3h_gpd):
         isea3h_gpd: GeoDataFrame from isea3hinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = isea3h_gpd['ipq'].min(), isea3h_gpd['ipq'].max(), np.mean([isea3h_gpd['ipq'].min(), isea3h_gpd['ipq'].max()])
@@ -232,10 +219,7 @@ def isea3hinspect_cli():
     
     CLI options:
       -r, --resolution: ISEA3H resolution level (0-15)
-    """
-    if platform.system() != "Windows":
-        print("ISEA3H inspection is only supported on Windows due to EAGGR dependency")
-        return
+    """  
         
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument('-r', '--resolution', dest='resolution', type=int, default=None)

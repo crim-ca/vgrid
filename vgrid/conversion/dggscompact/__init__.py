@@ -29,5 +29,5 @@ __all__ = [
     'olccompact',
     'geohashcompact', 'geohashexpand',
     'tilecodecompact', 'tilecodeexpand',
-    'quadkeycompact', 'quadkeyexpand'
+    'quadkeycompact', 'quadkeyexpand',
 ]

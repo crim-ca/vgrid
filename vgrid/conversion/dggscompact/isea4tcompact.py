@@ -15,47 +15,43 @@ Dependencies: geopandas, pandas, shapely, vgrid.dggs.eaggr, vgrid DGGS.
 """
 import os
 import argparse
-import platform
 import geopandas as gpd
 
-if platform.system() == "Windows":
-    from vgrid.dggs.eaggr.eaggr import Eaggr
-    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-    from vgrid.dggs.eaggr.enums.model import Model
-    isea4t_dggs = Eaggr(Model.ISEA4T)
+from vgrid.dggs.eaggr.eaggr import Eaggr
+from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+from vgrid.dggs.eaggr.enums.model import Model
+isea4t_dggs = Eaggr(Model.ISEA4T)
 
 from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 # --- ISEA4T Compaction/Expansion Logic ---
 def get_isea4t_resolution(isea4t_id):
     return len(isea4t_id) - 2
 
 def get_isea4t_cell_children(isea4t_cell, resolution):
-    if platform.system() == "Windows":
-        """Recursively expands a DGGS cell until all children reach the desired resolution."""
-        cell_id = isea4t_cell.get_cell_id()
-        cell_resolution = len(cell_id) - 2
+    """Recursively expands a DGGS cell until all children reach the desired resolution."""
+    cell_id = isea4t_cell.get_cell_id()
+    cell_resolution = len(cell_id) - 2
 
-        if cell_resolution >= resolution:
-            return [
-                isea4t_cell
-            ]  # Base case: return the cell if it meets/exceeds resolution
+    if cell_resolution >= resolution:
+        return [
+            isea4t_cell
+        ]  # Base case: return the cell if it meets/exceeds resolution
 
-        expanded_cells = []
-        children = isea4t_dggs.get_dggs_cell_children(isea4t_cell)
+    expanded_cells = []
+    children = isea4t_dggs.get_dggs_cell_children(isea4t_cell)
 
-        for child in children:
-            expanded_cells.extend(
-                get_isea4t_cell_children(child, resolution)
-            )
+    for child in children:
+        expanded_cells.extend(
+            get_isea4t_cell_children(child, resolution)
+        )
 
-        return expanded_cells
+    return expanded_cells
 
 def isea4t_compact(isea4t_ids):
-    if platform.system() != "Windows":
-        raise RuntimeError("ISEA4T compaction is only supported on Windows.")
     isea4t_ids = set(isea4t_ids)
     while True:
         grouped_isea4t_ids = {}
@@ -81,20 +77,19 @@ def isea4t_compact(isea4t_ids):
 
 def isea4t_expand(isea4t_ids, resolution):
     """Expands a list of DGGS cells to the target resolution."""
-    if platform.system() == "Windows":
-        expand_cells = []
-        for isea4t_id in isea4t_ids:
-            isea4t_cell = DggsCell(isea4t_id)
-            expand_cells.extend(
-                get_isea4t_cell_children(isea4t_cell, resolution)
-            )
-        return expand_cells
+    expand_cells = []
+    for isea4t_id in isea4t_ids:
+        isea4t_cell = DggsCell(isea4t_id)
+        expand_cells.extend(
+            get_isea4t_cell_children(isea4t_cell, resolution)
+        )
+    return expand_cells
 
 
 def isea4tcompact(
     input_data,
     isea4t_id=None,
-    output_format=None,
+    output_format="gpd",         
 ):
     if not isea4t_id:
         isea4t_id = "isea4t"
@@ -122,23 +117,13 @@ def isea4tcompact(
         except Exception:
             continue
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     ouput_name = None
-    if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
+    if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            ouput_name = f"{base}_isea4t_compacted{ext}"
+            ouput_name = f"{base}_isea4t_compacted"
         else:
-            ouput_name = f"isea4t_compacted{ext}"
+            ouput_name = f"isea4t_compacted"
     return convert_to_output_format(out_gdf, output_format, ouput_name)
 
 def isea4tcompact_cli():
@@ -151,7 +136,7 @@ def isea4tcompact_cli():
         help="Input ISEA4T (GeoJSON, Shapefile, CSV, Parquet, or pickled GeoDataFrame .gpd/.geopandas)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="ISEA4T ID field")
-    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+    parser.add_argument("-f", "--output_format", type=str, default="gpd", choices=OUTPUT_FORMATS, help="Output format")
 
     args = parser.parse_args()
     input_data = args.input
@@ -162,35 +147,14 @@ def isea4tcompact_cli():
         isea4t_id=cellid,
         output_format=output_format,
     )
-    if output_format is None:
+    if output_format in STRUCTURED_FORMATS:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_isea4t_compacted{ext}"
-        else:
-            output = f"isea4t_compacted{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
-    else:
-        print("ISEA4T compact completed.")
 
 def isea4texpand(
     input_data,
     resolution,
     isea4t_id=None,
-    output_format=None,
+    output_format="gpd", 
 ):
     if isea4t_id is None:
         isea4t_id = "isea4t"
@@ -230,23 +194,13 @@ def isea4texpand(
         except Exception:
             continue
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     ouput_name = None
-    if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
+    if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            ouput_name = f"{base}_isea4t_expanded{ext}"
+            ouput_name = f"{base}_isea4t_expanded"
         else:
-            ouput_name = f"isea4t_expanded{ext}"
+            ouput_name = f"isea4t_expanded"
     return convert_to_output_format(out_gdf, output_format, ouput_name)
 
 def isea4texpand_cli():
@@ -266,7 +220,7 @@ def isea4texpand_cli():
         help="Target ISEA4T resolution to expand to (must be greater than input cells)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="ISEA4T ID field")
-    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+    parser.add_argument("-f", "--output_format", type=str, default="gpd", choices=OUTPUT_FORMATS, help="Output format")
 
     args = parser.parse_args()
     input_data = args.input
@@ -279,26 +233,5 @@ def isea4texpand_cli():
         isea4t_id=cellid,
         output_format=output_format,
     )
-    if output_format is None:
+    if output_format in STRUCTURED_FORMATS:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_isea4t_expanded{ext}"
-        else:
-            output = f"isea4t_expanded{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
-    else:
-        print("ISEA4T expand completed.") 

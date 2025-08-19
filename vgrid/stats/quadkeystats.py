@@ -6,7 +6,7 @@ import pandas as pd
 import numpy as np
 import argparse
 import geopandas as gpd
-from vgrid.utils.constants import AUTHALIC_AREA, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
+from vgrid.utils.constants import AUTHALIC_AREA, DGGS_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD     
 from vgrid.generator.quadkeygrid import quadkeygrid
 from vgrid.utils.geometry import check_crossing_geom
 import matplotlib.pyplot as plt
@@ -66,8 +66,7 @@ def quadkeystats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
     
-    min_res = 0
-    max_res = 29
+    min_res, max_res = DGGS_TYPES["quadkey"]   
     
     # Initialize lists to store data
     resolutions = []
@@ -162,9 +161,6 @@ def quadkey_norm_area(quadkey_gpd):
         quadkey_gpd: GeoDataFrame from quadkeyinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = quadkey_gpd['norm_area'].min(), quadkey_gpd['norm_area'].max(), 1
@@ -193,9 +189,6 @@ def quadkey_compactness(quadkey_gpd):
         quadkey_gpd: GeoDataFrame from quadkeyinspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = quadkey_gpd['ipq'].min(), quadkey_gpd['ipq'].max(), np.mean([quadkey_gpd['ipq'].min(), quadkey_gpd['ipq'].max()])

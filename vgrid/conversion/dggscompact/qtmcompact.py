@@ -21,6 +21,7 @@ from collections import defaultdict
 from vgrid.conversion.dggs2geo.qtm2geo import qtm2geo
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.dggs import qtm
 
 # --- QTM Compaction/Expansion Logic ---
@@ -69,12 +70,10 @@ def qtm_compact(qtm_ids):
 
 def qtmcompact(
     input_data,
-    qtm_id=None,
-    output_format=None,
+    qtm_id="qtm",
+    output_format="gpd",
 ):
     """Compact QTM cells from input data."""
-    if not qtm_id:
-        qtm_id = "qtm"
     
     gdf = process_input_data_compact(input_data, qtm_id)
     qtm_ids = gdf[qtm_id].drop_duplicates().tolist()
@@ -106,23 +105,13 @@ def qtmcompact(
     
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326")
     
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
-    if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
+    if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_name = f"{base}_qtm_compacted{ext}"
+            output_name = f"{base}_qtm_compacted"
         else:
-            output_name = f"qtm_compacted{ext}"
+            output_name = f"qtm_compacted"
     
     return convert_to_output_format(out_gdf, output_format, output_name)
 
@@ -137,7 +126,7 @@ def qtmcompact_cli():
         help="Input QTM (GeoJSON, Shapefile, CSV, Parquet, or pickled GeoDataFrame .gpd/.geopandas)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="QTM ID field")
-    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+    parser.add_argument("-f", "--output_format", type=str, default="gpd", choices=OUTPUT_FORMATS, help="Output format")
 
     args = parser.parse_args()
     input_data = args.input
@@ -150,29 +139,8 @@ def qtmcompact_cli():
         output_format=output_format,
     )
     
-    if output_format is None:
+    if output_format in STRUCTURED_FORMATS:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_qtm_compacted{ext}"
-        else:
-            output = f"qtm_compacted{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
-    else:
-        print("QTM compact completed.")
 
 def qtm_expand(qtm_ids, resolution):
     """Expands a list of QTM cells to the target resolution."""
@@ -190,8 +158,8 @@ def qtm_expand(qtm_ids, resolution):
 def qtmexpand(
     input_data,
     resolution,
-    qtm_id=None,
-    output_format=None,
+    qtm_id="qtm",
+    output_format="gpd",
 ):
     """Expand QTM cells to a target resolution."""
     if qtm_id is None:
@@ -232,23 +200,13 @@ def qtmexpand(
     
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326")
     
-    file_formats = ["csv", "geojson", "shapefile", "gpkg", "parquet", "geoparquet"]
     output_name = None
-    if output_format in file_formats:
-        ext_map = {
-            "csv": ".csv",
-            "geojson": ".geojson",
-            "shapefile": ".shp",
-            "gpkg": ".gpkg",
-            "parquet": ".parquet",
-            "geoparquet": ".parquet",
-        }
-        ext = ext_map.get(output_format, "")
+    if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_name = f"{base}_qtm_expanded{ext}"
+            output_name = f"{base}_qtm_expanded"
         else:
-            output_name = f"qtm_expanded{ext}"
+            output_name = f"qtm_expanded"
     
     return convert_to_output_format(out_gdf, output_format, output_name)
 
@@ -270,7 +228,7 @@ def qtmexpand_cli():
         help="Target QTM resolution to expand to (must be greater than input cells)",
     )
     parser.add_argument("-cellid", "--cellid", type=str, help="QTM ID field")
-    parser.add_argument("-f", "--output_format", type=str, default=None, help="Output format (None, csv, geojson, shapefile, gpd, geojson_dict, gpkg, geoparquet)")
+    parser.add_argument("-f", "--output_format", type=str, default="gpd", choices=OUTPUT_FORMATS, help="Output format")
 
     args = parser.parse_args()
     input_data = args.input
@@ -285,26 +243,5 @@ def qtmexpand_cli():
         output_format=output_format,
     )
     
-    if output_format is None:
+    if output_format in STRUCTURED_FORMATS:
         print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_qtm_expanded{ext}"
-        else:
-            output = f"qtm_expanded{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
-    else:
-        print("QTM expand completed.") 

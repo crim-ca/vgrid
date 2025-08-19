@@ -8,12 +8,13 @@ import numpy as np
 import argparse
 import h3
 import geopandas as gpd
-from vgrid.generator.h3grid import h3_grid
+from vgrid.generator.h3grid import h3grid
 from vgrid.utils.geometry import check_crossing_geom        
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
-from vgrid.utils.constants import VMIN_HEX, VMAX_HEX, VCENTER_HEX
+from vgrid.utils.constants import DGGS_TYPES, VMIN_HEX, VMAX_HEX, VCENTER_HEX
+
 def h3_metrics(res, unit: str = "m"):
     """
     Return comprehensive metrics for a resolution including number of cells, 
@@ -101,8 +102,7 @@ def h3stats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res = 0
-    max_res = 15
+    min_res, max_res = DGGS_TYPES["h3"]   
     
     # Initialize lists to store data
     resolutions = []
@@ -186,7 +186,7 @@ def h3inspect(res):
             - ipq: Isoperimetric Quotient compactness
             - zsc: Zonal Standardized Compactness
     """
-    h3_gpd = h3_grid(res, output_format="gpd")
+    h3_gpd = h3grid(res, output_format="gpd")
     h3_gpd['crossed'] = h3_gpd['geometry'].apply(check_crossing_geom)
     h3_gpd['is_pentagon'] = h3_gpd['h3'].apply(h3.is_pentagon)
     mean_area = h3_gpd['cell_area'].mean()
@@ -209,9 +209,6 @@ def h3_norm_area(h3_gpd):
         h3_gpd: GeoDataFrame from h3inspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = h3_gpd['norm_area'].min(), h3_gpd['norm_area'].max(), 1
@@ -240,9 +237,6 @@ def h3_compactness(h3_gpd):
         h3_gpd: GeoDataFrame from h3inspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = h3_gpd['ipq'].min(), h3_gpd['ipq'].max(),np.mean([h3_gpd['ipq'].min(), h3_gpd['ipq'].max()])

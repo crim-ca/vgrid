@@ -9,7 +9,7 @@ import geopandas as gpd
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
-from vgrid.utils.constants import AUTHALIC_AREA, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
+from vgrid.utils.constants import AUTHALIC_AREA, DGGS_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD 
 from vgrid.generator.s2grid import s2grid
 from vgrid.utils.geometry import check_crossing_geom
 
@@ -65,8 +65,7 @@ def s2stats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res = 0
-    max_res = 30
+    min_res, max_res = DGGS_TYPES["s2"]   
     
     # Initialize lists to store data
     resolutions = []
@@ -155,9 +154,6 @@ def s2_norm_area(s2_gpd):
         s2_gpd: GeoDataFrame from s2inspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     vmin, vmax, vcenter = s2_gpd['norm_area'].min(), s2_gpd['norm_area'].max(), 1
@@ -182,9 +178,6 @@ def s2_compactness(s2_gpd):
         s2_gpd: GeoDataFrame from s2inspect function
     """
     fig, ax = plt.subplots(figsize=(10,5))
-    # Set transparent background
-    fig.patch.set_alpha(0.0)
-    ax.patch.set_alpha(0.0)
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("bottom", size="5%", pad=0.1)
     # vmin, vmax, vcenter = s2_gpd['ipq'].min(), s2_gpd['ipq'].max(),np.mean([s2_gpd['ipq'].min(), s2_gpd['ipq'].max()])
