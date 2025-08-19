@@ -91,7 +91,7 @@ def a5stats(unit: str = "m"):
 
     df = pd.DataFrame({
         'resolution': resolutions,
-        'number_of_Cells': num_cells_list,
+        'number_of_cells': num_cells_list,
         avg_edge_len: avg_edge_lens,
         avg_cell_area: avg_cell_areas
     }, index=None)
