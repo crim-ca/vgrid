@@ -16,6 +16,7 @@ from .olccompact import olccompact
 from .geohashcompact import geohashcompact, geohashexpand
 from .tilecodecompact import tilecodecompact, tilecodeexpand
 from .quadkeycompact import quadkeycompact, quadkeyexpand
+from .dggalcompact import dggalcompact, dggalexpand
 
 __all__ = [
     'a5compact', 'a5expand',
@@ -30,4 +31,5 @@ __all__ = [
     'geohashcompact', 'geohashexpand',
     'tilecodecompact', 'tilecodeexpand',
     'quadkeycompact', 'quadkeyexpand',
+    'dggalcompact', 'dggalexpand',
 ]

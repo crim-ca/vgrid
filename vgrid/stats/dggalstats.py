@@ -106,7 +106,7 @@ def dggal_metrics(dggs_type: str, res: int, unit: str = "m"):
 	"""
 
 	dggs_type_norm = dggs_type.strip().lower()
-	resolution = validate_dggal_resolution(dggs_type_norm, int(res))
+	res = validate_dggal_resolution(dggs_type_norm, int(res))
 	num_cells = 1
 
 	unit_norm = unit.strip().lower()

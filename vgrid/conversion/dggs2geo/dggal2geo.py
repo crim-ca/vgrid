@@ -16,8 +16,6 @@ import shutil
 import subprocess
 import sys
 from shapely.geometry import shape
-from vgrid.utils.geometry import dggal_to_feature
-
 from vgrid.utils.constants import DGGAL_TYPES
 
 
@@ -63,7 +61,7 @@ def dggal2geojson(dggs_type: str, zone_id: str) -> dict | None:
         return None
 
 
-def dggal2geo(dggs_type: str, zone_id: str, res: int | None = None):
+def dggal2geo(dggs_type: str, zone_id: str):
     """
     Return Shapely geometry or list of geometries for the given DGGAL ZoneID(s).
 

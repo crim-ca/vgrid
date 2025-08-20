@@ -7,7 +7,7 @@ name = "vgrid"
 version = "1.3.26"
 description = "Vgrid - DGGS and Cell-based Geocoding Utilites"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.9"
 license = {text = "MIT"}
 keywords = ["Vgrid", "DGGS", "Cell-based Geocoding"]
 authors = [
@@ -125,6 +125,8 @@ isea3hcompact = "vgrid.conversion.dggscompact.isea3hcompact:isea3hcompact_cli"
 isea3hexpand = "vgrid.conversion.dggscompact.isea3hcompact:isea3hexpand_cli"
 easecompact = "vgrid.conversion.dggscompact.easecompact:easecompact_cli"
 easeexpand = "vgrid.conversion.dggscompact.easecompact:easeexpand_cli"
+dggalcompact = "vgrid.conversion.dggscompact.dggalcompact:dggalcompact_cli"
+dggalexpand = "vgrid.conversion.dggscompact.dggalcompact:dggalexpand_cli"
 qtmcompact = "vgrid.conversion.dggscompact.qtmcompact:qtmcompact_cli"
 qtmexpand = "vgrid.conversion.dggscompact.qtmcompact:qtmexpand_cli"
 olccompact = "vgrid.conversion.dggscompact.olccompact:olccompact_cli"

@@ -320,6 +320,19 @@ def dggal_convert_to_output_format(gdf, output_format=None, crs=None, output_nam
     else:
         raise ValueError(f"Unsupported output_format: {output_format}")
 
+
+def convert_numpy_types(obj):
+    """Recursively convert NumPy types to native Python types"""
+    if isinstance(obj, np.generic):
+        return obj.item()  # Convert numpy types like np.uint8 to native Python int
+    elif isinstance(obj, dict):
+        return {k: convert_numpy_types(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [convert_numpy_types(v) for v in obj]
+    else:
+        return obj
+
+
 # =============================
 # Resolution Validators
 # =============================

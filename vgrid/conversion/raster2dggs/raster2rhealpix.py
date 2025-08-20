@@ -23,25 +23,19 @@ making it suitable for global raster data analysis and visualization.
 import os
 import argparse
 from tqdm import tqdm
-import rasterio
-import numpy as np
-import csv
 from vgrid.stats.rhealpixstats import rhealpix_metrics
 from vgrid.utils.geometry import geodesic_dggs_metrics, rhealpix_cell_to_polygon
 from vgrid.utils.io import validate_rhealpix_resolution, convert_to_output_format       
-from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES, MIN_CELL_AREA
 from math import cos, radians
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
+import geopandas as gpd
+from pyproj import datadir
+os.environ["PROJ_LIB"] = datadir.get_data_dir()
+import rasterio
 E = WGS84_ELLIPSOID
 rhealpix_dggs = RHEALPixDGGS(ellipsoid=E, north_square=1, south_square=3, N_side=3)
-
-# Optional imports for additional output formats
-try:
-    import geopandas as gpd
-    GEOPANDAS_AVAILABLE = True
-except ImportError:
-    GEOPANDAS_AVAILABLE = False
 
 def get_nearest_rhealpix_resolution(raster_path):
     """
@@ -65,40 +59,29 @@ def get_nearest_rhealpix_resolution(raster_path):
             pixel_height_m = pixel_height * meter_per_degree_lat
             cell_size = pixel_width_m * pixel_height_m
 
-    nearest_resolution = None
     min_diff = float("inf")
-
-    # Check resolutions from 0 to 15
-    for res in range(16):
+    min_res, max_res = DGGS_TYPES["rhealpix"]
+    nearest_resolution = min_res
+    for res in range(min_res, max_res + 1):
         _, _, avg_area = rhealpix_metrics(res)
+        if avg_area < MIN_CELL_AREA:
+            break       
         diff = abs(avg_area - cell_size)
         # If the difference is smaller than the current minimum, update the nearest resolution
         if diff < min_diff:
             min_diff = diff
             nearest_resolution = res
 
-    return nearest_resolution
-
-
-def convert_numpy_types(obj):
-    """Recursively convert NumPy types to native Python types"""
-    if isinstance(obj, np.generic):
-        return obj.item()  # Convert numpy types like np.uint8 to native Python int
-    elif isinstance(obj, dict):
-        return {k: convert_numpy_types(v) for k, v in obj.items()}
-    elif isinstance(obj, list):
-        return [convert_numpy_types(v) for v in obj]
-    else:
-        return obj
-
-
+    return cell_size, nearest_resolution
+    
 def raster2rhealpix(raster_path, resolution=None, output_format="gpd"):
     """
     Convert raster data to rHEALPix DGGS.
     """
     # Step 1: Determine the nearest rhealpix resolution if none is provided
     if resolution is None:
-        resolution = get_nearest_rhealpix_resolution(raster_path)
+        cell_size, resolution = get_nearest_rhealpix_resolution(raster_path)
+        print(f"Cell size: {cell_size} m2")
         print(f"Nearest rhealpix resolution determined: {resolution}")
     else:
         resolution = validate_rhealpix_resolution(resolution)   
@@ -109,7 +92,8 @@ def raster2rhealpix(raster_path, resolution=None, output_format="gpd"):
         width, height = src.width, src.height
         band_count = src.count  # Number of bands in the raster
 
-    rhealpix_ids = set()
+    # Collect band values during the pixel scan, storing the first sample per rHEALPix cell
+    rhealpix_ids_band_values = {}
     for row in range(height):
         for col in range(width):
             lon, lat = transform * (col, row)
@@ -117,11 +101,16 @@ def raster2rhealpix(raster_path, resolution=None, output_format="gpd"):
             rhealpix_cell = rhealpix_dggs.cell_from_point(
                 resolution, point, plane=False
             )
-            rhealpix_ids.add(str(rhealpix_cell))
+            rhealpix_id = str(rhealpix_cell)
+            if rhealpix_id not in rhealpix_ids_band_values:
+                vals = raster_data[:, int(row), int(col)]
+                rhealpix_ids_band_values[rhealpix_id] = [
+                    (v.item() if hasattr(v, "item") else v) for v in vals
+                ]
 
     # Build GeoDataFrame as the base
     properties = []
-    for rhealpix_id in tqdm(rhealpix_ids, desc="Converting raster to rHEALPix", unit=" cells"):
+    for rhealpix_id, band_values in tqdm(rhealpix_ids_band_values.items(), desc="Converting raster to rHEALPix", unit=" cells"):
         rhealpix_uids = (rhealpix_id[0],) + tuple(map(int, rhealpix_id[1:]))
         rhealpix_cell = rhealpix_dggs.cell(rhealpix_uids)
         cell_polygon = rhealpix_cell_to_polygon(rhealpix_cell)
@@ -131,22 +120,19 @@ def raster2rhealpix(raster_path, resolution=None, output_format="gpd"):
         centroid_lat, centroid_lon, avg_edge_len, cell_area, cell_perimeter = geodesic_dggs_metrics(
             cell_polygon, num_edges
         )
-        col, row = ~transform * (centroid_lon, centroid_lat)
-        if 0 <= col < width and 0 <= row < height:
-            values = raster_data[:, int(row), int(col)]
-            base_props = {
-                "rhealpix": rhealpix_id,
-                "resolution": resolution,
-                "center_lat": centroid_lat,
-                "center_lon": centroid_lon,
-                "avg_edge_len": avg_edge_len,
-                "cell_area": cell_area,
-                "cell_perimeter": cell_perimeter,
-                "geometry": cell_polygon,
-            }
-            band_properties = {f"band_{i + 1}": values[i] for i in range(band_count)}
-            base_props.update(convert_numpy_types(band_properties))
-            properties.append(base_props)
+        base_props = {
+            "rhealpix": rhealpix_id,
+            "resolution": resolution,
+            "center_lat": centroid_lat,
+            "center_lon": centroid_lon,
+            "avg_edge_len": avg_edge_len,
+            "cell_area": cell_area,
+            "cell_perimeter": cell_perimeter,
+            "geometry": cell_polygon,
+        }
+        band_properties = {f"band_{i + 1}": band_values[i] for i in range(band_count)}
+        base_props.update(band_properties)
+        properties.append(base_props)
     # Build GeoDataFrame
     gdf = gpd.GeoDataFrame(properties, geometry="geometry", crs="EPSG:4326")
 

@@ -654,25 +654,11 @@ def latlon2dggal(dggs_type: str, lat: float, lon: float, res: int = 8) -> str | 
         stdout = (completed.stdout or "").strip()
         if not stdout:
             return None
-
         # Plain text: extract the textual zone id line
         match = re.search(r"(?im)^\s*Textual\s+Zone\s+ID\s*:\s*([^\s]+)", stdout)
         if match:
             return match.group(1).strip()
 
-        # Optional fallback if format changes slightly
-        match = re.search(r"(?im)^\s*Zone\s*ID\s*:\s*([^\s]+)", stdout)
-        if match:
-            return match.group(1).strip()
-
-        # Final fallback: return the first non-empty line
-        for line in stdout.splitlines():
-            line = line.strip()
-            if line:
-                if (line.startswith('"') and line.endswith('"')) or (line.startswith("'") and line.endswith("'")):
-                    line = line[1:-1].strip()
-                return line
-        return None
     except Exception:
         return None
 
