@@ -19,12 +19,12 @@ import geopandas as gpd
 import shutil
 import subprocess
 import re
+import json
 from tqdm import tqdm
-
 from vgrid.conversion.dggs2geo.dggal2geo import dggal2geo
-from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGAL_TYPES
+from collections import defaultdict
 
 # --- DGGAL Compaction/Expansion Logic ---
 def get_dggal_cell_info(dggs_type, zone_id):
@@ -69,29 +69,41 @@ def get_dggal_cell_info(dggs_type, zone_id):
                 if match:
                     resolution = int(match.group(1))
             
-            # Parse parents section
-            elif "Parents" in line:
+            # Detect start of sections
+            elif re.match(r'^(Parent|Parents)\b', line):
                 in_parents_section = True
                 in_children_section = False
-            elif in_parents_section and line.startswith("Children"):
-                in_parents_section = False
+            elif re.match(r'^Children\b', line):
                 in_children_section = True
-            elif in_parents_section and line and not line.startswith("Parents"):
-                # Extract parent IDs from lines like "   A2-0-A (centroid child)"
-                match = re.search(r'([A-Z0-9\-]+)', line)
+                in_parents_section = False
+            # If another header appears, end any active section
+            elif (in_parents_section or in_children_section) and line.endswith(':'):
+                in_parents_section = False
+                in_children_section = False
+            # Parse parents section
+            elif in_parents_section and line and not re.match(r'^(Parent|Parents)\b', line):
+                # Extract parent IDs like "   J7-1F1DFA0-A" or "   9-1C2-65F"
+                # Pattern matches: letter+digit-digit+hex-hex OR digit-hex-hex
+                match = re.search(r'\b(?:[A-Z]\d+|[0-9]+)-[A-Z0-9]+-[A-Z0-9]+\b', line)
                 if match:
-                    parent_id = match.group(1)
-                    if parent_id != zone_id:  # Don't include self
+                    parent_id = match.group(0)
+                    if parent_id != zone_id:
                         parents.append(parent_id)
-            
             # Parse children section
             elif in_children_section and line and not line.startswith("Children"):
-                # Extract child IDs from lines like "   B2-7-A (centroid)"
-                match = re.search(r'([A-Z0-9\-]+)', line)
+                # Extract child IDs like "   K7-117F96A2-A (centroid)" or "   B-70A-197C"
+                # More flexible pattern to match various DGGAL ID formats
+                match = re.search(r'\b[A-Z0-9]+-[A-Z0-9]+-[A-Z0-9]+\b', line)
                 if match:
-                    child_id = match.group(1)
-                    if child_id != zone_id:  # Don't include self
+                    child_id = match.group(0)
+                    if child_id != zone_id:
                         children.append(child_id)
+                # Check if line indicates no children (like "No children" or empty section)
+                elif line.lower() in ['', 'none', 'no children', 'no child']:
+                    # This is expected for leaf cells
+                    pass
+        
+
         
         return {
             "resolution": resolution,
@@ -135,6 +147,8 @@ def get_dggal_cell_parent(dggs_type, zone_id):
         return info["parents"][0]  # Return first parent
     return zone_id
 
+
+
 def get_dggal_cell_children(dggs_type, zone_id, depth=1):
     """
     Get all children of a DGGAL cell using the external dgg CLI.
@@ -154,111 +168,48 @@ def get_dggal_cell_children(dggs_type, zone_id, depth=1):
         if not stdout:
             return []
         
-        # Parse the output to extract child IDs
-        # The exact format depends on the dgg CLI output
-        children = []
-        for line in stdout.split('\n'):
-            line = line.strip()
-            if line and not line.startswith('#'):
-                # Extract cell ID from the line
-                # This is a simplified parser - adjust based on actual dgg output format
-                match = re.search(r'([A-Z0-9\-]+)', line)
-                if match:
-                    child_id = match.group(1)
-                    # Only include children (not the parent itself)
-                    if child_id != zone_id:
-                        children.append(child_id)
+        # Parse the JSON output directly - dgg CLI returns a JSON array
+        children = json.loads(stdout)       
         
         return children
     except Exception as e:
         print(f"Error getting children for {zone_id}: {e}")
         return []
 
-def dggal_compact(dggs_type, dggal_ids):
-    """
-    Compact a list of DGGAL cell IDs to their minimal covering set.
-    """
-    dggal_ids = set(dggal_ids)
-    iteration = 0
-    
-    with tqdm(desc="Compacting cells", unit="iteration") as pbar:
-        while True:
-            iteration += 1
-            pbar.set_description(f"Compacting cells (iteration {iteration})")
-            
-            grouped_dggal_ids = {}
-            for zone_id in tqdm(dggal_ids, desc=f"Finding parents (iter {iteration})", leave=False):
-                parent = get_dggal_cell_parent(dggs_type, zone_id)
-                if parent != zone_id:
-                    grouped_dggal_ids.setdefault(parent, set()).add(zone_id)
-            
-            new_dggal_ids = set(dggal_ids)
-            changed = False
-            
-            for parent, children in tqdm(grouped_dggal_ids.items(), desc=f"Checking completeness (iter {iteration})", leave=False):
-                # Get all children of the parent
-                all_children = set(get_dggal_cell_children(dggs_type, parent))
-                if children == all_children:
-                    new_dggal_ids.difference_update(children)
-                    new_dggal_ids.add(parent)
-                    changed = True
-            
-            pbar.update(1)
-            pbar.set_postfix({"cells": len(dggal_ids), "groups": len(grouped_dggal_ids)})
-            
-            if not changed:
-                break
-            dggal_ids = new_dggal_ids
-    
-    return sorted(dggal_ids)
+def dggal_compact(dggs_type, zone_ids):
+    zone_ids = set(zone_ids)  # Remove duplicates
+    # Main loop for compaction
+    while True:
+        grouped_zone_ids = defaultdict(set)
 
-def dggal_expand(dggs_type, dggal_ids, resolution): 
-    """
-    Expand a list of DGGAL cell IDs to the target resolution.
-    In DGGAL, higher resolution = lower level number (e.g., level 0 is coarser than level 1).
-    Only returns children cells, not the parent cells themselves.
-    """
-    expanded_cells = []
-    for zone_id in tqdm(dggal_ids, desc="Expanding cells", unit="cell"):
-        current_res = get_dggal_resolution(dggs_type, zone_id)
-        if current_res <= resolution:
-            # Cell is already at or finer than target resolution
-            # For expansion, we want to get children at the target resolution
-            # Calculate how many levels we need to expand to reach target
-            depth_needed = resolution - current_res
-            if depth_needed > 0:
-                # Get children at the target depth
-                children = get_dggal_cell_children(dggs_type, zone_id, depth=depth_needed)
-                for child in children:
-                    child_res = get_dggal_resolution(dggs_type, child)
-                    if child_res <= resolution:
-                        expanded_cells.append(child)
-                    else:
-                        # Recursively expand children that are still coarser than target resolution
-                        expanded_cells.extend(dggal_expand(dggs_type, [child], resolution))
-            else:
-                # Cell is exactly at target resolution, but we want children
-                # Get immediate children
-                children = get_dggal_cell_children(dggs_type, zone_id, depth=1)
-                for child in children:
-                    child_res = get_dggal_resolution(dggs_type, child)
-                    if child_res <= resolution:
-                        expanded_cells.append(child)
-        else:
-            # Calculate how many levels we need to expand
-            depth_needed = current_res - resolution
-            if depth_needed > 0:
-                # Get children at the target depth
-                children = get_dggal_cell_children(dggs_type, zone_id, depth=depth_needed)
-                for child in children:
-                    child_res = get_dggal_resolution(dggs_type, child)
-                    if child_res <= resolution:
-                        expanded_cells.append(child)
-                    else:
-                        # Recursively expand children that are still coarser than target resolution
-                        expanded_cells.extend(dggal_expand(dggs_type, [child], resolution))
-                
-    return expanded_cells
+        # Group cells by their parent
+        for zone_id in zone_ids:
+            parent = get_dggal_cell_parent(dggs_type, zone_id)
+            grouped_zone_ids[parent].add(zone_id)
+
+        new_zone_ids = set(zone_ids)
+        changed = False
+
+        # Check if we can replace children with parent
+        for parent, children in grouped_zone_ids.items():
+            
+            # Generate the subcells for the parent at the next resolution
+            subcells_at_next_res = set(
+                str(subcell) for subcell in get_dggal_cell_children(dggs_type, parent)
+            )  # Collect subcells as strings
+
+            # Check if the current children match the subcells at the next resolution
+            if children == subcells_at_next_res:    
+                new_zone_ids.difference_update(children)  # Remove children
+                new_zone_ids.add(parent)  # Add the parent
+                changed = True  # A change occurred
+
+        if not changed:
+            break  # Stop if no more compaction is possible
+        zone_ids = new_zone_ids  # Continue compacting
+
+    return sorted(zone_ids)  # Sorted for consistency
+
 
 def dggalcompact(
     dggs_type,
@@ -284,37 +235,24 @@ def dggalcompact(
     if not dggal_ids_compact:
         return None
     
-    # Create a mapping from original IDs to compacted IDs and their geometries
-    compacted_mapping = {}
-    for dggal_id_compact in tqdm(dggal_ids_compact, desc="Converting compacted cells to geometry", unit="cell"):
+    rows = []
+    for dggal_id_compact in dggal_ids_compact:
         try:
             cell_polygon = dggal2geo(dggs_type, dggal_id_compact)
-            compacted_mapping[dggal_id_compact] = cell_polygon
-        except Exception as e:
-            print(f"Warning: Could not process cell {dggal_id_compact}: {e}")
+            cell_resolution = get_dggal_resolution(dggs_type, dggal_id_compact)
+            rows.append({"zone_id": dggal_id_compact,"resolution": cell_resolution, "geometry": cell_polygon})
+        except Exception:
             continue
     
-    # Create a new GeoDataFrame with compacted results
-    # Group by compacted zone_id and keep original properties
-    rows = []
-    for dggal_id_compact in compacted_mapping:
-        # Get all rows that belong to this compacted cell
-        mask = gdf[zone_id].isin([dggal_id_compact])
-        if mask.any():
-            # Take the first row's properties and update with compacted geometry
-            row = gdf[mask].iloc[0].copy()
-            row[zone_id] = dggal_id_compact
-            row['geometry'] = compacted_mapping[dggal_id_compact]
-            rows.append(row)
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
     
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326")
     output_name = None
     if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_name = f"{base}_{dggs_type}_compacted"
+            output_name = f"{base}_dggal_compacted"
         else:
-            output_name = f"{dggs_type}_compacted"
+            output_name = f"dggal_compacted"
     
     return convert_to_output_format(out_gdf, output_format, output_name)
 
@@ -353,6 +291,21 @@ def dggalcompact_cli():
     if output_format in STRUCTURED_FORMATS:
         print(result)
 
+def dggal_expand(dggs_type, zone_ids, resolution): 
+    """
+    Expand a list of DGGAL cell IDs to the target resolution.
+    In DGGAL, higher resolution = lower level number (e.g., level 0 is coarser than level 1).
+    Only returns children cells, not the parent cells themselves.
+    """
+    expanded_cells = []
+    for zone_id in zone_ids:
+        current_res = get_dggal_resolution(dggs_type, zone_id)
+        expanded_cells.extend(
+            get_dggal_cell_children(dggs_type, zone_id, resolution - current_res)
+        )
+    return expanded_cells
+
+
 def dggalexpand(
     dggs_type,
     input_data,
@@ -364,64 +317,43 @@ def dggalexpand(
         zone_id = "zoneID"
     
     gdf = process_input_data_compact(input_data, zone_id)
-    dggal_ids = gdf[zone_id].drop_duplicates().tolist()
+    zone_ids = gdf[zone_id].drop_duplicates().tolist()
     
-    if not dggal_ids:
+    if not zone_ids:
         print(f"No Zone IDs found in <{zone_id}> field.")
         return
     
     try:
-        min_res = min(get_dggal_resolution(dggs_type, zone_id) for zone_id in dggal_ids)
-        if resolution < min_res:
-            print(f"Target expand resolution ({resolution}) must be <= {min_res} (higher resolution = lower number).")
+        max_res = max(get_dggal_resolution(dggs_type, zone_id) for zone_id in zone_ids)
+        if resolution < max_res:
+            print(f"Target expand resolution ({resolution}) must >= {max_res}.")
             return None
-        
-        expanded_cells = dggal_expand(dggs_type, dggal_ids, resolution)
-        dggal_ids_expand = list(set(expanded_cells))  # Remove duplicates
-        
-    except Exception as e:
-        raise Exception(f"Expand cells failed: {e}. Please check your Zone ID field and resolution.")
-    
-    if not dggal_ids_expand:
+        zone_ids_expand = dggal_expand(dggs_type, zone_ids, resolution)
+    except Exception:
+        raise Exception("Expand cells failed. Please check your Zone ID field and resolution.")
+    if not zone_ids_expand:
         return None
     
-    # Create a mapping from expanded IDs to their geometries
-    expanded_mapping = {}
-    for dggal_id_expand in tqdm(dggal_ids_expand, desc="Converting expanded cells to geometry", unit="cell"):
-        try:
-            cell_polygon = dggal2geo(dggs_type, dggal_id_expand)
-            expanded_mapping[dggal_id_expand] = cell_polygon
-        except Exception as e:
-            print(f"Warning: Could not process cell {dggal_id_expand}: {e}")
-            continue
-    
-    # Create a new GeoDataFrame with expanded results
-    # For each original cell, create rows for all its expanded children
     rows = []
-    for original_id in dggal_ids:
-        # Find which expanded cells belong to this original cell
-        # This is a simplified approach - in practice you might need more sophisticated logic
-        for expanded_id in expanded_mapping:
-            if expanded_id in dggal_ids_expand:
-                # Get the original row data
-                original_rows = gdf[gdf[zone_id] == original_id]
-                if not original_rows.empty:
-                    # Create a new row for each expanded cell
-                    row = original_rows.iloc[0].copy()
-                    row[zone_id] = expanded_id
-                    row['geometry'] = expanded_mapping[expanded_id]
-                    rows.append(row)
-    
-    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326")
-    output_name = None
+    for zone_id_expand in zone_ids_expand:
+        try:
+            cell_polygon = dggal2geo(dggs_type, zone_id_expand)
+            cell_resolution = get_dggal_resolution(dggs_type, zone_id_expand)
+            rows.append({"zone_id": zone_id_expand,"resolution": cell_resolution, "geometry": cell_polygon})
+        except Exception:
+            continue
+    out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
+
+    # If output_format is file-based, set ouput_name as just the filename in current directory
+    ouput_name = None
     if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
             base = os.path.splitext(os.path.basename(input_data))[0]
-            output_name = f"{base}_{dggs_type}_expanded"
+            ouput_name = f"{base}_dggal_expanded"
         else:
-            output_name = f"{dggs_type}_expanded"
-    
-    return convert_to_output_format(out_gdf, output_format, output_name)
+            ouput_name = f"dggal_expanded"
+
+    return convert_to_output_format(out_gdf, output_format, ouput_name)
 
 def dggalexpand_cli():
     parser = argparse.ArgumentParser(description="DGGAL Expand (Uncompact)")
