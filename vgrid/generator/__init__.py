@@ -23,9 +23,12 @@ from .tilecodegrid import tilecodegrid, tilecode_grid
 from .quadkeygrid import quadkeygrid, quadkey_grid
 from .maidenheadgrid import maidenheadgrid, maidenhead_grid, maidenhead_grid_within_bbox
 from .garsgrid import garsgrid, gars_grid, gars_grid_within_bbox
+from .dggalgen import dggalgrid
+
 __all__ = [
     # Main grid functions
-    'h3grid', 's2grid', 'a5grid', 'rhealpixgrid', 'isea4tgrid', 'isea3hgrid', 'easegrid', 'qtmgrid', 'olcgrid', 'geohashgrid', 'georefgrid', 'mgrsgrid', 'tilecodegrid', 'quadkeygrid', 'maidenheadgrid', 'garsgrid',
+    'h3grid', 's2grid', 'a5grid', 'rhealpixgrid', 'isea4tgrid', 'isea3hgrid', 'easegrid', 'qtmgrid', 'olcgrid', 'geohashgrid', 
+    'georefgrid', 'mgrsgrid', 'tilecodegrid', 'quadkeygrid', 'maidenheadgrid', 'garsgrid', 'dggalgrid',
     'easegrid', 'qtmgrid', 'olcgrid', 'geohashgrid', 'georefgrid', 'mgrsgrid',
     'tilecodegrid', 'quadkeygrid', 'maidenheadgrid', 'garsgrid',
     # Grid generation with specific parameters
@@ -44,6 +47,6 @@ __all__ = [
     'tilecode_grid',
     'quadkey_grid', 
     'maidenhead_grid', 'maidenhead_grid_within_bbox',
-    'gars_grid', 'gars_grid_within_bbox',   
+    'gars_grid', 'gars_grid_within_bbox'
 ]
 

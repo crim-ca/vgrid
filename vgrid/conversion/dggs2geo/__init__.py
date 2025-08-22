@@ -20,7 +20,7 @@ from .tilecode2geo import tilecode2geo, tilecode2geo_cli,tilecode2geojson,tileco
 from .quadkey2geo import quadkey2geo, quadkey2geo_cli,quadkey2geojson,quadkey2geojson_cli
 from .maidenhead2geo import maidenhead2geo, maidenhead2geo_cli,maidenhead2geojson,maidenhead2geojson_cli
 from .gars2geo import gars2geo, gars2geo_cli,gars2geojson,gars2geojson_cli
-from .dggal2geo import dggal2geo, dggal2geo_cli, dggal2geojson, dggal2geojson_cli
+from .dggal2geo import dggal2geo, dggal2geo_cli, dggal2geojson, dggal2geojson_cli       
 
 __all__ = [
     'h32geo', 'h32geo_cli', 'h32geojson', 'h32geojson_cli',
@@ -34,5 +34,5 @@ __all__ = [
     'olc2geo', 'olc2geo_cli', 'olc2geojson', 'olc2geojson_cli',
     'geohash2geo', 'geohash2geo_cli', 'geohash2geojson', 'geohash2geojson_cli',
     'maidenhead2geo', 'maidenhead2geo_cli', 'gars2geo', 'gars2geo_cli',
-    'dggal2geo', 'dggal2geo_cli', 'dggal2geojson', 'dggal2geojson_cli'
+    'dggal2geo', 'dggal2geo_cli', 'dggal2geojson', 'dggal2geojson_cli'    
 ]

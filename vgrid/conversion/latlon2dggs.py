@@ -1,11 +1,12 @@
 
-import re
 from vgrid.dggs import s2, olc, geohash, georef, mgrs, maidenhead, tilecode, qtm
 import h3
 import a5       
+from dggal import *
+app = Application(appGlobals=globals())
+pydggal_setup(app)
 
 from vgrid.dggs.gars.garsgrid import GARSGrid
-
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 import platform
@@ -43,16 +44,13 @@ from vgrid.utils.io import  (
     validate_maidenhead_resolution,
     validate_gars_resolution,
     validate_olc_resolution,
-    validate_dggal_resolution,
+    validate_dggal_type,
     validate_dggal_resolution,
 )
 
 from vgrid.dggs.easedggs.dggs.grid_addressing import geos_to_grid_ids
 
 import argparse
-import shutil
-import subprocess
-import sys
 
 
 def latlon2h3(lat, lon, res=13):
@@ -626,42 +624,16 @@ def latlon2gars_cli():
     print(gars_id)
 
 
-def latlon2dggal(dggs_type: str, lat: float, lon: float, res: int = 8) -> str | None:
-    """
-    Convert latitude and longitude to a DGGAL ZoneID using the external `dgg` CLI.
-
-    Calls: dgg <dggs_type> zone <lat,lon> <res>
-
-    Returns the ZoneID string if found, otherwise None.
-    """
-    dggs_type_norm = str(dggs_type).strip().lower()
-    # Validate resolution against per-type bounds
-    res = validate_dggal_resolution(dggs_type_norm, int(res))
-
-    dgg_exe = shutil.which("dgg")
-    if dgg_exe is None:
-        print(
-            "Error: `dgg` command not found. Please ensure the `dggal` package is installed",
-            file=sys.stderr,
-        )
-        return None
-
-    # Per CLI: expects latitude,longitude order
-    latlon_arg = f"{lat},{lon}"
-    cmd = [dgg_exe, dggs_type_norm, "zone", latlon_arg, str(res)]
-    try:
-        completed = subprocess.run(cmd, check=True, capture_output=True, text=True)
-        stdout = (completed.stdout or "").strip()
-        if not stdout:
-            return None
-        # Plain text: extract the textual zone id line
-        match = re.search(r"(?im)^\s*Textual\s+Zone\s+ID\s*:\s*([^\s]+)", stdout)
-        if match:
-            return match.group(1).strip()
-
-    except Exception:
-        return None
-
+def latlon2dggal(dggs_type, lat, lon, res=8):
+    dggs_type = validate_dggal_type(dggs_type)
+    res = validate_dggal_resolution(dggs_type, res)
+    dggs_class_name = DGGAL_TYPES[dggs_type]["class_name"]
+    dggrs = globals()[dggs_class_name]()
+    # getZoneFromWGS84Centroid expects (res, GeoPoint(lat, lon)) - resolution first, then GeoPoint with lat,lon
+    dggal_zone = dggrs.getZoneFromWGS84Centroid(res, GeoPoint(lat, lon))
+    dggal_zoneid = dggrs.getZoneTextID(dggal_zone)
+    return dggal_zoneid
+ 
 
 def latlon2dggal_cli():
     """

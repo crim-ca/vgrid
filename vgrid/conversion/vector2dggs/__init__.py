@@ -22,5 +22,6 @@ from .vector2dggal import vector2dggal
 __all__ = [
     'vector2h3', 'vector2s2', 'vector2rhealpix', 'vector2isea4t', 'vector2isea3h',
     'vector2ease', 'vector2qtm', 'vector2olc', 'vector2geohash',
-    'vector2mgrs', 'vector2tilecode', 'vector2quadkey', 'vector2dggal'
+    'vector2mgrs', 'vector2tilecode', 'vector2quadkey',
+    'vector2dggal'
 ]

@@ -4,13 +4,19 @@ from tqdm import tqdm
 from vgrid.utils.io import convert_to_output_format
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGAL_TYPES, MIN_CELL_AREA
 import geopandas as gpd
-from vgrid.utils.io import validate_dggal_resolution
+from vgrid.utils.io import validate_dggal_resolution, validate_dggal_type       
 from vgrid.stats.dggalstats import dggal_metrics
-from vgrid.generator.dggalgen import dggalgen       
-from math import cos, radians
+from vgrid.conversion.latlon2dggs import latlon2dggal
+from vgrid.conversion.dggs2geo.dggal2geo import dggal2geo
+from vgrid.utils.geometry import geodesic_dggs_metrics
 from pyproj import datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
+import math
+from dggal import *
+app = Application(appGlobals=globals())
+pydggal_setup(app)
+    
 
 def get_nearest_dggal_resolution(raster_path, dggs_type):
     """
@@ -28,26 +34,28 @@ def get_nearest_dggal_resolution(raster_path, dggs_type):
             center_latitude = (src.bounds.top + src.bounds.bottom) / 2
             # Convert degrees to meters
             meter_per_degree_lat = 111_320  # Roughly 1 degree latitude in meters
-            meter_per_degree_lon = meter_per_degree_lat * cos(radians(center_latitude))
+            meter_per_degree_lon = meter_per_degree_lat * math.cos(math.radians(center_latitude))
 
             pixel_width_m = pixel_width * meter_per_degree_lon
             pixel_height_m = pixel_height * meter_per_degree_lat
             cell_size = pixel_width_m * pixel_height_m
 
     min_diff = float("inf")
-    min_res, max_res = DGGAL_TYPES[dggs_type]
+    min_res = int(DGGAL_TYPES[dggs_type]["min_res"])
+    max_res = int(DGGAL_TYPES[dggs_type]["max_res"])
     nearest_resolution = min_res
     for res in range(min_res, max_res + 1):
         _, _, avg_area = dggal_metrics(dggs_type, res)
         if avg_area < MIN_CELL_AREA:
             break
-        diff = abs(avg_area - cell_size)
+        diff = math.fabs(avg_area - cell_size)  
         # If the difference is smaller than the current minimum, update the nearest resolution
         if diff < min_diff:
             min_diff = diff
             nearest_resolution = res
 
     return cell_size, nearest_resolution
+
 
 def raster2dggal(raster_path, dggs_type: str, resolution: int | None = None, output_format: str = "gpd"):
     """
@@ -58,16 +66,7 @@ def raster2dggal(raster_path, dggs_type: str, resolution: int | None = None, out
     - resolution: integer resolution understood by the `dgg` CLI for the chosen type. If None, auto-selected
     - output_format: see OUTPUT_FORMATS
     """
-    if dggs_type not in DGGAL_TYPES:
-        raise ValueError(f"dggs_type must be one of {DGGAL_TYPES}")
-    # Open the raster file to get metadata and data
-    with rasterio.open(raster_path) as src:
-        raster_data = src.read()  # Read all bands
-        transform = src.transform
-        width, height = src.width, src.height
-        band_count = src.count  # Number of bands in the raster
-        bounds = src.bounds
-
+    dggs_type = validate_dggal_type(dggs_type)
     # Auto-select resolution if not provided
     if resolution is None:
         cell_size, resolution = get_nearest_dggal_resolution(raster_path, dggs_type)
@@ -76,42 +75,63 @@ def raster2dggal(raster_path, dggs_type: str, resolution: int | None = None, out
     else:
         resolution = validate_dggal_resolution(dggs_type, resolution)
 
-    bbox = (bounds.left, bounds.bottom, bounds.right, bounds.top)
-    grid_gdf = dggalgen(dggs_type=dggs_type, resolution=resolution, output_format="gpd", bbox=bbox)
-    
-    print(f"Generated {len(grid_gdf)} DGGAL cells")
-    
-    # Sample raster values for each DGGAL cell
-    results = []
-    for idx, row in tqdm(grid_gdf.iterrows(), total=len(grid_gdf), desc="Sampling raster values"):
-        cell_geom = row.geometry
-        cell_centroid = cell_geom.centroid
-        
-        # Sample raster at cell centroid
-        col, row_idx = ~transform * (cell_centroid.x, cell_centroid.y)
-        col, row_idx = int(col), int(row_idx)
-        
-        # Check if the sample point is within raster bounds
-        if 0 <= col < width and 0 <= row_idx < height:
-            vals = raster_data[:, row_idx, col]
-            band_values = [(v.item() if hasattr(v, "item") else v) for v in vals]
+    # Open the raster file to get metadata and data
+    with rasterio.open(raster_path) as src:
+        raster_data = src.read()  # Read all bands
+        transform = src.transform
+        width, height = src.width, src.height
+        band_count = src.count  # Number of bands in the raster
+
+    # Collect band values during the pixel scan, storing the first sample per DGGAL cell
+    zone_ids_band_values = {}
+    for row in range(height):
+        for col in range(width):
+            lon, lat = transform * (col, row)
+            try:
+                zone_id = latlon2dggal(dggs_type, lat, lon, resolution)
+                if zone_id not in zone_ids_band_values:
+                    vals = raster_data[:, int(row), int(col)]
+                    zone_ids_band_values[zone_id] = [
+                        (v.item() if hasattr(v, "item") else v) for v in vals
+                    ]
+            except Exception:
+                continue
+    # Build GeoDataFrame as the base
+    properties = []
+    for zone_id, band_values in tqdm(zone_ids_band_values.items(), desc="Converting raster to DGGAL", unit=" cells"):
+        try:
+            # Get zone object to get resolution and edge count
+            dggs_class_name = DGGAL_TYPES[dggs_type]["class_name"]
+            dggrs = globals()[dggs_class_name]()
+            zone = dggrs.getZoneFromTextID(zone_id)
+            num_edges = dggrs.countZoneEdges(zone)
             
-            # Create properties only for cells with valid raster data
+            # Convert zone to geometry using dggal2geo
+            cell_polygon = dggal2geo(dggs_type, zone_id)
+            
+            centroid_lat, centroid_lon, avg_edge_len, cell_area, cell_perimeter = geodesic_dggs_metrics(cell_polygon, num_edges)
             base_props = {
-                "zoneID": row.zoneID,
-                "geometry": cell_geom,
+                f"dggal_{dggs_type}": zone_id,
+                "resolution": resolution,
+                "center_lat": centroid_lat,
+                "center_lon": centroid_lon,
+                "avg_edge_len": avg_edge_len,
+                "cell_area": cell_area,
+                "cell_perimeter": cell_perimeter,
+                "geometry": cell_polygon,
             }
             band_properties = {f"band_{i + 1}": band_values[i] for i in range(band_count)}
             base_props.update(band_properties)
-            results.append(base_props)
-        # Skip cells that don't contain valid raster pixels (nodata)
+            properties.append(base_props)
+        except Exception:
+            continue
     
     # Build GeoDataFrame
-    gdf = gpd.GeoDataFrame(results, geometry="geometry", crs="EPSG:4326")
+    gdf = gpd.GeoDataFrame(properties, geometry="geometry", crs="EPSG:4326")
     
     # Use centralized output utility
     base_name = os.path.splitext(os.path.basename(raster_path))[0]
-    output_name = f"{base_name}2dggal_optimized" if output_format is not None else None
+    output_name = f"{base_name}2dggal" if output_format is not None else None
     return convert_to_output_format(gdf, output_format, output_name)
 
 

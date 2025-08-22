@@ -22,7 +22,7 @@ from .tilecodestats import tilecode_metrics, tilecodestats
 from .quadkeystats import quadkey_metrics, quadkeystats
 from .maidenheadstats import maidenhead_metrics, maidenheadstats
 from .garsstats import gars_metrics, garsstats
-from .dggalstats import dggalstats
+# from .dggalstats import dggalstats
 
 # DGGRID statistics
 from .dggridstats import dggridstats
@@ -63,5 +63,5 @@ __all__ = [
     # DGGRID statistics
     'dggridstats',
     # DGGAL statistics
-    'dggalstats'
+    # 'dggalstats'
 ]

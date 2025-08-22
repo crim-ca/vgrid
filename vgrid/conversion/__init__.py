@@ -40,6 +40,7 @@ from .vector2dggs.vector2geohash import vector2geohash
 from .vector2dggs.vector2mgrs import vector2mgrs
 from .vector2dggs.vector2tilecode import vector2tilecode
 from .vector2dggs.vector2quadkey import vector2quadkey
+from .vector2dggs.vector2dggal import vector2dggal
 
 # Raster to DGGS conversions
 from .raster2dggs.raster2h3 import raster2h3
@@ -65,11 +66,14 @@ __all__ = [
     'isea4tcompact', 'isea4texpand', 'isea3hcompact', 'isea3hexpand', 'easecompact',
     'easeexpand', 'qtmcompact', 'qtmexpand', 'olccompact', 'geohashcompact',
     'geohashexpand', 'tilecodecompact', 'tilecodeexpand', 'quadkeycompact',
-    'quadkeyexpand',
+    'quadkeyexpand', 
+    # 'dggalcompact', 'dggalexpand',
     # Vector to DGGS
     'vector2h3', 'vector2s2', 'vector2a5', 'vector2rhealpix', 'vector2isea3h',
     'vector2ease', 'vector2qtm', 'vector2olc', 'vector2geohash',
-    'vector2mgrs', 'vector2tilecode', 'vector2quadkey',    # Raster to DGGS
+    'vector2mgrs', 'vector2tilecode', 'vector2quadkey', 'vector2dggal',
+    # Raster to DGGS
     'raster2h3', 'raster2s2', 'raster2a5', 'raster2rhealpix', 'raster2isea4t', 'raster2qtm',
-    'raster2olc', 'raster2geohash', 'raster2tilecode', 'raster2quadkey', 'raster2dggal'
+    'raster2olc', 'raster2geohash', 'raster2tilecode', 'raster2quadkey',
+    'raster2dggal'
 ]

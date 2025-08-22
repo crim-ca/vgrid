@@ -19,9 +19,16 @@ from matplotlib.colors import TwoSlopeNorm
 
 from vgrid.utils.geometry import check_crossing_geom, geod
 from vgrid.utils.constants import AUTHALIC_AREA, DGGAL_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD, VMIN_HEX, VMAX_HEX, VCENTER_HEX
-from vgrid.generator.dggalgen import dggalgen
+from vgrid.generator.dggalgen import dggalgrid                                  
 from pyproj import Geod
-from vgrid.utils.io import validate_dggal_resolution
+from vgrid.utils.io import validate_dggal_resolution, validate_dggal_type       
+from vgrid.utils.constants import DGGAL_TYPES		
+# Import dggal library
+from dggal import *
+# Initialize dggal application
+app = Application(appGlobals=globals())
+pydggal_setup(app)
+
 geod = Geod(ellps="WGS84")
 
 
@@ -30,12 +37,12 @@ def dggalinfo(dggs_type: str) -> str | None:
 	Return the direct stdout from `dgg <dggs_type> level`.
 
 	Args:
-		dggs_type: DGGS type supported by DGGAL (see vgrid.utils.constants.DGGAL_TYPES)
+		dggs_type: DGGS type supported by DGGAL (see vgrid.utils.constants.dggs_type)
 
 	Returns:
 		stdout string on success; None on failure.
 	"""
-	dggs_type_norm = str(dggs_type).strip().lower()
+	dggs_type = validate_dggal_type(dggs_type)
 
 	dgg_exe = shutil.which("dgg")
 	if dgg_exe is None:
@@ -46,7 +53,7 @@ def dggalinfo(dggs_type: str) -> str | None:
 		return None
 
 	# Use the style: `dgg <dggs_type> level`
-	cmd = [dgg_exe, dggs_type_norm, "level"]
+	cmd = [dgg_exe, dggs_type, "level"]
 
 	try:
 		completed = subprocess.run(
@@ -105,32 +112,42 @@ def dggal_metrics(dggs_type: str, res: int, unit: str = "m"):
 		tuple: (num_cells, edge_length_in_unit, cell_area_in_unit_squared)
 	"""
 
-	dggs_type_norm = dggs_type.strip().lower()
-	res = validate_dggal_resolution(dggs_type_norm, int(res))
-	num_cells = 1
+	dggs_type = validate_dggal_type(dggs_type)
+	res = validate_dggal_resolution(dggs_type, int(res))
 
 	unit_norm = unit.strip().lower()
 	if unit_norm not in {"m", "km"}:
 		raise ValueError("unit must be one of {'m','km'}")
 
-	if dggs_type_norm == "gnosis": 
+	if dggs_type == "gnosis": 
+		num_edges = 4  # Square cells
+	elif dggs_type in ["isea9r", "ivea9r", "rtea9r"]:
+		num_edges = 4  # Square cells
+	elif dggs_type in ["isea3h", "ivea3h", "rtea3h"]:
+		num_edges = 6  # Hexagonal cells
+	elif dggs_type == "rhealpix":
+		num_edges = 4  # Square cells
+	else:
+		num_edges = 4  # Default to square cells
+
+	# Calculate number of cells using the original formulas
+	if dggs_type == "gnosis": 
 		num_cells = (16 * (4**res) + 8) // 3 
-	elif dggs_type_norm in ["isea9r", "ivea9r", "rtea9r"]:
+	elif dggs_type in ["isea9r", "ivea9r", "rtea9r"]:
 		num_cells = 10*(9**res)
-	elif dggs_type_norm in ["isea3h", "ivea3h", "rtea3h"]:
+	elif dggs_type in ["isea3h", "ivea3h", "rtea3h"]:
 		num_cells = 10*(3**res) + 2
-	elif dggs_type_norm == "rhealpix":
+	elif dggs_type == "rhealpix":
 		num_cells = 6 * 9 ** (res)
+	else:
+		num_cells = 1
 
 	avg_cell_area_km2 = AUTHALIC_AREA / num_cells
-	avg_edge_len_km = 1
-	if dggs_type_norm == "gnosis":
-		avg_edge_len_km = math.sqrt(avg_cell_area_km2) 
-	elif dggs_type_norm in ["isea9r", "ivea9r", "rtea9r"]:
-		avg_edge_len_km = math.sqrt(avg_cell_area_km2) 
-	elif dggs_type_norm in ["isea3h", "ivea3h", "rtea3h"]:
+	
+	# Calculate average edge length based on the number of edges
+	if num_edges == 6:  # Hexagonal cells
 		avg_edge_len_km = math.sqrt((2 * avg_cell_area_km2) / (3 * math.sqrt(3)))
-	elif dggs_type_norm == "rhealpix":
+	else:  # Square or other polygonal cells
 		avg_edge_len_km = math.sqrt(avg_cell_area_km2)
 		
 	# Convert to requested unit
@@ -156,7 +173,8 @@ def dggalstats(dggs_type: str, unit: str = "m") -> pd.DataFrame | None:
 		pandas DataFrame with columns for resolution, number of cells, average edge length,
 		and average cell area in the requested units.
 	"""
-	min_res, max_res = DGGAL_TYPES[dggs_type]
+	min_res = int(DGGAL_TYPES[dggs_type]["min_res"])
+	max_res = int(DGGAL_TYPES[dggs_type]["max_res"])
 	
 	# Initialize lists to store data
 	resolutions = []
@@ -226,7 +244,7 @@ def dggalinspect(dggs_type: str, res: int, crs: str | None = None) -> gpd.GeoDat
 	  - ipq (4πA/P²)
 	  - zsc (sqrt(4πA - A²/R²)/P), with R=WGS84 a
 	"""
-	dggal_gdf = dggalgen(dggs_type, res, output_format="gpd", crs=crs)	
+	dggal_gdf = dggalgrid(dggs_type, res, output_format="gpd", crs=crs)	
 
 	# Determine whether current CRS is geographic; compute metrics accordingly
 	if dggal_gdf.crs.is_geographic:

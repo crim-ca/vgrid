@@ -92,7 +92,7 @@ tilecode2geojson = "vgrid.conversion.dggs2geo.tilecode2geo:tilecode2geojson_cli"
 quadkey2geojson = "vgrid.conversion.dggs2geo.quadkey2geo:quadkey2geojson_cli"
 maidenhead2geojson = "vgrid.conversion.dggs2geo.maidenhead2geo:maidenhead2geojson_cli"
 gars2geojson = "vgrid.conversion.dggs2geo.gars2geo:gars2geojson_cli"
-dggal2geojson = "vgrid.conversion.dggs2geo.dggal2geo:dggal2geojson_cli"
+dggal2geojson = "vgrid.conversion.dggs2geo.dggal2geo:dggal2geojson_cli"     
 
 # Vector to DGGS
 vector2h3 = "vgrid.conversion.vector2dggs.vector2h3:vector2h3_cli"
@@ -182,7 +182,7 @@ maidenheadgrid = "vgrid.generator.maidenheadgrid:maidenheadgrid_cli"
 garsgrid = "vgrid.generator.garsgrid:garsgrid_cli"
 
 dggridgen = "vgrid.generator.dggridgen:dggridgen_cli"
-dggalgen = "vgrid.generator.dggalgen:dggalgen_cli"
+dggalgrid = "vgrid.generator.dggalgen:dggalgrid_cli"
 
 # DGGS Inspect
 h3inspect = "vgrid.stats.h3stats:h3inspect_cli"
@@ -221,7 +221,6 @@ tilecodestats = "vgrid.stats.tilecodestats:tilecodestats_cli"
 quadkeystats = "vgrid.stats.quadkeystats:quadkeystats_cli"
 maidenheadstats = "vgrid.stats.maidenheadstats:maidenheadstats_cli"
 garsstats = "vgrid.stats.garsstats:garsstats_cli"
-dggalinfo = "vgrid.stats.dggalstats:dggalinfo_cli"
 dggalstats = "vgrid.stats.dggalstats:dggalstats_cli"
 dggstats = "vgrid.stats.dggsstats:dggstats_cli"
 

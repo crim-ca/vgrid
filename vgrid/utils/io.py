@@ -18,7 +18,7 @@ def process_input_data_compact(input_data, id_field=None, crs="EPSG:4326"):
     - CSV and Parquet files (local or remote) with id_field column
     """
     if id_field is None:
-        id_field = "cellid"
+        id_field = f"cellid"
 
     # 1. GeoDataFrame or DataFrame
     if isinstance(input_data, gpd.GeoDataFrame) or isinstance(input_data, pd.DataFrame):
@@ -254,8 +254,8 @@ def dggal_convert_to_output_format(gdf, output_format=None, crs=None, output_nam
     else:
         gdf.set_crs("EPSG:4326", inplace=True)
 
-    if output_format is None:      
-        return gdf["zoneID"].astype(str).tolist()
+    if output_format is None:
+        return gdf.to_dict(orient="records")
 
     elif output_format in ["gpd", "geopandas","gdf","geodataframe"]:
         return gdf
@@ -430,32 +430,24 @@ def validate_olc_resolution(resolution: int) -> int:
     return resolution
 
 
-def validate_dggal_resolution(dggs_type: str, resolution: int) -> int:
-    """
-    Validate resolution for DGGAL-based DGGS types.
+def validate_dggal_type(dggal_type: str): 
+    dggal_type = dggal_type.strip().lower()   
+    available_types = list(DGGAL_TYPES.keys())
+    if dggal_type not in available_types:
+        raise ValueError(f"Invalid DGGA type '{dggal_type}'. Valid types are: {available_types}")
+    return dggal_type
 
-    Dispatches to specific validators when available; otherwise enforces a
-    conservative default range suitable for most DGGAL models.
 
-    Args:
-        dggs_type: One of DGGAL_TYPES (e.g., 'gnosis', 'isea3h', 'rhealpix', ...)
-        resolution: Requested resolution level
-
-    Returns:
-        int: Validated resolution value
-
-    Raises:
-        ValueError: If dggs_type is unsupported or resolution is out of range
-        TypeError: If resolution is not an integer
-    """   
-    dggs_type_norm = dggs_type.strip().lower()
-    if dggs_type_norm not in DGGAL_TYPES:
-        raise ValueError(f"dggs_type must be one of {DGGAL_TYPES}")
+def validate_dggal_resolution(dggal_type: str, resolution: int) -> int: 
+    dggal_type = dggal_type.strip().lower()
+    if dggal_type not in DGGAL_TYPES:
+        raise ValueError(f"dggal_type must be one of {list(DGGAL_TYPES.keys())}")
     
-    min_res, max_res = DGGAL_TYPES[dggs_type_norm]
+    min_res = DGGAL_TYPES[dggal_type]["min_res"]    
+    max_res = DGGAL_TYPES[dggal_type]["max_res"]
     if resolution < min_res or resolution > max_res:
         raise ValueError(
-            f"Resolution for '{dggs_type_norm}' must be in range [{min_res}..{max_res}], got {resolution}"
+            f"Resolution for '{dggal_type}' must be in range [{min_res}..{max_res}], got {resolution}"
         )
     return resolution
 
@@ -835,3 +827,5 @@ def download_folder(
         url, id, output, quiet, proxy, speed, use_cookies, remaining_ok
     )
     return files
+
+

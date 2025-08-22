@@ -16,199 +16,248 @@ Dependencies: geopandas, pandas, shapely, vgrid.dggs.dggal, vgrid DGGS.
 import os
 import argparse
 import geopandas as gpd
-import shutil
-import subprocess
-import re
-import json
-from tqdm import tqdm
-from vgrid.conversion.dggs2geo.dggal2geo import dggal2geo
-from vgrid.utils.io import process_input_data_compact, convert_to_output_format
-from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGAL_TYPES
 from collections import defaultdict
+from vgrid.conversion.dggs2geo.dggal2geo import dggal2geo
+from vgrid.utils.io import process_input_data_compact,validate_dggal_type, convert_to_output_format
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGAL_TYPES
+from vgrid.utils.geometry import geodesic_dggs_to_geoseries     
 
+from dggal import *
+# Initialize dggal application
+app = Application(appGlobals=globals())
+pydggal_setup(app)
 # --- DGGAL Compaction/Expansion Logic ---
-def get_dggal_cell_info(dggs_type, zone_id):
-    """
-    Get cell information including resolution and parents using the external dgg CLI.
-    Uses: dgg <dggs_type> info <zoneID>
-    
-    Returns a dict with:
-    - resolution: int (extracted from "Level X zone" line)
-    - parents: list of parent cell IDs
-    - children: list of child cell IDs
-    """
-    dgg_exe = shutil.which("dgg")
-    if dgg_exe is None:
-        print("Error: `dgg` command not found. Please ensure the `dggal` package is installed and `dgg` is on PATH.")
-        return {"resolution": 0, "parents": [], "children": []}
-    
-    try:
-        # Use the dgg CLI to get cell info
-        cmd = [dgg_exe, dggs_type, "info", zone_id]
-        completed = subprocess.run(cmd, check=True, capture_output=True, text=True)
-        stdout = completed.stdout.strip()
-        
-        if not stdout:
-            return {"resolution": 0, "parents": [], "children": []}
-        
-        # Parse the output
-        resolution = 0
-        parents = []
-        children = []
-        
-        lines = stdout.split('\n')
-        in_parents_section = False
-        in_children_section = False
-        
-        for line in lines:
-            line = line.strip()
-            
-            # Extract resolution from "Level X zone" line
-            if "Level" in line and "zone" in line:
-                match = re.search(r'Level (\d+) zone', line)
-                if match:
-                    resolution = int(match.group(1))
-            
-            # Detect start of sections
-            elif re.match(r'^(Parent|Parents)\b', line):
-                in_parents_section = True
-                in_children_section = False
-            elif re.match(r'^Children\b', line):
-                in_children_section = True
-                in_parents_section = False
-            # If another header appears, end any active section
-            elif (in_parents_section or in_children_section) and line.endswith(':'):
-                in_parents_section = False
-                in_children_section = False
-            # Parse parents section
-            elif in_parents_section and line and not re.match(r'^(Parent|Parents)\b', line):
-                # Extract parent IDs like "   J7-1F1DFA0-A" or "   9-1C2-65F"
-                # Pattern matches: letter+digit-digit+hex-hex OR digit-hex-hex
-                match = re.search(r'\b(?:[A-Z]\d+|[0-9]+)-[A-Z0-9]+-[A-Z0-9]+\b', line)
-                if match:
-                    parent_id = match.group(0)
-                    if parent_id != zone_id:
-                        parents.append(parent_id)
-            # Parse children section
-            elif in_children_section and line and not line.startswith("Children"):
-                # Extract child IDs like "   K7-117F96A2-A (centroid)" or "   B-70A-197C"
-                # More flexible pattern to match various DGGAL ID formats
-                match = re.search(r'\b[A-Z0-9]+-[A-Z0-9]+-[A-Z0-9]+\b', line)
-                if match:
-                    child_id = match.group(0)
-                    if child_id != zone_id:
-                        children.append(child_id)
-                # Check if line indicates no children (like "No children" or empty section)
-                elif line.lower() in ['', 'none', 'no children', 'no child']:
-                    # This is expected for leaf cells
-                    pass
-        
-
-        
-        return {
-            "resolution": resolution,
-            "parents": parents,
-            "children": children
-        }
-        
-    except Exception as e:
-        print(f"Error getting info for {zone_id}: {e}")
-        return {"resolution": 0, "parents": [], "children": []}
-
-def get_dggal_resolution(dggs_type, zone_id):
-    """
-    Extract resolution from DGGAL cell ID.
-    If dggs_type is provided, uses the CLI for accurate resolution.
-    Otherwise falls back to string parsing.
-    """
-    if dggs_type:
-        info = get_dggal_cell_info(dggs_type, zone_id)
-        return info["resolution"]
-    
-    # Fallback to string parsing
-    parts = zone_id.split('-')
-    if len(parts) >= 1:
-        first_part = parts[0]
-        if first_part.isdigit():
-            return int(first_part)
-        elif len(first_part) > 1 and first_part[0].isalpha() and first_part[1:].isdigit():
-            return int(first_part[1:])
-        else:
-            return len(zone_id)
-    return len(zone_id)
-
-def get_dggal_cell_parent(dggs_type, zone_id):
-    """
-    Get the parent cell ID for a given DGGAL cell ID using the external dgg CLI.
-    Returns the first parent (typically the immediate parent).
-    """
-    info = get_dggal_cell_info(dggs_type, zone_id)
-    if info["parents"]:
-        return info["parents"][0]  # Return first parent
-    return zone_id
-
-
-
-def get_dggal_cell_children(dggs_type, zone_id, depth=1):
-    """
-    Get all children of a DGGAL cell using the external dgg CLI.
-    Uses: dgg <dggs_type> sub <zoneID> -depth <depth>
-    """
-    dgg_exe = shutil.which("dgg")
-    if dgg_exe is None:
-        print("Error: `dgg` command not found. Please ensure the `dggal` package is installed and `dgg` is on PATH.")
-        return []
-    
-    try:
-        # Use the dgg CLI to get children using sub command with depth
-        cmd = [dgg_exe, dggs_type, "sub", zone_id, "-depth", str(depth)]
-        completed = subprocess.run(cmd, check=True, capture_output=True, text=True)
-        stdout = completed.stdout.strip()
-        
-        if not stdout:
-            return []
-        
-        # Parse the JSON output directly - dgg CLI returns a JSON array
-        children = json.loads(stdout)       
-        
-        return children
-    except Exception as e:
-        print(f"Error getting children for {zone_id}: {e}")
-        return []
 
 def dggal_compact(dggs_type, zone_ids):
+    """
+    Compact a set of DGGAL cells to their minimal covering set.
+    
+    This function tries built-in compaction, and if that fails,
+    returns the original zones (no manual compaction due to DGGAL API issues).
+    
+    Args:
+        dggs_type (str): DGGAL DGGS type
+        zone_ids (list): List of DGGAL zone IDs to compact
+        
+    Returns:
+        list: Sorted list of compacted DGGAL zone IDs
+    """
+    # Create the appropriate DGGS instance
+    dggs_type = validate_dggal_type(dggs_type)
+    dggs_class_name = DGGAL_TYPES[dggs_type]["class_name"]
+    dggrs = getattr(dggal, dggs_class_name)()
+    
     zone_ids = set(zone_ids)  # Remove duplicates
-    # Main loop for compaction
-    while True:
-        grouped_zone_ids = defaultdict(set)
-
-        # Group cells by their parent
-        for zone_id in zone_ids:
-            parent = get_dggal_cell_parent(dggs_type, zone_id)
-            grouped_zone_ids[parent].add(zone_id)
-
-        new_zone_ids = set(zone_ids)
-        changed = False
-
-        # Check if we can replace children with parent
-        for parent, children in grouped_zone_ids.items():
+    print(f"Starting compaction with {len(zone_ids)} unique zones")
+    
+    # Try built-in compaction only
+    try:
+        print("Trying built-in compactZones method...")
+        compacted_result = _builtin_dggal_compact(dggrs, zone_ids)
+        
+        # Check if built-in compaction actually reduced the number of zones
+        if len(compacted_result) < len(zone_ids):
+            print(f"Built-in compaction successful: {len(zone_ids)} -> {len(compacted_result)} zones")
+            return compacted_result
+        elif len(compacted_result) == len(zone_ids):
+            # Check if the zones are actually different (different resolutions)
+            original_resolutions = set()
+            compacted_resolutions = set()
             
-            # Generate the subcells for the parent at the next resolution
-            subcells_at_next_res = set(
-                str(subcell) for subcell in get_dggal_cell_children(dggs_type, parent)
-            )  # Collect subcells as strings
+            for zone_id in zone_ids:
+                try:
+                    zone = dggrs.getZoneFromTextID(zone_id)
+                    original_resolutions.add(dggrs.getZoneLevel(zone))
+                except:
+                    pass
+            
+            for zone_id in compacted_result:
+                try:
+                    zone = dggrs.getZoneFromTextID(zone_id)
+                    compacted_resolutions.add(dggrs.getZoneLevel(zone))
+                except:
+                    pass
+            
+            # If resolutions are different, compaction was successful
+            if original_resolutions != compacted_resolutions:
+                print(f"Built-in compaction successful: different resolutions {original_resolutions} -> {compacted_resolutions}")
+                return compacted_result
+            else:
+                print("Built-in compaction did not reduce zones or change resolutions, returning original zones")
+                return sorted(zone_ids)
+        else:
+            print("Built-in compaction increased zones, returning original zones")
+            return sorted(zone_ids)
+            
+    except Exception as e:
+        print(f"Built-in compaction failed: {e}")
+        print("Returning original zones (manual compaction disabled due to DGGAL API issues)")
+        return sorted(zone_ids)
 
-            # Check if the current children match the subcells at the next resolution
-            if children == subcells_at_next_res:    
-                new_zone_ids.difference_update(children)  # Remove children
-                new_zone_ids.add(parent)  # Add the parent
-                changed = True  # A change occurred
 
-        if not changed:
-            break  # Stop if no more compaction is possible
-        zone_ids = new_zone_ids  # Continue compacting
+def _manual_dggal_compact(dggrs, zone_ids):
+    """
+    Manual compaction implementation that groups cells by their parents.
+    """
+    print("Implementing manual compaction...")
+    
+    # Convert all zone IDs to strings and create a set for efficient lookup
+    zone_ids_set = {str(zone_id) for zone_id in zone_ids}
+    original_count = len(zone_ids_set)
+    
+    # Try to compact by finding parent zones
+    compacted_zones = set()
+    processed_zones = set()
+    
+    for zone_id in zone_ids_set:
+        if zone_id in processed_zones:
+            continue
+            
+        try:
+            # Get the zone object
+            zone = dggrs.getZoneFromTextID(zone_id)
+            
+            # Try to get parent zones
+            try:
+                parent_zones = dggrs.getZoneParents(zone)
+            except Exception as e:
+                print(f"Warning: Could not get parents for zone {zone_id}: {e}")
+                parent_zones = None
+            
+            if parent_zones is not None:
+                # Handle both single parent and multiple parents
+                if isinstance(parent_zones, list):
+                    parent_list = parent_zones
+                else:
+                    parent_list = [parent_zones]
+                
+                # Check each parent to see if we can compact
+                for parent_zone in parent_list:
+                    if parent_zone is not None:
+                        try:
+                            parent_id = dggrs.getZoneTextID(parent_zone)
+                            
+                            # Get all children of this parent
+                            # Use getSubZones with depth 1 to get immediate children
+                            try:
+                                children_zones = dggrs.getSubZones(parent_zone, 1)
+                            except Exception as e:
+                                print(f"Warning: Could not get children for parent {parent_id}: {e}")
+                                children_zones = None
+                            
+                            if children_zones:
+                                if isinstance(children_zones, list):
+                                    children_list = children_zones
+                                else:
+                                    children_list = [children_zones]
+                                
+                                # Get all child IDs
+                                child_ids = set()
+                                for child_zone in children_list:
+                                    try:
+                                        child_id = dggrs.getZoneTextID(child_zone)
+                                        child_ids.add(child_id)
+                                    except:
+                                        continue
+                                
+                                # Check if all children are in our input set
+                                if child_ids.issubset(zone_ids_set):
+                                    # We can compact to this parent
+                                    compacted_zones.add(parent_id)
+                                    processed_zones.update(child_ids)
+                                    print(f"Compacting {len(child_ids)} children to parent {parent_id}")
+                                    break
+                        except Exception as e:
+                            print(f"Warning: Could not process parent zone: {e}")
+                            continue
+            
+            # If we couldn't compact this zone, keep it as is
+            if zone_id not in processed_zones:
+                compacted_zones.add(zone_id)
+                processed_zones.add(zone_id)
+                
+        except Exception as e:
+            print(f"Warning: Could not process zone {zone_id}: {e}")
+            # Keep the zone as is if we can't process it
+            compacted_zones.add(zone_id)
+            processed_zones.add(zone_id)
+    
+    final_count = len(compacted_zones)
+    print(f"Manual compaction: {original_count} -> {final_count} zones")
+    
+    # If manual compaction didn't reduce zones, return original
+    if final_count >= original_count:
+        print("Manual compaction did not reduce zones, returning original")
+        return sorted(zone_ids)
+    
+    return sorted(compacted_zones)
 
-    return sorted(zone_ids)  # Sorted for consistency
+
+def _builtin_dggal_compact(dggrs, zone_ids):
+    """
+    Built-in compaction using the DGGAL compactZones method.
+    """
+    # Check if compactZones method exists
+    if not hasattr(dggrs, 'compactZones'):
+        print("Warning: compactZones method not found in DGGAL library")
+        return sorted(zone_ids)
+    
+    # Convert zone IDs to zone objects
+    zone_objects = []
+    for zone_id in zone_ids:
+        try:
+            zone_id_str = str(zone_id)
+            # Try to get zone object - the DGGAL library should handle the zone ID format
+            zone = dggrs.getZoneFromTextID(zone_id_str)
+            zone_objects.append(zone)
+        except Exception as e:
+            print(f"Warning: Could not convert zone ID {zone_id}: {e}")
+            continue
+    
+    if not zone_objects:
+        return []
+    
+    # Use the built-in compactZones method
+    try:
+        # Call compactZones with the zone objects
+        # The DGGAL library expects an array-like object, not a Python list
+        compacted_zones = dggrs.compactZones(zone_objects)
+        
+        # Check if compaction was successful
+        if compacted_zones is None:
+            print("Warning: compactZones returned None")
+            return sorted(zone_ids)  # Return original IDs if compaction fails
+        
+        # Convert back to zone IDs
+        compacted_zone_ids = []
+        
+        # Handle the result - it might be a single zone or an array
+        if hasattr(compacted_zones, '__iter__') and not hasattr(compacted_zones, 'impl'):
+            # It's an iterable (like a list or array)
+            for zone in compacted_zones:
+                try:
+                    zone_id = dggrs.getZoneTextID(zone)
+                    compacted_zone_ids.append(zone_id)
+                except Exception as e:
+                    print(f"Warning: Could not get text ID for compacted zone: {e}")
+                    continue
+        else:
+            # It's a single zone object
+            try:
+                zone_id = dggrs.getZoneTextID(compacted_zones)
+                compacted_zone_ids.append(zone_id)
+            except Exception as e:
+                print(f"Warning: Could not get text ID for compacted zone: {e}")
+        
+        if not compacted_zone_ids:
+            print("Warning: No valid zone IDs after compaction")
+            return sorted(zone_ids)  # Return original IDs if no valid results
+        
+        return sorted(compacted_zone_ids)  # Sorted for consistency
+        
+    except Exception as e:
+        print(f"Warning: Built-in compaction failed: {e}")
+        return sorted(zone_ids)  # Return original IDs if compaction fails
 
 
 def dggalcompact(
@@ -217,8 +266,9 @@ def dggalcompact(
     zone_id=None,
     output_format="gpd",         
 ):
+    dggs_type = validate_dggal_type(dggs_type)
     if not zone_id:
-        zone_id = "zoneID"
+        zone_id = f"dggal_{dggs_type}"
     
     gdf = process_input_data_compact(input_data, zone_id)
     dggal_ids = gdf[zone_id].drop_duplicates().tolist()
@@ -233,19 +283,30 @@ def dggalcompact(
         raise Exception(f"Compact cells failed: {e}. Please check your DGGAL ID field.")
     
     if not dggal_ids_compact:
-        return None
+        print("Warning: Compaction returned no results, returning original data")
+        # Return the original data if compaction fails
+        return convert_to_output_format(gdf, output_format, f"{dggs_type}_original")
+    
+    # Create the appropriate DGGS instance
+    dggs_class_name = DGGAL_TYPES[dggs_type]["class_name"]
+    dggrs = getattr(dggal, dggs_class_name)()
     
     rows = []
     for dggal_id_compact in dggal_ids_compact:
         try:
+            # Get zone object to get resolution directly
+            zone = dggrs.getZoneFromTextID(dggal_id_compact)
+            cell_resolution = dggrs.getZoneLevel(zone)
             cell_polygon = dggal2geo(dggs_type, dggal_id_compact)
-            cell_resolution = get_dggal_resolution(dggs_type, dggal_id_compact)
-            rows.append({"zone_id": dggal_id_compact,"resolution": cell_resolution, "geometry": cell_polygon})
+            num_edges = dggrs.countZoneEdges(zone)
+            row = geodesic_dggs_to_geoseries(
+                f"dggal_{dggs_type}", dggal_id_compact, cell_resolution, cell_polygon, num_edges
+            )
+            rows.append(row)
         except Exception:
             continue
-    
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")
-    
+
     output_name = None
     if output_format in OUTPUT_FORMATS:
         if isinstance(input_data, str):
@@ -293,16 +354,40 @@ def dggalcompact_cli():
 
 def dggal_expand(dggs_type, zone_ids, resolution): 
     """
-    Expand a list of DGGAL cell IDs to the target resolution.
+    Expand a list of DGGAL cell IDs to the target resolution using dggrs methods.
     In DGGAL, higher resolution = lower level number (e.g., level 0 is coarser than level 1).
     Only returns children cells, not the parent cells themselves.
     """
+    # Create the appropriate DGGS instance
+    dggs_class_name = DGGAL_TYPES[dggs_type]["class_name"]
+    dggrs = getattr(dggal, dggs_class_name)()
+    
     expanded_cells = []
     for zone_id in zone_ids:
-        current_res = get_dggal_resolution(dggs_type, zone_id)
-        expanded_cells.extend(
-            get_dggal_cell_children(dggs_type, zone_id, resolution - current_res)
-        )
+        try:
+            zone = dggrs.getZoneFromTextID(zone_id)
+            current_res = dggrs.getZoneLevel(zone)
+            
+            if resolution < current_res:
+                print(f"Warning: Target resolution {resolution} is lower than current resolution {current_res} for zone {zone_id}")
+                continue
+                
+            # If already at target resolution, keep the zone
+            if resolution == current_res:
+                expanded_cells.append(zone_id)
+            else:
+                # Get sub-zones at the target resolution
+                depth = resolution - current_res
+                sub_zones = dggrs.getSubZones(zone, depth)
+                
+                for sub_zone in sub_zones:
+                    sub_zone_id = dggrs.getZoneTextID(sub_zone)
+                    expanded_cells.append(sub_zone_id)
+                
+        except Exception as e:
+            print(f"Warning: Could not expand zone {zone_id}: {e}")
+            continue
+            
     return expanded_cells
 
 
@@ -313,8 +398,9 @@ def dggalexpand(
     zone_id=None,
     output_format="gpd", 
 ):
+    dggs_type = validate_dggal_type(dggs_type)
     if zone_id is None:
-        zone_id = "zoneID"
+        zone_id = f"dggal_{dggs_type}"
     
     gdf = process_input_data_compact(input_data, zone_id)
     zone_ids = gdf[zone_id].drop_duplicates().tolist()
@@ -323,8 +409,21 @@ def dggalexpand(
         print(f"No Zone IDs found in <{zone_id}> field.")
         return
     
+    # Create the appropriate DGGS instance
+    dggs_class_name = DGGAL_TYPES[dggs_type]["class_name"]
+    dggrs = getattr(dggal, dggs_class_name)()
+    
     try:
-        max_res = max(get_dggal_resolution(dggs_type, zone_id) for zone_id in zone_ids)
+        # Get max resolution using zone objects
+        max_res = 0
+        for zone_id in zone_ids:
+            try:
+                zone = dggrs.getZoneFromTextID(zone_id)
+                zone_res = dggrs.getZoneLevel(zone)
+                max_res = max(max_res, zone_res)
+            except Exception:
+                continue
+        
         if resolution < max_res:
             print(f"Target expand resolution ({resolution}) must >= {max_res}.")
             return None
@@ -337,9 +436,15 @@ def dggalexpand(
     rows = []
     for zone_id_expand in zone_ids_expand:
         try:
+            # Get zone object to get resolution directly
+            zone = dggrs.getZoneFromTextID(zone_id_expand)
+            cell_resolution = dggrs.getZoneLevel(zone)
             cell_polygon = dggal2geo(dggs_type, zone_id_expand)
-            cell_resolution = get_dggal_resolution(dggs_type, zone_id_expand)
-            rows.append({"zone_id": zone_id_expand,"resolution": cell_resolution, "geometry": cell_polygon})
+            num_edges = dggrs.countZoneEdges(zone)
+            row = geodesic_dggs_to_geoseries(
+                f"dggal_{dggs_type}", zone_id_expand, cell_resolution, cell_polygon, num_edges
+            )
+            rows.append(row)
         except Exception:
             continue
     out_gdf = gpd.GeoDataFrame(rows, geometry="geometry",crs="EPSG:4326")

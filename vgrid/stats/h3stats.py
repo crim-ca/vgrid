@@ -8,7 +8,6 @@ import numpy as np
 import argparse
 import h3
 import geopandas as gpd
-from vgrid.generator.h3grid import h3grid
 from vgrid.utils.geometry import check_crossing_geom        
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable

@@ -17,13 +17,13 @@ geod = Geod(ellps="WGS84")
 from vgrid.utils.io import process_input_data_vector, convert_to_output_format
 
 # Function to generate grid for Point
-def point_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
+def point_to_grid(dggrid_instance, dggal_type, res, address_type, geometry):
     """
     Generate DGGRID cell(s) for a Point or MultiPoint geometry.
 
     Args:
         dggrid_instance: DGGRIDv7 instance for grid operations.
-        dggs_type (str): Type of DGGS (e.g., ISEA4H, FULLER, etc.).
+        dggal_type (str): Type of DGGS (e.g., ISEA4H, FULLER, etc.).
         res (int): Resolution for the DGGRID.
         address_type (str): Address type for the output grid cells.
         geometry (shapely.geometry.Point or MultiPoint): Input geometry.
@@ -51,7 +51,7 @@ def point_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
         dggrid_cell = dggrid_instance.cells_for_geo_points(
             geodf_points_wgs84=geodf_points_wgs84,
             cell_ids_only=True,
-            dggs_type=dggs_type,
+            dggal_type=dggal_type,
             resolution=res,
         )
 
@@ -59,7 +59,7 @@ def point_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
         # Get the polygon representation of the cell using the cell ID
         dggrid_cell = dggrid_instance.grid_cell_polygons_from_cellids(
             [dggrid_seqnum],
-            dggs_type=dggs_type,
+            dggal_type=dggal_type,
             resolution=res,
             split_dateline=True,
             clip_cell_res=1,
@@ -80,7 +80,7 @@ def point_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
             if address_type != "SEQNUM":
                 address_type_transform = dggrid_instance.address_transform(
                     [dggrid_seqnum],
-                    dggs_type=dggs_type,
+                    dggal_type=dggal_type,
                     resolution=res,
                     mixed_aperture_level=None,
                     input_address_type="SEQNUM",
@@ -113,13 +113,13 @@ def point_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
 
 
 # Function to generate grid for Polyline
-def polyline_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
+def polyline_to_grid(dggrid_instance, dggal_type, res, address_type, geometry):
     """
     Generate DGGRID cells intersecting with a LineString or MultiLineString geometry.
 
     Args:
         dggrid_instance: DGGRIDv7 instance for grid operations.
-        dggs_type (str): Type of DGGS (e.g., ISEA4H, FULLER, etc.).
+        dggal_type (str): Type of DGGS (e.g., ISEA4H, FULLER, etc.).
         res (int): Resolution for the DGGRID.
         address_type (str): Address type for the output grid cells.
         geometry (shapely.geometry.LineString or MultiLineString): Input geometry.
@@ -145,7 +145,7 @@ def polyline_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
 
         # Generate grid cells for the bounding box
         dggrid_gdf = dggrid_instance.grid_cell_polygons_for_extent(
-            dggs_type,
+            dggal_type,
             res,
             clip_geom=bounding_box,
             split_dateline=True,
@@ -159,11 +159,11 @@ def polyline_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
             if address_type != "SEQNUM":
 
                 def address_transform(
-                    dggrid_seqnum, dggs_type, resolution, address_type
+                    dggrid_seqnum, dggal_type, resolution, address_type
                 ):
                     address_type_transform = dggrid_instance.address_transform(
                         [dggrid_seqnum],
-                        dggs_type=dggs_type,
+                        dggal_type=dggal_type,
                         resolution=resolution,
                         mixed_aperture_level=None,
                         input_address_type="SEQNUM",
@@ -173,7 +173,7 @@ def polyline_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
 
                 dggrid_gdf["name"] = dggrid_gdf["name"].astype(str)
                 dggrid_gdf["name"] = dggrid_gdf["name"].apply(
-                    lambda val: address_transform(val, dggs_type, res, address_type)
+                    lambda val: address_transform(val, dggal_type, res, address_type)
                 )
                 dggrid_gdf = dggrid_gdf.rename(columns={"name": address_type.lower()})
             else:
@@ -195,13 +195,13 @@ def polyline_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
     return final_grid
 
 
-def polygon_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
+def polygon_to_grid(dggrid_instance, dggal_type, res, address_type, geometry):
     """
     Generate DGGRID cells intersecting with a given polygon or multipolygon geometry.
 
     Args:
         dggrid_instance: DGGRIDv7 instance for grid operations.
-        dggs_type (str): Type of DGGS (e.g., ISEA4H, FULLER, etc.).
+        dggal_type (str): Type of DGGS (e.g., ISEA4H, FULLER, etc.).
         res (int): Resolution for the DGGRID.
         address_type (str): Address type for the output grid cells.
         geometry (shapely.geometry.Polygon or MultiPolygon): Input geometry.
@@ -227,7 +227,7 @@ def polygon_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
 
         # Generate grid cells for the bounding box
         dggrid_gdf = dggrid_instance.grid_cell_polygons_for_extent(
-            dggs_type,
+            dggal_type,
             res,
             clip_geom=bounding_box,
             split_dateline=True,
@@ -240,11 +240,11 @@ def polygon_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
             if address_type != "SEQNUM":
 
                 def address_transform(
-                    dggrid_seqnum, dggs_type, resolution, address_type
+                    dggrid_seqnum, dggal_type, resolution, address_type
                 ):
                     address_type_transform = dggrid_instance.address_transform(
                         [dggrid_seqnum],
-                        dggs_type=dggs_type,
+                        dggal_type=dggal_type,
                         resolution=resolution,
                         mixed_aperture_level=None,
                         input_address_type="SEQNUM",
@@ -254,7 +254,7 @@ def polygon_to_grid(dggrid_instance, dggs_type, res, address_type, geometry):
 
                 dggrid_gdf["name"] = dggrid_gdf["name"].astype(str)
                 dggrid_gdf["name"] = dggrid_gdf["name"].apply(
-                    lambda val: address_transform(val, dggs_type, res, address_type)
+                    lambda val: address_transform(val, dggal_type, res, address_type)
                 )
                 dggrid_gdf = dggrid_gdf.rename(columns={"name": address_type.lower()})
             else:
@@ -282,10 +282,10 @@ def main():
     Command-line interface for converting GeoJSON to DGGRID grid cells.
 
     Usage:
-        python vector2dggrid.py -t <dggs_type> -r <resolution> -a <address_type> -geojson <geojson_file>
+        python vector2dggrid.py -t <dggal_type> -r <resolution> -a <address_type> -geojson <geojson_file>
 
     Arguments:
-        -t, --dggs_type: DGGS type (e.g., ISEA4H, FULLER, etc.)
+        -t, --dggal_type: DGGS type (e.g., ISEA4H, FULLER, etc.)
         -r, --resolution: Resolution for the DGGRID
         -a, --address_type: Output address type (default: SEQNUM)
         -geojson, --geojson: Path to GeoJSON file with Point, Polyline, or Polygon
@@ -296,7 +296,7 @@ def main():
         parser = argparse.ArgumentParser(description="Convert GeoJSON to DGGRID")
         parser.add_argument(
             "-t",
-            "--dggs_type",
+            "--dggal_type",
             choices=dggs_types,
             help="Select a DGGS type from the available options.",
         )
@@ -328,7 +328,7 @@ def main():
             debug=False,
         )
         args = parser.parse_args()
-        dggs_type = args.dggs_type
+        dggal_type = args.dggal_type
         resolution = args.resolution
         address_type = args.address_type
         geojson = args.geojson
@@ -354,7 +354,7 @@ def main():
                         # Create a Point geometry
                         point = Point(coordinates)
                         point_features_json = point_to_grid(
-                            dggrid_instance, dggs_type, resolution, address_type, point
+                            dggrid_instance, dggal_type, resolution, address_type, point
                         )
 
                         # Parse the GeoJSON string if it's returned as a string
@@ -371,7 +371,7 @@ def main():
                             )  # Create Point for each coordinate set
                             point_features_json = point_to_grid(
                                 dggrid_instance,
-                                dggs_type,
+                                dggal_type,
                                 resolution,
                                 address_type,
                                 point,
@@ -389,14 +389,14 @@ def main():
                     # Directly process LineString geometry
                     polyline = LineString(coordinates)
                     cells_gdf = polyline_to_grid(
-                        dggrid_instance, dggs_type, resolution, address_type, polyline
+                        dggrid_instance, dggal_type, resolution, address_type, polyline
                     )
                     all_cells.append(cells_gdf)
                 elif feature["geometry"]["type"] == "MultiLineString":
                     # Process each LineString in MultiLineString
                     multilines = shape(feature["geometry"])
                     cells_gdf = polyline_to_grid(
-                        dggrid_instance, dggs_type, resolution, address_type, multilines
+                        dggrid_instance, dggal_type, resolution, address_type, multilines
                     )
                     all_cells.append(cells_gdf)
 
@@ -414,7 +414,7 @@ def main():
 
                     # Process the polygon with interior rings
                     cells_gdf = polygon_to_grid(
-                        dggrid_instance, dggs_type, resolution, address_type, polygon
+                        dggrid_instance, dggal_type, resolution, address_type, polygon
                     )
                     all_cells.append(cells_gdf)
 
@@ -435,7 +435,7 @@ def main():
                         # Process the polygon with interior rings
                         cells_gdf = polygon_to_grid(
                             dggrid_instance,
-                            dggs_type,
+                            dggal_type,
                             resolution,
                             address_type,
                             polygon_with_holes,
@@ -443,7 +443,7 @@ def main():
                         all_cells.append(cells_gdf)
 
         # Merge all collected GeoDataFrames
-        geojson_path = f"geojson2dggrid_{dggs_type}_{resolution}_{address_type}.geojson"
+        geojson_path = f"geojson2dggrid_{dggal_type}_{resolution}_{address_type}.geojson"
 
         if geojson_features:
             with open(geojson_path, "w") as f:

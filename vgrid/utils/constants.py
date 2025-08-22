@@ -64,18 +64,17 @@ STATS_OPTIONS = [
             "variety",
         ]
         
-# DGGAL types and their default resolution ranges (min_res, max_res).
+# DGGAL types with their default resolution ranges (min_res, max_res) and class names.
 # You can adjust these bounds manually as needed.
- #### DGGAL
 DGGAL_TYPES = {
-    "gnosis": (0, 28),
-    "isea3h": (0, 33),
-    "isea9r": (0, 16),
-    "ivea3h": (0, 33),
-    "ivea9r": (0, 16),
-    "rtea3h": (0, 33),
-    "rtea9r": (0, 16),
-    "rhealpix": (0, 16),
+    "gnosis": {"min_res": 0, "max_res": 28, "class_name": "GNOSISGlobalGrid"},
+    "isea3h": {"min_res": 0, "max_res": 33, "class_name": "ISEA3H"},
+    "isea9r": {"min_res": 0, "max_res": 16, "class_name": "ISEA9R"},
+    "ivea3h": {"min_res": 0, "max_res": 33, "class_name": "IVEA3H"},
+    "ivea9r": {"min_res": 0, "max_res": 16, "class_name": "IVEA9R"},
+    "rtea3h": {"min_res": 0, "max_res": 33, "class_name": "RTEA3H"},
+    "rtea9r": {"min_res": 0, "max_res": 16, "class_name": "RTEA9R"},
+    "rhealpix": {"min_res": 0, "max_res": 16, "class_name": "rHEALPix"}
 }
 
 DGGS_TYPES = {
