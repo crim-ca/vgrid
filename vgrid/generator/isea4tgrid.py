@@ -24,8 +24,8 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
     from vgrid.utils.constants import ISEA4T_RES_ACCURACY_DICT
     isea4t_dggs = Eaggr(Model.ISEA4T)
-from vgrid.utils.constants import MAX_CELLS, ISEA4T_BASE_CELLS, OUTPUT_FORMATS, STRUCTURED_FORMATS
 
+from vgrid.utils.constants import MAX_CELLS, ISEA4T_BASE_CELLS, OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
 from vgrid.utils.geometry import  geodesic_dggs_to_geoseries, isea4t_cell_to_polygon
 from vgrid.utils.io import validate_isea4t_resolution, convert_to_output_format

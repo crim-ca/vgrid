@@ -15,11 +15,11 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.eaggr import Eaggr
     from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
-    from vgrid.dggs.eaggr.enums.model import Model
-    from vgrid.utils.constants import ISEA3H_RES_ACCURACY_DICT, ISEA4T_RES_ACCURACY_DICT, DGGAL_TYPES
+    from vgrid.dggs.eaggr.enums.model import Model    
     isea4t_dggs = Eaggr(Model.ISEA4T)
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
+from vgrid.utils.constants import ISEA3H_RES_ACCURACY_DICT, ISEA4T_RES_ACCURACY_DICT, DGGAL_TYPES
 from dggrid4py import DGGRIDv7
 from dggrid4py import tool
 dggrid_exec = tool.get_portable_executable(".")
