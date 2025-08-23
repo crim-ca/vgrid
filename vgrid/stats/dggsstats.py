@@ -25,7 +25,7 @@ def dggsinspect(minres: int, maxres: int) -> gpd.GeoDataFrame:
     Generate comprehensive inspection data for multiple DGGS types across a range of resolutions.
     
     This function calls the individual inspect functions for H3, S2, A5, rHEALPix, and ISEA4T
-    DGGS types and combines them into a single unique GeoDataFrame with a dggal_type column
+    DGGS types and combines them into a single unique GeoDataFrame with a dggs_type column
     to distinguish between different DGGS implementations.
     
     Args:
@@ -35,7 +35,7 @@ def dggsinspect(minres: int, maxres: int) -> gpd.GeoDataFrame:
     Returns:
         geopandas.GeoDataFrame: Combined DataFrame containing inspection data from all DGGS types
             with columns:
-            - dggal_type: Type of DGGS (h3, s2, a5, rhealpix, isea4t)
+            - dggs_type: Type of DGGS (h3, s2, a5, rhealpix, isea4t)
             - resolution: Resolution level
             - cell_id: Cell identifier (h3, s2, a5, rhealpix, isea4t)
             - geometry: Cell geometry
@@ -64,33 +64,33 @@ def dggsinspect(minres: int, maxres: int) -> gpd.GeoDataFrame:
     
     all_gdfs = []
     
-    for dggal_type, config in dggs_configs.items():
+    for dggs_type, config in dggs_configs.items():
         # Determine the valid resolution range for this DGGS type
         valid_min = max(minres, config['min_res'])
         valid_max = min(maxres, config['max_res'])
         
         if valid_min > valid_max:
-            print(f"Warning: No valid resolutions for {dggal_type} in range {minres}-{maxres}")
+            print(f"Warning: No valid resolutions for {dggs_type} in range {minres}-{maxres}")
             continue
         
-        print(f"Processing {dggal_type} for resolutions {valid_min}-{valid_max}")
+        print(f"Processing {dggs_type} for resolutions {valid_min}-{valid_max}")
         
         for res in range(valid_min, valid_max + 1):
             try:
                 # Call the specific inspect function
                 gdf = config['inspect_func'](res)
                 
-                # Add dggal_type column
-                gdf['dggal_type'] = dggal_type
+                # Add dggs_type column
+                gdf['dggs_type'] = dggs_type
                 
                 # Rename the cell ID column to a generic name
-                cell_id_col = dggal_type  # h3, s2, a5, rhealpix, isea4t
+                cell_id_col = dggs_type  # h3, s2, a5, rhealpix, isea4t
                 if cell_id_col in gdf.columns:
                     gdf = gdf.rename(columns={cell_id_col: 'cell_id'})
                 
                 # Ensure all expected columns exist, add NaN for missing ones
                 expected_columns = [
-                    'dggal_type', 'resolution', 'cell_id', 'geometry', 
+                    'dggs_type', 'resolution', 'cell_id', 'geometry', 
                     'cell_area', 'cell_perimeter', 'crossed', 'norm_area', 
                     'ipq', 'zsc', 'is_pentagon'
                 ]
@@ -109,7 +109,7 @@ def dggsinspect(minres: int, maxres: int) -> gpd.GeoDataFrame:
                 all_gdfs.append(gdf)
                 
             except Exception as e:
-                print(f"Error processing {dggal_type} at resolution {res}: {e}")
+                print(f"Error processing {dggs_type} at resolution {res}: {e}")
                 continue
     
     if not all_gdfs:
@@ -151,7 +151,7 @@ def dggsinspect_cli():
     try:
         result = dggsinspect(args.minres, args.maxres)
         print(f"Generated inspection data for {len(result)} cells across multiple DGGS types")
-        print(f"DGGS types included: {result['dggal_type'].unique()}")
+        print(f"DGGS types included: {result['dggs_type'].unique()}")
         print(f"Resolution range: {result['resolution'].min()}-{result['resolution'].max()}")
         
         # Generate output filename if not provided
@@ -168,58 +168,6 @@ def dggsinspect_cli():
     except Exception as e:
         print(f"Error: {e}")
         return None
-
-def dggstats(dggal_type: str) -> pd.DataFrame:
-    """
-    List resolution and reference area by calling `dgg <dggal_type> level <res>`.
-
-    Bounds default to the range from `DGGAL_TYPES[dggal_type]`.
-    Returns a DataFrame with columns: `resolution`, `area_m2`.
-    """
-    dggal_type_norm = dggal_type.strip().lower()
-    if dggal_type_norm not in DGGAL_TYPES:
-        raise ValueError(f"dggal_type must be one of {list(DGGAL_TYPES.keys())}")
-
-    min_res, max_res = DGGAL_TYPES[dggal_type_norm]
-    lo = default_min if minres is None else max(default_min, minres)
-    hi = default_max if maxres is None else min(default_max, maxres)
-    if lo > hi:
-        raise ValueError(
-            f"No valid resolutions in range [{minres}:{maxres}] within {DGGAL_TYPES[dggal_type_norm]}"
-        )
-
-    rows = []
-    for res in range(lo, hi + 1):
-        stdout = _run_dgg_level(dggal_type_norm, res)
-        area = _parse_reference_area(stdout or "")
-        rows.append({"resolution": res, "area_m2": area})
-
-    return pd.DataFrame(rows)
-
-
-def dggstats_cli():
-    """
-    CLI to print resolution and reference area via `dgg <dggal_type> level <res>`.
-    """
-    import argparse
-
-    parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument("pos_dggal_type", nargs="?", choices=DGGAL_TYPES.keys())
-    parser.add_argument("--minres", type=int, default=None)
-    parser.add_argument("--maxres", type=int, default=None)
-    parser.add_argument("-dggs", "--dggs", dest="dggal_type", choices=DGGAL_TYPES.keys())
-    args, _ = parser.parse_known_args()
-
-    dggal_type = args.pos_dggal_type or args.dggal_type
-    if dggal_type is None:
-        raise SystemExit("Error: dggal_type is required. Usage: dggstats <dggal_type> [--minres N --maxres M]")
-
-    df = dggstats(dggal_type, minres=args.minres, maxres=args.maxres)
-
-    print("resolution,area_m2")
-    for _, row in df.iterrows():
-        val = "" if row["area_m2"] is None else f"{row['area_m2']}"
-        print(f"{int(row['resolution'])},{val}")
 
 if __name__ == "__main__":
     dggsinspect_cli()

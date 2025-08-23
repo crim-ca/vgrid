@@ -193,7 +193,7 @@ def polygon2dggal(
     # Convert bounds from (minx, miny, maxx, maxy) to (min_lat, min_lon, max_lat, max_lon)
     bounds = feature.bounds  # (minx, miny, maxx, maxy) where x=lon, y=lat
     bbox = (bounds[1], bounds[0], bounds[3], bounds[2])  # (min_lat, min_lon, max_lat, max_lon)
-    gdf = dggalgrid(dggal_type, resolution,  bbox=bbox, compact=compact, output_format="gpd")
+    gdf = dggalgrid(dggal_type, resolution,  bbox=bbox, compact=False, output_format="gpd")
     # Apply predicate locally; default to intersects
     if predicate:
         try:
@@ -210,7 +210,8 @@ def polygon2dggal(
             selected = selected.assign(**feature_properties)
         except Exception:
             pass    
-    
+    if compact:
+        selected = dggalcompact(dggal_type, selected, output_format="gpd")
     return selected
 
 

@@ -62,10 +62,8 @@ def dggalgrid(
         else:
             print("Invalid bounding box coordinates, using whole world", file=sys.stderr)
             geo_extent = wholeWorld
-    
     # Call listZones to get all zones at the specified resolution
     zones = dggrs.listZones(resolution, geo_extent)
-    
     # Check if zones is None or empty before compacting
     if zones is None or len(zones) == 0:
         print("No zones found", file=sys.stderr)

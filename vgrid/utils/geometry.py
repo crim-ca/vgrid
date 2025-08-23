@@ -13,6 +13,11 @@ from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
 from vgrid.dggs.eaggr.eaggr import Eaggr
 from vgrid.dggs.eaggr.enums.model import Model
 from vgrid.utils.antimeridian import fix_polygon
+from a5.core.cell_info import get_num_cells, cell_area
+from vgrid.utils.constants import AUTHALIC_AREA
+import math
+from vgrid.utils.io import validate_dggal_resolution
+from vgrid.dggs.easedggs.constants import levels_specs
 
 isea4t_dggs = Eaggr(Model.ISEA4T)
 isea3h_dggs = Eaggr(Model.ISEA3H)

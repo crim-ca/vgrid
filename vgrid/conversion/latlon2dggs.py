@@ -19,11 +19,11 @@ from vgrid.utils.constants import ISEA3H_RES_ACCURACY_DICT, ISEA4T_RES_ACCURACY_
 isea4t_dggs = Eaggr(Model.ISEA4T)
 isea3h_dggs = Eaggr(Model.ISEA3H)
 
-if platform.system() == "Linux":
-    from vgrid.dggs.healpy_helper import _latlon2cellid
-    from vgrid.dggs.dggrid4py import DGGRIDv7, dggs_types
-    import geopandas as gpd
-    from vgrid.dggs.dggrid4py.dggrid_runner import output_address_types
+# from vgrid.dggs.healpy_helper import _latlon2cellid
+from vgrid.dggs.dggrid4py import DGGRIDv7, dggs_types
+import geopandas as gpd
+from vgrid.dggs.dggrid4py.dggrid_runner import output_address_types
+from dggrid4py import tool
 
 from shapely import Point
 from vgrid.utils.io import  (
@@ -137,48 +137,48 @@ def latlon2a5_cli():
     a5_hex = latlon2a5(lat, lon, res)
     print(a5_hex)
 
-def latlon2healpix(lat, lon, res=9):
-    """
-    Convert latitude and longitude to HEALPix cell ID.
+# def latlon2healpix(lat, lon, res=9):
+#     """
+#     Convert latitude and longitude to HEALPix cell ID.
     
-    Args:
-        lat (float): Latitude in decimal degrees
-        lon (float): Longitude in decimal degrees  
-        res (int): Resolution/order [0..29] (0=12 pixels, 1=48 pixels, etc.)
+#     Args:
+#         lat (float): Latitude in decimal degrees
+#         lon (float): Longitude in decimal degrees  
+#         res (int): Resolution/order [0..29] (0=12 pixels, 1=48 pixels, etc.)
     
-    Returns:
-        int: HEALPix cell ID
-    """
-    if platform.system() != "Linux":
-        raise RuntimeError("HEALPix is only supported on Linux systems")
+#     Returns:
+#         int: HEALPix cell ID
+#     """
+#     if platform.system() != "Linux":
+#         raise RuntimeError("HEALPix is only supported on Linux systems")
     
-    res = validate_healpix_resolution(res)
+#     res = validate_healpix_resolution(res)
     
-    # Calculate nside from resolution order
-    nside = 2 ** res
-    healpix_id = _latlon2cellid(lat, lon, nside)
-    return healpix_id
+#     # Calculate nside from resolution order
+#     nside = 2 ** res
+#     healpix_id = _latlon2cellid(lat, lon, nside)
+#     return healpix_id
 
-def latlon2healpix_cli():
-    """
-    Command-line interface for latlon2healpix.
-    """
-    parser = argparse.ArgumentParser(
-        description="Convert Lat, Long to HEALPix ID at a specific resolution [0..29]. \
-                                     Usage: latlon2healpix <lat> <lon> <res> [0..29]. \
-                                     Ex: latlon2healpix 10.775275567242561 106.70679737574993 9"
-    )
-    parser.add_argument("lat", type=float, help="Input Latitude")
-    parser.add_argument("lon", type=float, help="Input Longitude")
-    parser.add_argument("res", type=int, help="Input Resolution [0..29]")
-    args = parser.parse_args()
+# def latlon2healpix_cli():
+#     """
+#     Command-line interface for latlon2healpix.
+#     """
+#     parser = argparse.ArgumentParser(
+#         description="Convert Lat, Long to HEALPix ID at a specific resolution [0..29]. \
+#                                      Usage: latlon2healpix <lat> <lon> <res> [0..29]. \
+#                                      Ex: latlon2healpix 10.775275567242561 106.70679737574993 9"
+#     )
+#     parser.add_argument("lat", type=float, help="Input Latitude")
+#     parser.add_argument("lon", type=float, help="Input Longitude")
+#     parser.add_argument("res", type=int, help="Input Resolution [0..29]")
+#     args = parser.parse_args()
 
-    res = args.res
-    lat = args.lat
-    lon = args.lon
+#     res = args.res
+#     lat = args.lat
+#     lon = args.lon
 
-    healpix_id = latlon2healpix(lat, lon, res)
-    print(healpix_id)
+#     healpix_id = latlon2healpix(lat, lon, res)
+#     print(healpix_id)
   
 
 def latlon2rhealpix(lat, lon, res=14):
@@ -275,37 +275,37 @@ def latlon2isea3h_cli():
     print(isea3h_id)
 
 
-def latlon2dggrid(lat, lon, dggs_type, res, address_type="SEQNUM"):
-    if platform.system() == "Linux":
-        dggrid_instance = DGGRIDv7(
-            executable="/usr/local/bin/dggrid",
-            working_dir=".",
-            capture_logs=False,
-            silent=True,
-            tmp_geo_out_legacy=False,
-            debug=False,
-        )
-        point = Point(lon, lat)
-        geodf_points_wgs84 = gpd.GeoDataFrame([{"geometry": point}], crs="EPSG:4326")
-        dggrid_cell = dggrid_instance.cells_for_geo_points(
-            geodf_points_wgs84=geodf_points_wgs84,
-            cell_ids_only=True,
-            dggs_type=dggs_type,
-            resolution=res,
-        )
-        seqnum = dggrid_cell.loc[0, "seqnums"]
-        address_type_transform = dggrid_instance.address_transform(
-            [seqnum],
-            dggs_type=dggs_type,
-            resolution=res,
-            mixed_aperture_level=None,
-            input_address_type="SEQNUM",
-            output_address_type=address_type,
-        )
-        # cell_id_api = {f'{dggs_type}_{res}_{address_type_transform.columns[1]}': address_type_transform.loc[0,address_type]}
-        dggrid_cell_id = address_type_transform.loc[0, address_type]
-        return dggrid_cell_id
-        # return address_type_transform
+def latlon2dggrid(dggrid_instance,dggs_type,lat, lon, res, address_type="SEQNUM"):
+    # if platform.system() == "Linux":
+    #     dggrid_instance = DGGRIDv7(
+    #         executable="/usr/local/bin/dggrid",
+    #         working_dir=".",
+    #         capture_logs=False,
+    #         silent=True,
+    #         tmp_geo_out_legacy=False,
+    #         debug=False,
+    #     )
+    point = Point(lon, lat)
+    geodf_points_wgs84 = gpd.GeoDataFrame([{"geometry": point}], crs="EPSG:4326")
+    dggrid_cell = dggrid_instance.cells_for_geo_points(
+        geodf_points_wgs84=geodf_points_wgs84,
+        cell_ids_only=True,
+        dggs_type=dggs_type,
+        resolution=res,
+    )
+    seqnum = dggrid_cell.loc[0, "seqnums"]
+    address_type_transform = dggrid_instance.address_transform(
+        [seqnum],
+        dggs_type=dggs_type,
+        resolution=res,
+        mixed_aperture_level=None,
+        input_address_type="SEQNUM",
+        output_address_type=address_type,
+    )
+    # cell_id_api = {f'{dggs_type}_{res}_{address_type_transform.columns[1]}': address_type_transform.loc[0,address_type]}
+    dggrid_cell_id = address_type_transform.loc[0, address_type]
+    return dggrid_cell_id
+    # return address_type_transform
 
 
 def latlon2dggrid_cli():
@@ -332,12 +332,13 @@ def latlon2dggrid_cli():
         nargs="?",  # This makes the argument optional
         help="Select an output address type from the available options.",
     )
-
     args = parser.parse_args()
     dggs_type = args.dggs_type
     res = args.res
     address_type = args.address_type
-    dggrid_cell_id = latlon2dggrid(args.lat, args.lon, dggs_type, res, address_type)
+    dggrid_exec = tool.get_portable_executable(".")
+    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
+    dggrid_cell_id = latlon2dggrid(dggrid_instance, dggs_type, args.lat, args.lon,res, address_type)
     print(dggrid_cell_id)
 
 
