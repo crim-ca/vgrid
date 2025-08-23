@@ -75,7 +75,7 @@ def raster2geohash(raster_path, resolution=None, output_format="gpd"):
     if resolution is None:
         cell_size, resolution = get_nearest_geohash_resolution(raster_path)
         print(f"Cell size: {cell_size} m2")
-        print(f"Nearest geohash resolution determined: {resolution}")
+        print(f"Nearest Geohash resolution determined: {resolution}")
     else:
         resolution = validate_geohash_resolution(resolution)
 

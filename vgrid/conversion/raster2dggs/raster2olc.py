@@ -58,7 +58,7 @@ def raster2olc(raster_path, resolution=None, output_format="gpd"):
     if resolution is None:
         cell_size, resolution = get_nearest_olc_resolution(raster_path)
         print(f"Cell size: {cell_size} m2")
-        print(f"Nearest olc resolution determined: {resolution}")
+        print(f"Nearest OLC resolution determined: {resolution}")
     else:
         resolution = validate_olc_resolution(resolution)
     # Open the raster file to get metadata and data

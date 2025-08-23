@@ -71,7 +71,7 @@ def raster2dggal(raster_path, dggs_type: str, resolution: int | None = None, out
     if resolution is None:
         cell_size, resolution = get_nearest_dggal_resolution(raster_path, dggs_type)
         print(f"Cell size: {cell_size} m2")
-        print(f"Nearest {dggs_type} resolution determined: {resolution}")
+        print(f"Nearest {dggs_type.upper()} resolution determined: {resolution}")
     else:
         resolution = validate_dggal_resolution(dggs_type, resolution)
 
