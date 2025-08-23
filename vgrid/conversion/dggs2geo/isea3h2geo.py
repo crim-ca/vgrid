@@ -1,13 +1,12 @@
 import json, argparse
 from shapely.geometry import mapping
-
-from vgrid.dggs.eaggr.eaggr import Eaggr
-from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-from vgrid.dggs.eaggr.enums.model import Model
-from vgrid.utils.constants import ISEA3H_ACCURACY_RES_DICT
-isea3h_dggs = Eaggr(Model.ISEA3H)
-
-
+import platform
+if platform.system() == "Windows":
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.enums.model import Model
+    from vgrid.utils.constants import ISEA3H_ACCURACY_RES_DICT
+    isea3h_dggs = Eaggr(Model.ISEA3H)
 
 from vgrid.utils.geometry import isea3h_cell_to_polygon
 from pyproj import Geod
@@ -49,8 +48,11 @@ def isea3h2geo_cli():
         help="Input ISEA3H cell ID(s), e.g., isea3h2geo 1327916769,-55086 ...",
     )
     args = parser.parse_args()
-    polys = isea3h2geo(args.isea3h)
-    return polys
+    if platform.system() == "Windows":
+        polys = isea3h2geo(args.isea3h)
+        return polys
+    else:
+        print("ISEA3H is only supported on Windows systems")
 
 
 def isea3h2geojson(isea3h_ids):
@@ -119,5 +121,8 @@ def isea3h2geojson_cli():
         help="Input ISEA3H cell ID(s), e.g., isea3h2geojson 1327916769,-55086 ...",
     )
     args = parser.parse_args()
-    geojson_data = json.dumps(isea3h2geojson(args.isea3h))
-    print(geojson_data)
+    if platform.system() == "Windows":
+        geojson_data = json.dumps(isea3h2geojson(args.isea3h))
+        print(geojson_data)
+    else:
+        print("ISEA3H is only supported on Windows systems")

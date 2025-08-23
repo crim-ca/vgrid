@@ -16,11 +16,12 @@ Dependencies: geopandas, pandas, shapely, vgrid.dggs.eaggr, vgrid DGGS.
 import os
 import argparse
 import geopandas as gpd
-
-from vgrid.dggs.eaggr.eaggr import Eaggr
-from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-from vgrid.dggs.eaggr.enums.model import Model
-isea4t_dggs = Eaggr(Model.ISEA4T)
+import platform
+if platform.system() == "Windows":
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.enums.model import Model
+    isea4t_dggs = Eaggr(Model.ISEA4T)
 
 from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
@@ -227,11 +228,14 @@ def isea4texpand_cli():
     resolution = args.resolution
     cellid = args.cellid
     output_format = args.output_format
-    result = isea4texpand(
-        input_data,
-        resolution,
-        isea4t_id=cellid,
-        output_format=output_format,
-    )
-    if output_format in STRUCTURED_FORMATS:
-        print(result)
+    if platform.system() == "Windows":
+        result = isea4texpand(
+            input_data,
+            resolution,
+            isea4t_id=cellid,
+            output_format=output_format,
+        )
+        if output_format in STRUCTURED_FORMATS:
+            print(result)
+    else:
+        print("ISEA4T is only supported on Windows systems")

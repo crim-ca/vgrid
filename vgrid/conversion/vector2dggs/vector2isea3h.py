@@ -14,28 +14,30 @@ from vgrid.utils.io import (
     process_input_data_vector,
     convert_to_output_format,
 )
+import platform
+if platform.system() == "Windows":
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.enums.model import Model
+    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+    from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
+    from vgrid.stats.isea3hstats import isea3h_metrics
+    from vgrid.utils.constants import (
+        ISEA3H_RES_ACCURACY_DICT,
+        ISEA3H_ACCURACY_RES_DICT,
+    )
+    isea3h_dggs = Eaggr(Model.ISEA3H)
 
-from vgrid.dggs.eaggr.eaggr import Eaggr
-from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-from vgrid.dggs.eaggr.enums.model import Model
-from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
-from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
-from vgrid.stats.isea3hstats import isea3h_metrics
-from vgrid.utils.constants import (
-    ISEA3H_RES_ACCURACY_DICT,
-    ISEA3H_ACCURACY_RES_DICT,
-)
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.generator.isea3hgrid import (
     get_isea3h_children_cells_within_bbox,
 )
 from vgrid.conversion.dggscompact.isea3hcompact import isea3h_compact
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries, isea3h_cell_to_polygon
-isea3h_dggs = Eaggr(Model.ISEA3H)
 
 
 def point2isea3h(
-    resolution,
+    resolution, 
     point,
     feature_properties=None,
     predicate=None,
@@ -569,22 +571,25 @@ def vector2isea3h_cli():
     
     args.resolution = validate_isea3h_resolution(args.resolution)           
     data = args.input
-    try:
-        result = vector2isea3h(
-            data,
-            args.resolution,
-            predicate=args.predicate,
-            compact=args.compact,
-            topology=args.topology,
-            output_format=args.output_format,
-            include_properties=args.include_properties,
-        )
-        if args.output_format in STRUCTURED_FORMATS:
-            print(result)
-        # For file outputs, the utility prints the saved path
-    except Exception as e:
-        print(f"Error: {str(e)}", file=sys.stderr)
-        sys.exit(1)
+    if platform.system() == "Windows":
+        try:
+            result = vector2isea3h(
+                data,
+                args.resolution,
+                predicate=args.predicate,
+                compact=args.compact,
+                topology=args.topology,
+                output_format=args.output_format,
+                include_properties=args.include_properties,
+            )
+            if args.output_format in STRUCTURED_FORMATS:
+                print(result)
+            # For file outputs, the utility prints the saved path
+        except Exception as e:
+                print(f"Error: {str(e)}", file=sys.stderr)
+                sys.exit(1)
+    else:
+        print("ISEA3H is only supported on Windows systems")
 
 
 if __name__ == "__main__":

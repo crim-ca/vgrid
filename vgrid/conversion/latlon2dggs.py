@@ -10,13 +10,20 @@ from vgrid.dggs.gars.garsgrid import GARSGrid
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 
-from vgrid.dggs.eaggr.eaggr import Eaggr
-from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
-from vgrid.dggs.eaggr.enums.model import Model
-from vgrid.utils.constants import ISEA3H_RES_ACCURACY_DICT, ISEA4T_RES_ACCURACY_DICT, DGGAL_TYPES
-isea4t_dggs = Eaggr(Model.ISEA4T)
-isea3h_dggs = Eaggr(Model.ISEA3H)
+import platform
+if platform.system() == "Windows":
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
+    from vgrid.dggs.eaggr.enums.model import Model
+    from vgrid.utils.constants import ISEA3H_RES_ACCURACY_DICT, ISEA4T_RES_ACCURACY_DICT, DGGAL_TYPES
+    isea4t_dggs = Eaggr(Model.ISEA4T)
+    isea3h_dggs = Eaggr(Model.ISEA3H)
+
+from dggrid4py import DGGRIDv7
+from dggrid4py import tool
+dggrid_exec = tool.get_portable_executable(".")
+dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
 
 # from vgrid.dggs.healpy_helper import _latlon2cellid
 import geopandas as gpd
@@ -237,9 +244,11 @@ def latlon2isea4t_cli():
     res = args.res
     lat = args.lat
     lon = args.lon
-
-    isea4t_id = latlon2isea4t(lat, lon, res)
-    print(isea4t_id)
+    if platform.system() == "Windows":  
+        isea4t_id = latlon2isea4t(lat, lon, res)
+        print(isea4t_id)
+    else:
+        print("ISEA4T is only supported on Windows systems")
 
 
 def latlon2isea3h(lat, lon, res=27):
@@ -268,9 +277,11 @@ def latlon2isea3h_cli():
     res = args.res
     lat = args.lat
     lon = args.lon
-
-    isea3h_id = latlon2isea3h(lat, lon, res)
-    print(isea3h_id)
+    if platform.system() == "Windows":
+        isea3h_id = latlon2isea3h(lat, lon, res)
+        print(isea3h_id)
+    else:
+        print("ISEA3H is only supported on Windows systems")
 
 
 def latlon2dggrid(dggrid_instance,dggs_type,lat, lon, res, address_type="SEQNUM"):
