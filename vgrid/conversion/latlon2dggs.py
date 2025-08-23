@@ -9,7 +9,6 @@ pydggal_setup(app)
 from vgrid.dggs.gars.garsgrid import GARSGrid
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
-import platform
 
 from vgrid.dggs.eaggr.eaggr import Eaggr
 from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
@@ -20,10 +19,9 @@ isea4t_dggs = Eaggr(Model.ISEA4T)
 isea3h_dggs = Eaggr(Model.ISEA3H)
 
 # from vgrid.dggs.healpy_helper import _latlon2cellid
-from vgrid.dggs.dggrid4py import DGGRIDv7, dggs_types
 import geopandas as gpd
-from vgrid.dggs.dggrid4py.dggrid_runner import output_address_types
-from dggrid4py import tool
+from dggrid4py.dggrid_runner import output_address_types
+from dggrid4py import tool,DGGRIDv7, dggs_types
 
 from shapely import Point
 from vgrid.utils.io import  (
