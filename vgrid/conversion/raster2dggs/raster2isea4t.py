@@ -45,15 +45,17 @@ from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
 
 from vgrid.utils.io import validate_isea4t_resolution, convert_to_output_format
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES, MIN_CELL_AREA
-
-from vgrid.dggs.eaggr.eaggr import Eaggr
-from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-from vgrid.dggs.eaggr.enums.model import Model
-from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
 from pyproj import datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
-isea4t_dggs = Eaggr(Model.ISEA4T)
+
+import platform
+if platform.system() == "Windows":
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.enums.model import Model
+    from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
+    isea4t_dggs = Eaggr(Model.ISEA4T)
 
 # Optional imports for additional output formats
 import geopandas as gpd
@@ -189,9 +191,12 @@ def raster2isea4t_cli():
         print(f"Error: The file {raster} does not exist.")
         return
 
-    result = raster2isea4t(raster, resolution, output_format)
-    if output_format in STRUCTURED_FORMATS:
-        print(result)
+    if platform.system() == "Windows":
+        result = raster2isea4t(raster, resolution, output_format)
+        if output_format in STRUCTURED_FORMATS:
+            print(result)
+    else:
+        print("ISEA4T is only supported on Windows systems")
 
 if __name__ == "__main__":
     raster2isea4t_cli()

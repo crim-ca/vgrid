@@ -16,12 +16,14 @@ from shapely.ops import unary_union
 from tqdm import tqdm
 from shapely.geometry import box, shape
 import geopandas as gpd
-from vgrid.dggs.eaggr.eaggr import Eaggr
-from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-from vgrid.dggs.eaggr.enums.model import Model
-from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
-from vgrid.utils.constants import ISEA4T_RES_ACCURACY_DICT
-isea4t_dggs = Eaggr(Model.ISEA4T)
+import platform
+if platform.system() == "Windows":
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.enums.model import Model
+    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+    from vgrid.utils.constants import ISEA4T_RES_ACCURACY_DICT
+    isea4t_dggs = Eaggr(Model.ISEA4T)
 from vgrid.utils.constants import MAX_CELLS, ISEA4T_BASE_CELLS, OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
@@ -213,15 +215,16 @@ def isea4tgrid_cli():
     args = parser.parse_args()
     resolution = args.resolution
     bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
-    
-    try:
-        result = isea4tgrid(resolution, bbox, args.output_format)
-        if args.output_format in STRUCTURED_FORMATS:
-            print(result)
-    except ValueError as e:
-        print(f"Error: {str(e)}")
-        return
-
+    if platform.system() == "Windows":
+        try:
+            result = isea4tgrid(resolution, bbox, args.output_format)
+            if args.output_format in STRUCTURED_FORMATS:
+                print(result)
+        except ValueError as e:
+            print(f"Error: {str(e)}")
+            return
+    else:
+        print("ISEA4T is only supported on Windows systems")
 
 if __name__ == "__main__":
     isea4tgrid_cli()

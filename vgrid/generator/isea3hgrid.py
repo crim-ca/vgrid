@@ -3,20 +3,20 @@ ISEA3H DGGS Grid Generator Module
 """
 
 import argparse
-import json
 import geopandas as gpd
 from shapely.geometry import box
 from tqdm import tqdm
-
-from vgrid.dggs.eaggr.eaggr import Eaggr
-from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-from vgrid.dggs.eaggr.enums.model import Model
-from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
-isea3h_dggs = Eaggr(Model.ISEA3H)
+import platform
+if platform.system() == "Windows":
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.enums.model import Model
+    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+    isea3h_dggs = Eaggr(Model.ISEA3H)
 
 from vgrid.utils.geometry import isea3h_cell_to_polygon, geodesic_dggs_to_geoseries
 from vgrid.utils.io import validate_isea3h_resolution, convert_to_output_format   
-
+        
 from vgrid.utils.constants import (
     ISEA3H_ACCURACY_RES_DICT,
     ISEA3H_RES_ACCURACY_DICT,
@@ -214,14 +214,17 @@ def isea3hgrid_cli():
     )
     args = parser.parse_args()
     resolution = args.resolution
-    bbox = args.bbox if args.bbox else [-180, -90, 180, 90]
-    try:
-        result = isea3hgrid(resolution, bbox, args.output_format)
-        if args.output_format in STRUCTURED_FORMATS:
-            print(result)
-    except ValueError as e:
-        print(f"Error: {str(e)}")
-        return
+    bbox = args.bbox if args.bbox else [-180, -90, 180, 90] 
+    if platform.system() == "Windows":
+        try:
+            result = isea3hgrid(resolution, bbox, args.output_format)
+            if args.output_format in STRUCTURED_FORMATS:
+                print(result)
+        except ValueError as e:
+            print(f"Error: {str(e)}")
+            return
+    else:
+        print("ISEA3H is only supported on Windows systems")
 
 
 if __name__ == "__main__":

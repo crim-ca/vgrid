@@ -6,18 +6,21 @@ from tqdm import tqdm
 from shapely.geometry import box
 from vgrid.utils.geometry import check_predicate, shortest_point_distance, shortest_polyline_distance, shortest_polygon_distance
 from vgrid.utils.io import validate_isea4t_resolution, process_input_data_vector, convert_to_output_format
-from vgrid.dggs.eaggr.eaggr import Eaggr
-from vgrid.dggs.eaggr.enums.model import Model
-from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
-from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
-from vgrid.generator.isea4tgrid import get_isea4t_children_cells_within_bbox
-from vgrid.utils.constants import ISEA4T_RES_ACCURACY_DICT
-from vgrid.utils.geometry import geodesic_dggs_to_geoseries
-from vgrid.conversion.dggscompact.isea4tcompact import isea4t_compact
-from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
-from vgrid.stats.isea4tstats import isea4t_metrics
-isea4t_dggs = Eaggr(Model.ISEA4T)
+import platform
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
+
+if platform.system() == "Windows":
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.enums.model import Model
+    from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
+    from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
+    from vgrid.generator.isea4tgrid import get_isea4t_children_cells_within_bbox
+    from vgrid.utils.constants import ISEA4T_RES_ACCURACY_DICT
+    from vgrid.utils.geometry import geodesic_dggs_to_geoseries
+    from vgrid.conversion.dggscompact.isea4tcompact import isea4t_compact
+    from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
+    from vgrid.stats.isea4tstats import isea4t_metrics
+    isea4t_dggs = Eaggr(Model.ISEA4T)
 
 
 def point2isea4t(
@@ -453,22 +456,23 @@ def vector2isea4t_cli():
     # Allow running on all platforms
     args.resolution = validate_isea4t_resolution(args.resolution)
     data = args.input
-    try:
-        result = vector2isea4t(
-            data,
-            args.resolution,
-            predicate=args.predicate,
-            compact=args.compact,
-            topology=args.topology,
-            output_format=args.output_format,
-            include_properties=args.include_properties,
-        )
-        if args.output_format in STRUCTURED_FORMATS:
-            print(result)
-        # For file outputs, the utility prints the saved path
-    except Exception as e:
-        print(f"Error: {str(e)}", file=sys.stderr)
-        sys.exit(1)
+    if platform.system() == "Windows":
+        try:
+            result = vector2isea4t(
+                data,
+                args.resolution,
+                predicate=args.predicate,
+                compact=args.compact,
+                topology=args.topology,
+                output_format=args.output_format,
+                include_properties=args.include_properties,
+            )
+            if args.output_format in STRUCTURED_FORMATS:
+                print(result)
+            # For file outputs, the utility prints the saved path
+        except Exception as e:
+            print(f"Error: {str(e)}", file=sys.stderr)
+            sys.exit(1)
 
 
 if __name__ == "__main__":

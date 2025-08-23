@@ -17,12 +17,13 @@ import os
 import argparse
 import geopandas as gpd
 from collections import defaultdict
-
-from vgrid.dggs.eaggr.eaggr import Eaggr
-from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-from vgrid.dggs.eaggr.enums.model import Model
-from vgrid.utils.constants import ISEA3H_ACCURACY_RES_DICT
-isea3h_dggs = Eaggr(Model.ISEA3H)
+import platform
+if platform.system() == "Windows":
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.enums.model import Model
+    from vgrid.utils.constants import ISEA3H_ACCURACY_RES_DICT
+    isea3h_dggs = Eaggr(Model.ISEA3H)
 
 from vgrid.conversion.dggs2geo.isea3h2geo import isea3h2geo
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries, isea3h_cell_to_polygon
@@ -346,34 +347,36 @@ def isea3hexpand_cli():
     resolution = args.resolution
     cellid = args.cellid
     output_format = args.output_format
-    
-    result = isea3hexpand(
-        input_data,
-        resolution,
-        isea3h_id=cellid,
-        output_format=output_format,
-    )
-    
-    if output_format is None:
-        print(result)
-    elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
-        if isinstance(input_data, str):
-            base = os.path.splitext(os.path.basename(input_data))[0]
-            ext_map = {
-                "csv": ".csv",
-                "geojson": ".geojson",
-                "geojson_dict": ".geojson",
-                "shapefile": ".shp",
-                "gpkg": ".gpkg",
-                "parquet": ".parquet",
-                "geoparquet": ".parquet",
-            }
-            ext = ext_map.get(output_format, "")
-            output = f"{base}_isea3h_expanded{ext}"
+    if platform.system() == "Windows":
+        result = isea3hexpand(
+            input_data,
+            resolution,
+            isea3h_id=cellid,
+            output_format=output_format,
+        )
+        
+        if output_format is None:
+            print(result)
+        elif output_format in ["csv", "geojson", "geojson_dict", "shapefile", "gpkg", "geoparquet", "parquet"]:
+            if isinstance(input_data, str):
+                base = os.path.splitext(os.path.basename(input_data))[0]
+                ext_map = {
+                    "csv": ".csv",
+                    "geojson": ".geojson",
+                    "geojson_dict": ".geojson",
+                    "shapefile": ".shp",
+                    "gpkg": ".gpkg",
+                    "parquet": ".parquet",
+                    "geoparquet": ".parquet",
+                }
+                ext = ext_map.get(output_format, "")
+                output = f"{base}_isea3h_expanded{ext}"
+            else:
+                output = f"isea3h_expanded{ext_map.get(output_format, '')}"
+            print(f"Output written to {output}")
+        elif output_format in ["gpd", "geopandas"]:
+            print(result)
         else:
-            output = f"isea3h_expanded{ext_map.get(output_format, '')}"
-        print(f"Output written to {output}")
-    elif output_format in ["gpd", "geopandas"]:
-        print(result)
+            print("ISEA3H expand completed.") 
     else:
-        print("ISEA3H expand completed.") 
+        print("ISEA3H is only supported on Windows systems")

@@ -1,11 +1,12 @@
 import json
 import argparse
-
-from vgrid.dggs.eaggr.eaggr import Eaggr
-from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
-from vgrid.dggs.eaggr.enums.model import Model
-from vgrid.utils.geometry import fix_isea4t_antimeridian_cells
-isea4t_dggs = Eaggr(Model.ISEA4T)
+import platform
+if platform.system() == "Windows":
+    from vgrid.dggs.eaggr.eaggr import Eaggr
+    from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
+    from vgrid.dggs.eaggr.enums.model import Model
+    from vgrid.utils.geometry import fix_isea4t_antimeridian_cells
+    isea4t_dggs = Eaggr(Model.ISEA4T)
 
 from vgrid.utils.geometry import isea4t_cell_to_polygon, geodesic_dggs_to_feature
 from vgrid.utils.antimeridian import fix_polygon
@@ -56,8 +57,11 @@ def isea4t2geo_cli():
         help="Input isea4t code(s), e.g., isea4t2geo 131023133313201333311333 ...",
     )
     args = parser.parse_args()
-    polys = isea4t2geo(args.isea4t)
-    return polys
+    if platform.system() == "Windows":
+        polys = isea4t2geo(args.isea4t)
+        return polys
+    else:
+        print("ISEA4T is only supported on Windows systems")
 
 
 def isea4t2geojson(isea4t_ids):
@@ -91,5 +95,8 @@ def isea4t2geojson_cli():
         help="Input isea4t code(s), e.g., isea4t2geojson 131023133313201333311333 ...",
     )
     args = parser.parse_args()
-    geojson_data = json.dumps(isea4t2geojson(args.isea4t))
-    print(geojson_data)
+    if platform.system() == "Windows":
+        geojson_data = json.dumps(isea4t2geojson(args.isea4t))
+        print(geojson_data)
+    else:
+        print("ISEA4T is only supported on Windows systems")

@@ -13,11 +13,6 @@ from vgrid.utils.constants import AUTHALIC_AREA, DGGS_TYPES, VMIN_HEX, VMAX_HEX,
 from vgrid.generator.isea3hgrid import isea3hgrid
 from vgrid.utils.geometry import check_crossing_geom
 
-from vgrid.dggs.eaggr.eaggr import Eaggr
-from vgrid.dggs.eaggr.enums.model import Model
-isea3h_dggs = Eaggr(Model.ISEA3H)
-
-
 def isea3h_metrics(res, unit: str = "m"):
     """
     Calculate metrics for ISEA3H DGGS cells at a given resolution.
