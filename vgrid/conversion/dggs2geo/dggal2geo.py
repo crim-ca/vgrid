@@ -12,106 +12,114 @@ Notes:
 
 import argparse
 import json
-import shutil
-import subprocess
-import sys
-from shapely.geometry import shape
-from vgrid.utils.geometry import dggal_to_feature
-
+# Try to import dggal library, handle gracefully if import fails
+from dggal import *
+app = Application(appGlobals=globals())
+pydggal_setup(app)
+   
+from vgrid.utils.geometry import geodesic_dggs_to_feature
 from vgrid.utils.constants import DGGAL_TYPES
+from vgrid.utils.geometry import dggal_to_geo
+from vgrid.utils.io import validate_dggal_type
 
-
-def dggal2geojson(dggs_type: str, zone_id: str) -> dict | None:
-    """
-    Return a GeoJSON FeatureCollection for the given DGGAL ZoneID(s) by
-    delegating directly to the external `dgg` CLI:
-
-      dgg <dggs_type> geom <ZoneID>
-
-    The CLI is expected to emit a GeoJSON FeatureCollection on stdout.
-    """
-    dggs_type_norm = str(dggs_type).strip().lower()
-    if dggs_type_norm not in DGGAL_TYPES:
-        raise ValueError(f"dggs_type must be one of {list(DGGAL_TYPES.keys())}")
-
-    dgg_exe = shutil.which("dgg")
-    if dgg_exe is None:
-        print(
-            "Error: `dgg` command not found. Please ensure the `dggal` package is installed and `dgg` is on PATH.",
-            file=sys.stderr,
-        )
-        return None
-
-    cmd = [dgg_exe, dggs_type_norm, "geom", str(zone_id).strip()]
-    try:
-        completed = subprocess.run(cmd, check=True, capture_output=True, text=True)
-        stdout = completed.stdout
-        if not stdout:
-            return {"type": "FeatureCollection", "features": []}
-        data = json.loads(stdout)
-        # Normalize to FeatureCollection
-        if isinstance(data, dict) and data.get("type") == "FeatureCollection":
-            features = data.get("features") or []
-        elif isinstance(data, dict) and data.get("type") == "Feature":
-            features = [data]
-        else:
-            features = []    
-
-        return {"type": "FeatureCollection", "features": features}
-    except Exception as exc:
-        print(f"Failed to run {' '.join(cmd)}: {exc}", file=sys.stderr)
-        return None
-
-
-def dggal2geo(dggs_type: str, zone_id: str, res: int | None = None):
-    """
-    Return Shapely geometry or list of geometries for the given DGGAL ZoneID(s).
-
-    If `res` is None, infer resolution from ZoneID(s). Supports mixed resolutions.
-    Returns a single geometry when a single ZoneID is supplied; otherwise a list.
-    """
-    # Resolution is inferred inside dggal2geojson; `res` is ignored for compatibility
-    geojson = dggal2geojson(dggs_type, zone_id)
-    if not geojson or "features" not in geojson:
-        return None
-    geoms = [shape(feat["geometry"]) for feat in geojson["features"]]
-    return geoms[0] if len(geoms) == 1 else geoms
+def dggal2geo(dggs_type: str, zone_ids: str, options: dict = {}):    
+    if isinstance(zone_ids, str):
+        zone_ids = [zone_ids]
+    zone_polygons = []
+    for zone_id in zone_ids:
+        try:
+            zone_polygon = dggal_to_geo(dggs_type, zone_id, options)
+            zone_polygons.append(zone_polygon)
+        except Exception:
+            continue
+    if len(zone_polygons) == 1:
+        return zone_polygons[0]
+    return zone_polygons
 
 
 def dggal2geo_cli():
     parser = argparse.ArgumentParser(
         description=(
             "Convert DGGAL ZoneID to Shapely geometry. "
-            "Usage: dggal2geo <dggs_type> <ZoneID>"
+            "Usage: dggal2geo <dggs_type> <ZoneID> [ZoneID ...]"
         )
     )
     parser.add_argument("dggs_type", type=str, choices=DGGAL_TYPES.keys(), help="DGGAL DGGS type")
-    parser.add_argument("zone_id", help="ZoneID string")
+    parser.add_argument("zone_id", nargs="+", help="ZoneIDs, e.g., dggal2geo isea3h A4-0-A A4-0-B")
     args = parser.parse_args()
 
-    # For consistency with other *2geo CLIs, return geometry (not printed)
-    return dggal2geo(args.dggs_type, str(args.zone_id))
+    polys = dggal2geo(args.dggs_type, args.zone_id)
+    return polys
+
+def dggal2geojson(dggs_type: str, zone_ids: str, options: dict = {}):       
+    """
+    Convert DGGAL ZoneIDs to GeoJSON FeatureCollection.
+    
+    This function takes DGGAL ZoneIDs and converts them to a GeoJSON    
+    FeatureCollection containing features with geometry and properties for each cell.
+    """
+    dggs_type = validate_dggal_type(dggs_type)    
+    # Create the appropriate DGGS instance
+    dggs_class_name = DGGAL_TYPES[dggs_type]["class_name"]
+    dggrs = globals()[dggs_class_name]()
+    
+    if isinstance(zone_ids, str):
+        zone_ids = [zone_ids]
+    zone_features = []
+    
+    for zone_id in zone_ids:
+        try:            
+            zone = dggrs.getZoneFromTextID(zone_id)
+            resolution = dggrs.getZoneLevel(zone)
+            num_edges = dggrs.countZoneEdges(zone)
+            cell_polygon = dggal_to_geo(dggs_type, zone_id, options)
+            zone_feature = geodesic_dggs_to_feature(
+                f"dggal_{dggs_type}", zone_id, resolution, cell_polygon, num_edges
+            )   
+            zone_features.append(zone_feature)
+        except Exception:
+            continue
+    return {"type": "FeatureCollection", "features": zone_features}
 
 
 def dggal2geojson_cli():
+    """
+    Command-line interface for converting DGGAL ZoneIDs to GeoJSON.
+    
+    This function provides a command-line interface that accepts multiple DGGAL
+    ZoneIDs as command-line arguments and outputs the corresponding GeoJSON
+    FeatureCollection as a JSON string to stdout.
+    
+    Usage:
+        dggal2geojson isea3h A4-0-A A4-0-B
+    
+    Output:
+        Prints a JSON string representing a GeoJSON FeatureCollection to stdout.
+    
+    Example:
+        $ python -m vgrid.conversion.dggs2geo.dggal2geo isea3h A4-0-A
+        {"type": "FeatureCollection", "features": [...]}
+    
+    Note:
+        This function is designed to be called from the command line and will
+        parse arguments using argparse. The GeoJSON output is formatted as a
+        JSON string printed to stdout. Invalid cell IDs are silently skipped.
+    """
     parser = argparse.ArgumentParser(
-        description=(
-            "Convert DGGAL ZoneID to GeoJSON. "
-            "Usage: dggal2geojson <dggs_type> <ZoneID>"
-        )
+        description="Convert DGGAL ZoneID(s) to GeoJSON"
     )
-    parser.add_argument("dggs_type", type=str, choices=DGGAL_TYPES.keys(), help="DGGAL DGGS type")
-    parser.add_argument("zone_id", help="ZoneID string")
+    parser.add_argument(
+        "dggs_type",
+        type=str,
+        choices=DGGAL_TYPES.keys(),
+        help="DGGAL DGGS type"
+    )
+    parser.add_argument(
+        "zone_id",
+        nargs="+",
+        help="Input DGGAL ZoneID(s), e.g., dggal2geojson isea3h A4-0-A A4-0-B",
+    )
     args = parser.parse_args()
-
-    result = dggal2geojson(args.dggs_type, str(args.zone_id))
-    if result is None:
-        sys.exit(1)
-    print(json.dumps(result))
-    sys.exit(0)
-
-
-if __name__ == "__main__":
-    dggal2geo_cli()
-
+    geojson_data = json.dumps(dggal2geojson(args.dggs_type, args.zone_id))
+    print(geojson_data) # print to stdout   
 

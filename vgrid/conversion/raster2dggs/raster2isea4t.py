@@ -35,10 +35,7 @@ Output:
 
 import os
 import argparse
-import csv
 from math import cos, radians
-import rasterio
-import numpy as np
 from tqdm import tqdm
 
 from vgrid.stats.isea4tstats import isea4t_metrics
@@ -47,12 +44,15 @@ from vgrid.utils.geometry import geodesic_dggs_metrics
 from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
 
 from vgrid.utils.io import validate_isea4t_resolution, convert_to_output_format
-from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES, MIN_CELL_AREA
 
 from vgrid.dggs.eaggr.eaggr import Eaggr
 from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
 from vgrid.dggs.eaggr.enums.model import Model
 from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
+from pyproj import datadir
+os.environ["PROJ_LIB"] = datadir.get_data_dir()
+import rasterio
 isea4t_dggs = Eaggr(Model.ISEA4T)
 
 # Optional imports for additional output formats
@@ -80,37 +80,28 @@ def get_nearest_isea4t_resolution(raster_path):
             pixel_height_m = pixel_height * meter_per_degree_lat
             cell_size = pixel_width_m * pixel_height_m
 
-    nearest_resolution = None
     min_diff = float("inf")
+    min_res, max_res = DGGS_TYPES["isea4t"]
+    nearest_resolution = min_res
 
-    # Check resolutions from 0 to 23
-    for res in range(24):
+    for res in range(min_res, max_res + 1):
         _, _, avg_area = isea4t_metrics(res)
+        if avg_area < MIN_CELL_AREA:
+            break       
         diff = abs(avg_area - cell_size)
         # If the difference is smaller than the current minimum, update the nearest resolution
         if diff < min_diff:
             min_diff = diff
             nearest_resolution = res
 
-    return nearest_resolution
-
-
-def convert_numpy_types(obj):
-    """Recursively convert NumPy types to native Python types"""
-    if isinstance(obj, np.generic):
-        return obj.item()  # Convert numpy types like np.uint8 to native Python int
-    elif isinstance(obj, dict):
-        return {k: convert_numpy_types(v) for k, v in obj.items()}
-    elif isinstance(obj, list):
-        return [convert_numpy_types(v) for v in obj]
-    else:
-        return obj
+    return cell_size, nearest_resolution
 
 
 def raster2isea4t(raster_path, resolution=None, output_format="gpd"):
     # Step 1: Determine the nearest isea4t resolution if none is provided
     if resolution is None:
-        resolution = get_nearest_isea4t_resolution(raster_path)
+        cell_size, resolution = get_nearest_isea4t_resolution(raster_path)
+        print(f"Cell size: {cell_size} m2")
         print(f"Nearest isea4t resolution determined: {resolution}")
     else:   
         resolution = validate_isea4t_resolution(resolution)         
@@ -121,8 +112,8 @@ def raster2isea4t(raster_path, resolution=None, output_format="gpd"):
         width, height = src.width, src.height
         band_count = src.count  # Number of bands in the raster
 
-    isea4t_ids = set()
-
+    # Collect band values during the pixel scan, storing the first sample per ISEA4T cell
+    isea4t_ids_band_values = {}
     for row in range(height):
         for col in range(width):
             lon, lat = transform * (col, row)
@@ -131,48 +122,34 @@ def raster2isea4t(raster_path, resolution=None, output_format="gpd"):
             isea4t_cell_max_accuracy = isea4t_dggs.convert_point_to_dggs_cell(lat_long_point)
             cell_id_len = resolution + 2
             isea4t_cell = DggsCell(isea4t_cell_max_accuracy._cell_id[:cell_id_len])
-            isea4t_ids.add(isea4t_cell._cell_id)
+            isea4t_id = isea4t_cell._cell_id
+            if isea4t_id not in isea4t_ids_band_values:
+                vals = raster_data[:, int(row), int(col)]
+                isea4t_ids_band_values[isea4t_id] = [
+                    (v.item() if hasattr(v, "item") else v) for v in vals
+                ]
 
-    # Sample the raster values at the centroids of the isea4t cells
-    isea4t_data = []
-
-    for isea4t_id in tqdm(isea4t_ids, desc="Resampling", unit=" cells"):
+    properties = []
+    for isea4t_id, band_values in tqdm(isea4t_ids_band_values.items(), desc="Converting raster to ISEA4T", unit=" cells"):
         cell_polygon = isea4t2geo(isea4t_id)
         num_edges = 3
         centroid_lat, centroid_lon, avg_edge_len, cell_area, cell_perimeter = geodesic_dggs_metrics(
             cell_polygon, num_edges
         )
-        col, row = ~transform * (centroid_lon, centroid_lat)
-
-        if 0 <= col < width and 0 <= row < height:
-            # Get the values for all bands at this centroid
-            values = raster_data[:, int(row), int(col)]
-            isea4t_data.append(
-                {
-                    "isea4t": isea4t_id,
-                    "centroid_lat": centroid_lat,
-                    "centroid_lon": centroid_lon,
-                    "avg_edge_len": avg_edge_len,
-                    "cell_area": cell_area,
-                    "cell_perimeter": cell_perimeter,
-                    **{
-                        f"band_{i + 1}": values[i] for i in range(band_count)
-                    },
-                }
-            )
-
-    # Always convert to GeoDataFrame for output
-    # Build GeoDataFrame
-    geometries = []
-    properties = []
-    for data in tqdm(isea4t_data, desc="Converting raster to ISEA4T", unit=" cells"):
-        isea4t_id = data["isea4t"]
-        cell_polygon = isea4t2geo(isea4t_id)
-        geometries.append(cell_polygon)
-        props = {"isea4t": isea4t_id}
-        props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-        properties.append(convert_numpy_types(props))
-    gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+        base_props = {
+            "isea4t": isea4t_id,
+            "resolution": resolution,
+            "center_lat": centroid_lat,
+            "center_lon": centroid_lon,
+            "avg_edge_len": avg_edge_len,
+            "cell_area": cell_area,
+            "cell_perimeter": cell_perimeter,
+            "geometry": cell_polygon,
+        }
+        band_properties = {f"band_{i + 1}": band_values[i] for i in range(band_count)}
+        base_props.update(band_properties)
+        properties.append(base_props)
+    gdf = gpd.GeoDataFrame(properties, geometry="geometry", crs="EPSG:4326")
 
     # Use centralized output utility
     base_name = os.path.splitext(os.path.basename(raster_path))[0]

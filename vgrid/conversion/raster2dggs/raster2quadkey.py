@@ -1,22 +1,16 @@
 import os
 import argparse
 from tqdm import tqdm
-import rasterio
 from vgrid.dggs import tilecode, mercantile
-import numpy as np
 from shapely.geometry import Polygon
 from vgrid.stats.quadkeystats import quadkey_metrics
 from math import cos, radians
-import csv
 from vgrid.utils.io import validate_quadkey_resolution, convert_to_output_format
-from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
-
-# Optional imports for additional output formats
-try:
-    import geopandas as gpd
-    GEOPANDAS_AVAILABLE = True
-except ImportError:
-    GEOPANDAS_AVAILABLE = False
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES, MIN_CELL_AREA
+import geopandas as gpd
+from pyproj import datadir
+os.environ["PROJ_LIB"] = datadir.get_data_dir()
+import rasterio
 
 
 def get_nearest_quadkey_resolution(raster_path):
@@ -38,31 +32,21 @@ def get_nearest_quadkey_resolution(raster_path):
             pixel_height_m = pixel_height * meter_per_degree_lat
             cell_size = pixel_width_m * pixel_height_m
 
-    nearest_resolution = None
     min_diff = float("inf")
+    min_res, max_res = DGGS_TYPES["quadkey"]
+    nearest_resolution = min_res
 
-    # Check resolutions from 0 to 29
-    for res in range(30):
+    for res in range(min_res, max_res + 1):
         _, _, avg_area = quadkey_metrics(res)
+        if avg_area < MIN_CELL_AREA:
+            break       
         diff = abs(avg_area - cell_size)
         # If the difference is smaller than the current minimum, update the nearest resolution
         if diff < min_diff:
             min_diff = diff
             nearest_resolution = res
 
-    return nearest_resolution
-
-
-def convert_numpy_types(obj):
-    """Recursively convert NumPy types to native Python types"""
-    if isinstance(obj, np.generic):
-        return obj.item()  # Convert numpy types like np.uint8 to native Python int
-    elif isinstance(obj, dict):
-        return {k: convert_numpy_types(v) for k, v in obj.items()}
-    elif isinstance(obj, list):
-        return [convert_numpy_types(v) for v in obj]
-    else:
-        return obj
+    return cell_size, nearest_resolution
 
 
 def raster2quadkey(raster_path, resolution=None, output_format="gpd"):
@@ -78,7 +62,8 @@ def raster2quadkey(raster_path, resolution=None, output_format="gpd"):
     """
     # Step 1: Determine the nearest quadkey resolution if none is provided
     if resolution is None:
-        resolution = get_nearest_quadkey_resolution(raster_path)
+        cell_size, resolution = get_nearest_quadkey_resolution(raster_path)
+        print(f"Cell size: {cell_size} m2")
         print(f"Nearest quadkey resolution determined: {resolution}")
     else:
         resolution = validate_quadkey_resolution(resolution)
@@ -89,42 +74,21 @@ def raster2quadkey(raster_path, resolution=None, output_format="gpd"):
         width, height = src.width, src.height
         band_count = src.count  # Number of bands in the raster
 
-    quadkey_ids = set()
-
+    # Collect band values during the pixel scan, storing the first sample per Quadkey cell
+    quadkey_band_values = {}
     for row in range(height):
         for col in range(width):
             lon, lat = transform * (col, row)
             quadkey_id = tilecode.latlon2quadkey(lat, lon, resolution)
-            quadkey_ids.add(quadkey_id)
+            if quadkey_id not in quadkey_band_values:
+                vals = raster_data[:, int(row), int(col)]
+                quadkey_band_values[quadkey_id] = [
+                    (v.item() if hasattr(v, "item") else v) for v in vals
+                ]
 
-    # Sample the raster values at the centroids of the quadkey cells
-    quadkey_data = []
-
-    for quadkey_id in tqdm(quadkey_ids, desc="Resampling", unit=" cells"):
-        # Get the centroid of the quadkey cell
-        centroid_lat, centroid_lon = tilecode.quadkey2latlon(quadkey_id)
-
-        # Sample the raster values at the centroid (lat, lon)
-        col, row = ~transform * (centroid_lon, centroid_lat)
-
-        if 0 <= col < width and 0 <= row < height:
-            # Get the values for all bands at this centroid
-            values = raster_data[:, int(row), int(col)]
-            quadkey_data.append(
-                {
-                    "quadkey": quadkey_id,
-                    **{
-                        f"band_{i + 1}": values[i] for i in range(band_count)
-                    },
-                }
-            )
-
-    # Always convert to GeoDataFrame for output
-    # Build GeoDataFrame
-    geometries = []
     properties = []
-    for data in tqdm(quadkey_data, desc="Converting raster to Quadkey", unit=" cells"):
-        quadkey_id = data["quadkey"]
+    for quadkey_id, band_values in tqdm(quadkey_band_values.items(),
+                                        desc="Converting raster to Quadkey", unit=" cells"):
         tile = mercantile.quadkey_to_tile(quadkey_id)
         z = tile.z
         x = tile.x
@@ -139,11 +103,11 @@ def raster2quadkey(raster_path, resolution=None, output_format="gpd"):
             [min_lon, max_lat],
             [min_lon, min_lat],
         ])
-        geometries.append(cell_polygon)
-        props = {"quadkey": quadkey_id}
-        props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-        properties.append(convert_numpy_types(props))
-    gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+        base_props = {"quadkey": quadkey_id, "geometry": cell_polygon}
+        band_props = {f"band_{i + 1}": band_values[i] for i in range(band_count)}
+        base_props.update(band_props)
+        properties.append(base_props)
+    gdf = gpd.GeoDataFrame(properties, geometry="geometry", crs="EPSG:4326")
 
     # Use centralized output utility
     base_name = os.path.splitext(os.path.basename(raster_path))[0]
@@ -186,6 +150,7 @@ def raster2quadkey_cli():
     result = raster2quadkey(raster, resolution, output_format)
     if output_format in STRUCTURED_FORMATS:
         print(result)
+
 
 if __name__ == "__main__":
     raster2quadkey_cli()

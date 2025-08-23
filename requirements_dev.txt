@@ -12,3 +12,4 @@ gdown
 pyarrow
 matplotlib
 healpy; sys_platform == 'linux'
+dggrid4py

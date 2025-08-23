@@ -7,6 +7,7 @@ import math
 
 MAX_CELLS = 10_000_000
 CHUNK_SIZE = 100_000
+MIN_CELL_AREA = 0.1 # m^2
 
 AUTHALIC_RADIUS = 6371.0072  # km
 AUTHALIC_AREA = 4 * math.pi * AUTHALIC_RADIUS * AUTHALIC_RADIUS  # km^2
@@ -63,25 +64,24 @@ STATS_OPTIONS = [
             "variety",
         ]
         
-# DGGAL types and their default resolution ranges (min_res, max_res).
+# DGGAL types with their default resolution ranges (min_res, max_res) and class names.
 # You can adjust these bounds manually as needed.
- #### DGGAL
 DGGAL_TYPES = {
-    "gnosis": (0, 28),
-    "isea3h": (0, 33),
-    "isea9r": (0, 16),
-    "ivea3h": (0, 33),
-    "ivea9r": (0, 16),
-    "rtea3h": (0, 33),
-    "rtea9r": (0, 16),
-    "rhealpix": (0, 16),
+    "gnosis": {"min_res": 0, "max_res": 28, "class_name": "GNOSISGlobalGrid"},
+    "isea3h": {"min_res": 0, "max_res": 33, "class_name": "ISEA3H"},
+    "isea9r": {"min_res": 0, "max_res": 16, "class_name": "ISEA9R"},
+    "ivea3h": {"min_res": 0, "max_res": 33, "class_name": "IVEA3H"},
+    "ivea9r": {"min_res": 0, "max_res": 16, "class_name": "IVEA9R"},
+    "rtea3h": {"min_res": 0, "max_res": 33, "class_name": "RTEA3H"},
+    "rtea9r": {"min_res": 0, "max_res": 16, "class_name": "RTEA9R"},
+    "rhealpix": {"min_res": 0, "max_res": 16, "class_name": "rHEALPix"}
 }
 
 DGGS_TYPES = {
     "h3": (0, 15),
     "s2": (0, 30),
     "a5": (0, 29),  
-    "rhealpix": (0, 29),
+    "healpix": (0, 29),
     "rhealpix": (0, 15),
     "isea4t": (0, 39),
     "isea3h": (0, 40),

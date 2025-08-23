@@ -5,7 +5,7 @@ from collections import Counter
 import geopandas as gpd
 from vgrid.conversion.latlon2dggs import latlon2dggal
 from vgrid.conversion.dggs2geo.dggal2geo import dggal2geojson
-from vgrid.generator.dggalgen import dggalgen
+from vgrid.generator.dggalgen import dggalgrid
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format, validate_dggal_resolution
 from vgrid.utils.constants import STATS_OPTIONS, OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGAL_TYPES
 
@@ -45,9 +45,9 @@ def dggal_bin(
 
 
     minx, miny, maxx, maxy = points_gdf.total_bounds  # lon/lat order
-
-    id_col = "zoneID"
-    grid_gdf = dggalgen(dggs_type=dggs_type, resolution=resolution, output_format="gpd", bbox=(minx, miny, maxx, maxy))   
+    bbox = (miny, minx, maxy, maxx)  
+    id_col = f"dggal_{dggs_type}"
+    grid_gdf = dggalgrid(dggs_type=dggs_type, resolution=resolution, output_format="gpd", bbox=bbox)   
     join_cols = []
     if category and category in points_gdf.columns:
         join_cols.append(category)

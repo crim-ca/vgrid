@@ -38,18 +38,18 @@ Dependencies:
 
 import os
 import argparse
-import csv
 from math import cos, radians
 from tqdm import tqdm
-import rasterio
 import h3
-import numpy as np
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.io import validate_h3_resolution, convert_to_output_format
-from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES, MIN_CELL_AREA
 from vgrid.conversion.dggs2geo.h32geo import h32geo
 import geopandas as gpd
-
+import os
+from pyproj import datadir
+os.environ["PROJ_LIB"] = datadir.get_data_dir()
+import rasterio
 
 def get_nearest_h3_resolution(raster_path):
     with rasterio.open(raster_path) as src:
@@ -69,32 +69,23 @@ def get_nearest_h3_resolution(raster_path):
             pixel_width_m = pixel_width * meter_per_degree_lon
             pixel_height_m = pixel_height * meter_per_degree_lat
             cell_size = pixel_width_m * pixel_height_m
-
-    nearest_resolution = None
+   
     min_diff = float("inf")
-
     # Check resolutions from 0 to 15
-    for res in range(16):
+    min_res, max_res = DGGS_TYPES['h3']
+    nearest_resolution = min_res
+
+    for res in range(min_res, max_res + 1):
         avg_area = h3.average_hexagon_area(res, unit="m^2")
+        if avg_area < MIN_CELL_AREA:
+            break
         diff = abs(avg_area - cell_size)
         # If the difference is smaller than the current minimum, update the nearest resolution
         if diff < min_diff:
             min_diff = diff
             nearest_resolution = res
 
-    return nearest_resolution
-
-
-def convert_numpy_types(obj):
-    """Recursively convert NumPy types to native Python types"""
-    if isinstance(obj, np.generic):
-        return obj.item()  # Convert numpy types like np.uint8 to native Python int
-    elif isinstance(obj, dict):
-        return {k: convert_numpy_types(v) for k, v in obj.items()}
-    elif isinstance(obj, list):
-        return [convert_numpy_types(v) for v in obj]
-    else:
-        return obj
+    return cell_size, nearest_resolution
 
 
 def raster2h3(raster_path, resolution=None, output_format="gpd"):
@@ -121,10 +112,11 @@ def raster2h3(raster_path, resolution=None, output_format="gpd"):
     """
     # Step 1: Determine the nearest H3 resolution if none is provided
     if resolution is None:
-        resolution = get_nearest_h3_resolution(raster_path)
+        cell_size, resolution = get_nearest_h3_resolution(raster_path)
+        print(f"Cell size: {cell_size} m2")
         print(f"Nearest H3 resolution determined: {resolution}")
     else:
-        resolution = validate_geohash_resolution(resolution)
+        resolution = validate_h3_resolution(resolution)
 
     # Open the raster file to get metadata and data
     with rasterio.open(raster_path) as src:
@@ -133,34 +125,38 @@ def raster2h3(raster_path, resolution=None, output_format="gpd"):
         width, height = src.width, src.height
         band_count = src.count  # Number of bands in the raster
 
-    h3_ids = set()
+    # Collect band values during the pixel scan, storing the first sample per H3 cell
+    h3_ids_band_values = {}
     for row in range(height):
         for col in range(width):
             lon, lat = transform * (col, row)
             h3_id = h3.latlng_to_cell(lat, lon, resolution)
-            h3_ids.add(h3_id)
+            if h3_id not in h3_ids_band_values:
+                vals = raster_data[:, int(row), int(col)]
+                # Convert NumPy scalars to native Python types
+                h3_ids_band_values[h3_id] = [
+                    (v.item() if hasattr(v, "item") else v) for v in vals
+                ]
 
-    # Build GeoDataFrame as the base
     properties = []
-    for h3_id in tqdm(h3_ids, desc="Converting raster to H3", unit=" cells"):
-        centroid_lat, centroid_lon = h3.cell_to_latlng(h3_id)
-        col, row = ~transform * (centroid_lon, centroid_lat)
-        if 0 <= col < width and 0 <= row < height:
-            values = raster_data[:, int(row), int(col)]
-            cell_polygon = h32geo(h3_id)
-            num_edges = 6
-            if h3.is_pentagon(h3_id):
-                num_edges = 5
-            base_props = geodesic_dggs_to_geoseries(
-                "h3", h3_id, resolution, cell_polygon, num_edges
-            )
-            band_properties = {f"band_{i + 1}": values[i] for i in range(band_count)}
-            base_props.update(convert_numpy_types(band_properties))
-            properties.append(base_props)
-    # Build GeoDataFrame
+    for h3_id, band_values in tqdm(h3_ids_band_values.items(), desc="Converting raster to H3", unit=" cells"):
+        cell_polygon = h32geo(h3_id)
+        num_edges = 6
+        if h3.is_pentagon(h3_id):
+            num_edges = 5
+        base_props = geodesic_dggs_to_geoseries(
+            "h3", h3_id, resolution, cell_polygon, num_edges
+        )
+        band_properties = {
+            f"band_{i + 1}": band_values[i]
+            for i in range(band_count)
+        }
+        base_props.update(band_properties)
+        properties.append(base_props)
+        
+  
     gdf = gpd.GeoDataFrame(properties, geometry="geometry", crs="EPSG:4326")
 
-    # Use centralized output utility
     base_name = os.path.splitext(os.path.basename(raster_path))[0]
     output_name = f"{base_name}2h3" if output_format is not None else None
     return convert_to_output_format(gdf, output_format, output_name)
@@ -185,7 +181,7 @@ def raster2h3_cli():
         "-f",
         "--output_format",
         type=str,
-        choices=OUTPUT_FORMATS,
+        choices=OUTPUT_FORMATS, 
         default="gpd",
     )
 

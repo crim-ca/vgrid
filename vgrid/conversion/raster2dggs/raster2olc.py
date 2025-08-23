@@ -1,23 +1,17 @@
 import os
 import argparse
 from tqdm import tqdm
-import rasterio
-import numpy as np
 from shapely.geometry import Polygon
 from vgrid.stats.olcstats import olc_metrics
 from math import cos, radians
 from vgrid.conversion.latlon2dggs import latlon2olc
-import csv
 from vgrid.utils.io import validate_olc_resolution, convert_to_output_format
 from vgrid.conversion.dggs2geo.olc2geo import olc2geo
-from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
-
-# Optional imports for additional output formats
-try:
-    import geopandas as gpd
-    GEOPANDAS_AVAILABLE = True
-except ImportError:
-    GEOPANDAS_AVAILABLE = False
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, MIN_CELL_AREA
+import geopandas as gpd
+from pyproj import datadir
+os.environ["PROJ_LIB"] = datadir.get_data_dir()
+import rasterio
 
 
 def get_nearest_olc_resolution(raster_path):
@@ -43,34 +37,27 @@ def get_nearest_olc_resolution(raster_path):
     nearest_resolution = None
     min_diff = float("inf")
 
-    # Check resolutions from 0 to 29
-    for res in range(10, 13):
+    for res in [2, 4, 6, 8, 10, 11, 12, 13, 14, 15]:
         _, _, avg_area = olc_metrics(res)
+        if avg_area < MIN_CELL_AREA:
+            break
         diff = abs(avg_area - cell_size)
         # If the difference is smaller than the current minimum, update the nearest resolution
         if diff < min_diff:
             min_diff = diff
             nearest_resolution = res
 
-    return nearest_resolution
+    return cell_size, nearest_resolution
 
 
-def convert_numpy_types(obj):
-    """Recursively convert NumPy types to native Python types"""
-    if isinstance(obj, np.generic):
-        return obj.item()  # Convert numpy types like np.uint8 to native Python int
-    elif isinstance(obj, dict):
-        return {k: convert_numpy_types(v) for k, v in obj.items()}
-    elif isinstance(obj, list):
-        return [convert_numpy_types(v) for v in obj]
-    else:
-        return obj
+
 
 
 def raster2olc(raster_path, resolution=None, output_format="gpd"):
     # Step 1: Determine the nearest olc resolution if none is provided
     if resolution is None:
-        resolution = get_nearest_olc_resolution(raster_path)
+        cell_size, resolution = get_nearest_olc_resolution(raster_path)
+        print(f"Cell size: {cell_size} m2")
         print(f"Nearest olc resolution determined: {resolution}")
     else:
         resolution = validate_olc_resolution(resolution)
@@ -81,43 +68,20 @@ def raster2olc(raster_path, resolution=None, output_format="gpd"):
         width, height = src.width, src.height
         band_count = src.count  # Number of bands in the raster
 
-    olc_ids = set()
-
+    # Collect band values during the pixel scan, storing the first sample per OLC cell
+    olc_band_values = {}
     for row in range(height):
         for col in range(width):
             lon, lat = transform * (col, row)
             olc_id = latlon2olc(lat, lon, resolution)
-            olc_ids.add(olc_id)
+            if olc_id not in olc_band_values:
+                vals = raster_data[:, int(row), int(col)]
+                olc_band_values[olc_id] = [
+                    (v.item() if hasattr(v, "item") else v) for v in vals
+                ]
 
-    # Sample the raster values at the centroids of the olc cells
-    olc_data = []
-
-    for olc_id in tqdm(olc_ids, desc="Resampling", unit=" cells"):
-        # Get the centroid of the olc cell
-        cell_polygon = olc2geo(olc_id)
-        centroid = cell_polygon.centroid
-        centroid_lat, centroid_lon = centroid.y, centroid.x
-        # Sample the raster values at the centroid (lat, lon)
-        col, row = ~transform * (centroid_lon, centroid_lat)
-
-        if 0 <= col < width and 0 <= row < height:
-            # Get the values for all bands at this centroid
-            values = raster_data[:, int(row), int(col)]
-            olc_data.append(
-                {
-                    "olc": olc_id,
-                    **{
-                        f"band_{i + 1}": values[i] for i in range(band_count)
-                    },
-                }
-            )
-
-    # Always convert to GeoDataFrame for output
-    # Build GeoDataFrame
-    geometries = []
     properties = []
-    for data in tqdm(olc_data, desc="Converting raster to OLC", unit=" cells"):
-        olc_id = data["olc"]
+    for olc_id, band_values in tqdm(olc_band_values.items(), desc="Converting raster to OLC", unit=" cells"):
         cell_polygon = olc2geo(olc_id)
         min_lon, min_lat, max_lon, max_lat = cell_polygon.bounds
         cell_polygon = Polygon([
@@ -127,11 +91,11 @@ def raster2olc(raster_path, resolution=None, output_format="gpd"):
             [min_lon, max_lat],
             [min_lon, min_lat],
         ])
-        geometries.append(cell_polygon)
-        props = {"olc": olc_id}
-        props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-        properties.append(convert_numpy_types(props))
-    gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+        base_props = {"olc": olc_id, "geometry": cell_polygon}
+        band_props = {f"band_{i + 1}": band_values[i] for i in range(band_count)}
+        base_props.update(band_props)
+        properties.append(base_props)
+    gdf = gpd.GeoDataFrame(properties, geometry="geometry", crs="EPSG:4326")
 
     # Use centralized output utility
     base_name = os.path.splitext(os.path.basename(raster_path))[0]
@@ -175,6 +139,7 @@ def raster2olc_cli():
     result = raster2olc(raster, resolution, output_format)
     if output_format in STRUCTURED_FORMATS:
         print(result)
+
 
 if __name__ == "__main__":
     raster2olc_cli()

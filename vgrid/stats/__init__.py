@@ -7,21 +7,21 @@ discrete global grid systems (DGGS), including cell counts, areas, and edge leng
 
 # DGGS statistics functions
 from .h3stats import h3stats
-from .s2stats import s2_metrics, s2stats
-from .a5stats import a5_metrics, a5stats
-from .rhealpixstats import rhealpix_metrics, rhealpixstats
-from .isea4tstats import isea4t_metrics, isea4tstats
-from .isea3hstats import isea3h_metrics, isea3hstats
+from .s2stats import s2stats
+from .a5stats import a5stats
+from .rhealpixstats import rhealpixstats
+from .isea4tstats import isea4tstats
+from .isea3hstats import isea3hstats
 from .easestats import easestats
-from .qtmstats import qtm_metrics, qtmstats
-from .olcstats import olc_metrics, olcstats
-from .geohashstats import geohash_metrics, geohashstats
-from .georefstats import georef_metrics, georefstats
-from .mgrsstats import mgrs_metrics, mgrsstats
-from .tilecodestats import tilecode_metrics, tilecodestats
-from .quadkeystats import quadkey_metrics, quadkeystats
-from .maidenheadstats import maidenhead_metrics, maidenheadstats
-from .garsstats import gars_metrics, garsstats
+from .qtmstats import qtmstats
+from .olcstats import olcstats
+from .geohashstats import geohashstats
+from .georefstats import georefstats
+from .mgrsstats import mgrsstats
+from .tilecodestats import tilecodestats
+from .quadkeystats import quadkeystats
+from .maidenheadstats import maidenheadstats
+from .garsstats import garsstats
 from .dggalstats import dggalstats
 
 # DGGRID statistics
@@ -31,35 +31,35 @@ __all__ = [
     # H3 statistics
     'h3stats',
     # S2 statistics
-    's2_metrics', 's2stats',
+    's2stats',
     # A5 statistics
-    'a5_metrics', 'a5stats',
+    'a5stats',
     # RHEALPix statistics
-    'rhealpix_metrics', 'rhealpixstats',
+    'rhealpixstats',
     # ISEA4T statistics 
-    'isea4t_metrics', 'isea4tstats',
+    'isea4tstats',
     # ISEA3H statistics
-    'isea3h_metrics', 'isea3hstats',
+    'isea3hstats',
     # EASE statistics
     'easestats',
     # QTM statistics
-    'qtm_metrics', 'qtmstats',
+    'qtmstats',
     # OLC statistics
-    'olc_metrics', 'olcstats',
+    'olcstats',
     # Geohash statistics
-    'geohash_metrics', 'geohashstats',
+    'geohashstats',
     # GEOREF statistics
-    'georef_metrics', 'georefstats',
+    'georefstats',
     # MGRS statistics
-    'mgrs_metrics', 'mgrsstats',
+    'mgrsstats',
     # Tilecode statistics
-    'tilecode_metrics', 'tilecodestats',
+    'tilecodestats',
     # Quadkey statistics
-    'quadkey_metrics', 'quadkeystats',
+    'quadkeystats',
     # Maidenhead statistics
-    'maidenhead_metrics', 'maidenheadstats',
+    'maidenheadstats',
     # GARS statistics
-    'gars_metrics', 'garsstats',
+    'garsstats',
     # DGGRID statistics
     'dggridstats',
     # DGGAL statistics

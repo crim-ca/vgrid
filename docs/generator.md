@@ -75,10 +75,10 @@ s2grid(13, bbox=bbox, output_format="geojson")
 
 ### Generate DGGAL Grid
 ```python
-from vgrid.generator.dggalgen import dggalgen
+from vgrid.generator.dggalgen import dggalgrid
 
 # Generate ISEA3H grid via the external `dgg` CLI (requires `dggal` installed and `dgg` on PATH)
-gdf = dggalgen(dggs_type="isea3h", resolution=10, output_format="gpd")
+gdf = dggalgrid(dggs_type="isea3h", resolution=10, output_format="gpd")
 ```
 
 Note: When writing files, outputs are saved in the current folder with an auto-generated name like `<base>_grid_<resolution>.<ext>`.

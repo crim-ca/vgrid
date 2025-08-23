@@ -31,3 +31,6 @@ docs/changelog_update.py
 *.db
 *.log
 *.parquet
+docs/notebooks/*.exe
+docs/notebooks/*.txt
+docs/notebooks/metafile_*

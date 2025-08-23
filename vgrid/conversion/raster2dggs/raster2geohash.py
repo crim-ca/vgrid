@@ -22,24 +22,17 @@ Functions:
 
 import os
 import argparse
-import csv
 from math import cos, radians
-import numpy as np
 from tqdm import tqdm
-import rasterio
 from vgrid.stats.geohashstats import geohash_metrics
 from vgrid.conversion.latlon2dggs import latlon2geohash
-from vgrid.dggs import geohash
 from vgrid.utils.io import validate_geohash_resolution, convert_to_output_format
 from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
-from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
-
-# Optional imports for additional output formats
-try:
-    import geopandas as gpd
-    GEOPANDAS_AVAILABLE = True
-except ImportError:
-    GEOPANDAS_AVAILABLE = False
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES, MIN_CELL_AREA
+import geopandas as gpd
+from pyproj import datadir
+os.environ["PROJ_LIB"] = datadir.get_data_dir()
+import rasterio
 
 
 def get_nearest_geohash_resolution(raster_path):
@@ -61,37 +54,27 @@ def get_nearest_geohash_resolution(raster_path):
             pixel_height_m = pixel_height * meter_per_degree_lat
             cell_size = pixel_width_m * pixel_height_m
 
-    nearest_resolution = None
     min_diff = float("inf")
+    min_res, max_res = DGGS_TYPES["geohash"]
+    nearest_resolution = min_res
 
-    # Check resolutions from 1 to 10
-    for res in range(1, 11):
+    for res in range(min_res, max_res + 1):
         _, _, avg_area = geohash_metrics(res)
+        if avg_area < MIN_CELL_AREA:
+            break
         diff = abs(avg_area - cell_size)
         # If the difference is smaller than the current minimum, update the nearest resolution
         if diff < min_diff:
             min_diff = diff
             nearest_resolution = res
-
-    return nearest_resolution
-
-
-def convert_numpy_types(obj):
-    """Recursively convert NumPy types to native Python types"""
-    if isinstance(obj, np.generic):
-        return obj.item()  # Convert numpy types like np.uint8 to native Python int
-    elif isinstance(obj, dict):
-        return {k: convert_numpy_types(v) for k, v in obj.items()}
-    elif isinstance(obj, list):
-        return [convert_numpy_types(v) for v in obj]
-    else:
-        return obj
+    return cell_size, nearest_resolution
 
 
 def raster2geohash(raster_path, resolution=None, output_format="gpd"):
     # Step 1: Determine the nearest geohash resolution if none is provided
     if resolution is None:
-        resolution = get_nearest_geohash_resolution(raster_path)
+        cell_size, resolution = get_nearest_geohash_resolution(raster_path)
+        print(f"Cell size: {cell_size} m2")
         print(f"Nearest geohash resolution determined: {resolution}")
     else:
         resolution = validate_geohash_resolution(resolution)
@@ -103,47 +86,27 @@ def raster2geohash(raster_path, resolution=None, output_format="gpd"):
         width, height = src.width, src.height
         band_count = src.count  # Number of bands in the raster
 
-    geohash_ids = set()
-
+    # Collect band values during the pixel scan, storing the first sample per Geohash cell
+    geohash_band_values = {}
     for row in range(height):
         for col in range(width):
             lon, lat = transform * (col, row)
             geohash_id = latlon2geohash(lat, lon, resolution)
-            geohash_ids.add(geohash_id)
+            if geohash_id not in geohash_band_values:
+                vals = raster_data[:, int(row), int(col)]
+                geohash_band_values[geohash_id] = [
+                    (v.item() if hasattr(v, "item") else v) for v in vals
+                ]
 
-    # Sample the raster values at the centroids of the geohash cells
-    geohash_data = []
-
-    for geohash_id in tqdm(geohash_ids, desc="Resampling", unit=" cells"):
-        # Get the centroid of the geohash cell
-        centroid_lat, centroid_lon = geohash.decode(geohash_id)
-        # Sample the raster values at the centroid (lat, lon)
-        col, row = ~transform * (centroid_lon, centroid_lat)
-
-        if 0 <= col < width and 0 <= row < height:
-            # Get the values for all bands at this centroid
-            values = raster_data[:, int(row), int(col)]
-            geohash_data.append(
-                {
-                    "geohash": geohash_id,
-                    **{
-                        f"band_{i + 1}": values[i] for i in range(band_count)
-                    },
-                }
-            )
-
-    # Always convert to GeoDataFrame for output
-    # Build GeoDataFrame
-    geometries = []
     properties = []
-    for data in tqdm(geohash_data, desc="Converting raster to Geohash", unit=" cells"):
-        geohash_id = data["geohash"]
+    for geohash_id, band_values in tqdm(geohash_band_values.items(),
+                                        desc="Converting raster to Geohash", unit=" cells"):
         cell_polygon = geohash2geo(geohash_id)
-        geometries.append(cell_polygon)
-        props = {"geohash": geohash_id}
-        props.update({f"band_{i + 1}": data[f"band_{i + 1}"] for i in range(band_count)})
-        properties.append(convert_numpy_types(props))
-    gdf = gpd.GeoDataFrame(properties, geometry=geometries, crs="EPSG:4326")
+        base_props = {"geohash": geohash_id, "geometry": cell_polygon}
+        band_props = {f"band_{i + 1}": band_values[i] for i in range(band_count)}
+        base_props.update(band_props)
+        properties.append(base_props)
+    gdf = gpd.GeoDataFrame(properties, geometry="geometry", crs="EPSG:4326")
 
     # Use centralized output utility
     base_name = os.path.splitext(os.path.basename(raster_path))[0]
@@ -183,10 +146,10 @@ def raster2geohash_cli():
         print(f"Error: The file {raster} does not exist.")
         return
 
-
     result = raster2geohash(raster, resolution, output_format)
     if output_format in STRUCTURED_FORMATS:
         print(result)
+
 
 if __name__ == "__main__":
     raster2geohash_cli()

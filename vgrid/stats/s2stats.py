@@ -13,6 +13,7 @@ from vgrid.utils.constants import AUTHALIC_AREA, DGGS_TYPES, VMIN_QUAD, VMAX_QUA
 from vgrid.generator.s2grid import s2grid
 from vgrid.utils.geometry import check_crossing_geom
 
+
 def s2_metrics(res, unit: str = "m"):
     """
     Calculate metrics for S2 DGGS cells at a given resolution.
@@ -44,7 +45,6 @@ def s2_metrics(res, unit: str = "m"):
         avg_edge_len = avg_edge_len_km
     
     return num_cells, avg_edge_len, avg_cell_area
-
 
 def s2stats(unit: str = "m"):
     """
