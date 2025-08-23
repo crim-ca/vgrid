@@ -21,7 +21,7 @@ from .quadkey2geo import quadkey2geo, quadkey2geojson
 from .maidenhead2geo import maidenhead2geo, maidenhead2geojson
 from .gars2geo import gars2geo, gars2geojson
 from .dggal2geo import dggal2geo, dggal2geojson       
-
+from .dggrid2geo import dggrid2geo, dggrid2geojson
 __all__ = [
     'h32geo', 'h32geojson',
     's22geo', 's22geojson',
@@ -38,5 +38,6 @@ __all__ = [
     'quadkey2geo', 'quadkey2geojson',
     'maidenhead2geo', 'maidenhead2geojson',
     'gars2geo', 'gars2geojson',
-    'dggal2geo', 'dggal2geojson'    
+    'dggal2geo', 'dggal2geojson',
+    'dggrid2geo', 'dggrid2geojson'
 ]

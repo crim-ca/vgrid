@@ -23,7 +23,7 @@ from .tilecodegrid import tilecodegrid
 from .quadkeygrid import quadkeygrid
 from .maidenheadgrid import maidenheadgrid
 from .garsgrid import garsgrid
-from .dggalgen import dggalgrid
+from .dggalgen import dggalgrid     
 
 __all__ = [
     # Main grid functions

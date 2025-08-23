@@ -9,9 +9,8 @@ import platform
 import geopandas as gpd
 import pandas as pd
 
-if platform.system() == "Linux":
-    from vgrid.dggs.dggrid4py import DGGRIDv7, dggs_types
-    from vgrid.dggs.dggrid4py.dggrid_runner import output_address_types
+from dggrid4py import tool, DGGRIDv7, dggs_types
+from dggrid4py.dggrid_runner import output_address_types
 
 geod = Geod(ellps="WGS84")
 from vgrid.utils.io import process_input_data_vector, convert_to_output_format
@@ -277,7 +276,7 @@ def polygon_to_grid(dggrid_instance, dggal_type, res, address_type, geometry):
     return final_grid
 
 
-def main():
+def vector2dggrid_cli():
     """
     Command-line interface for converting GeoJSON to DGGRID grid cells.
 
@@ -292,172 +291,167 @@ def main():
 
     The function reads the input GeoJSON, processes each feature, and writes the output as a new GeoJSON file with grid cells.
     """
-    if platform.system() == "Linux":
-        parser = argparse.ArgumentParser(description="Convert GeoJSON to DGGRID")
-        parser.add_argument(
-            "-t",
-            "--dggal_type",
-            choices=dggs_types,
-            help="Select a DGGS type from the available options.",
-        )
-        parser.add_argument(
-            "-r", "--resolution", type=int, required=True, help="resolution"
-        )
-        parser.add_argument(
-            "-a",
-            "--address_type",
-            choices=output_address_types,
-            default="SEQNUM",
-            nargs="?",  # This makes the argument optional
-            help="Select an output address type from the available options.",
-        )
+    parser = argparse.ArgumentParser(description="Convert GeoJSON to DGGRID")
+    parser.add_argument(
+        "-t",
+        "--dggal_type",
+        choices=dggs_types,
+        help="Select a DGGS type from the available options.",
+    )
+    parser.add_argument(
+        "-r", "--resolution", type=int, required=True, help="resolution"
+    )
+    parser.add_argument(
+        "-a",
+        "--address_type",
+        choices=output_address_types,
+        default="SEQNUM",
+        nargs="?",  # This makes the argument optional
+        help="Select an output address type from the available options.",
+    )
 
-        parser.add_argument(
-            "-geojson",
-            "--geojson",
-            type=str,
-            required=True,
-            help="GeoJSON string with Point, Polyline or Polygon",
-        )
-        dggrid_instance = DGGRIDv7(
-            executable="/usr/local/bin/dggrid",
-            working_dir=".",
-            capture_logs=False,
-            silent=True,
-            tmp_geo_out_legacy=False,
-            debug=False,
-        )
-        args = parser.parse_args()
-        dggal_type = args.dggal_type
-        resolution = args.resolution
-        address_type = args.address_type
-        geojson = args.geojson
+    parser.add_argument(
+        "-geojson",
+        "--geojson",
+        type=str,
+        required=True,
+        help="GeoJSON string with Point, Polyline or Polygon",
+    )
+    
+    args = parser.parse_args()
+    dggal_type = args.dggal_type
+    resolution = args.resolution
+    address_type = args.address_type
+    geojson = args.geojson
 
-        if not os.path.exists(geojson):
-            print(f"Error: The file {geojson} does not exist.")
-            return
+    dggrid_exec = tool.get_portable_executable(".")
+    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
+    
+    if not os.path.exists(geojson):
+        print(f"Error: The file {geojson} does not exist.")
+        return
 
-        with open(geojson, "r", encoding="utf-8") as f:
-            geojson_data = json.load(f)
+    with open(geojson, "r", encoding="utf-8") as f:
+        geojson_data = json.load(f)
 
-            # Initialize a list to store all grid cells
-        all_cells = []
-        geojson_features = []
-        for feature in tqdm(geojson_data["features"], desc="Processing features"):
+        # Initialize a list to store all grid cells
+    all_cells = []
+    geojson_features = []
+    for feature in tqdm(geojson_data["features"], desc="Processing features"):
+        if feature["geometry"]["type"] in ["Point", "MultiPoint"]:
+            coordinates = feature["geometry"]["coordinates"]
+
             if feature["geometry"]["type"] in ["Point", "MultiPoint"]:
                 coordinates = feature["geometry"]["coordinates"]
 
-                if feature["geometry"]["type"] in ["Point", "MultiPoint"]:
-                    coordinates = feature["geometry"]["coordinates"]
+                if feature["geometry"]["type"] == "Point":
+                    # Create a Point geometry
+                    point = Point(coordinates)
+                    point_features_json = point_to_grid(
+                        dggrid_instance, dggal_type, resolution, address_type, point
+                    )
 
-                    if feature["geometry"]["type"] == "Point":
-                        # Create a Point geometry
-                        point = Point(coordinates)
+                    # Parse the GeoJSON string if it's returned as a string
+                    point_features = json.loads(point_features_json)
+
+                    # Assuming point_features is a GeoJSON with 'features'
+                    geojson_features.extend(point_features["features"])
+
+                elif feature["geometry"]["type"] == "MultiPoint":
+                    # Process each coordinate set in MultiPoint
+                    for point_coords in coordinates:
+                        point = Point(
+                            point_coords
+                        )  # Create Point for each coordinate set
                         point_features_json = point_to_grid(
-                            dggrid_instance, dggal_type, resolution, address_type, point
+                            dggrid_instance,
+                            dggal_type,
+                            resolution,
+                            address_type,
+                            point,
                         )
 
                         # Parse the GeoJSON string if it's returned as a string
                         point_features = json.loads(point_features_json)
 
-                        # Assuming point_features is a GeoJSON with 'features'
+                        # Append the point features to the list
                         geojson_features.extend(point_features["features"])
 
-                    elif feature["geometry"]["type"] == "MultiPoint":
-                        # Process each coordinate set in MultiPoint
-                        for point_coords in coordinates:
-                            point = Point(
-                                point_coords
-                            )  # Create Point for each coordinate set
-                            point_features_json = point_to_grid(
-                                dggrid_instance,
-                                dggal_type,
-                                resolution,
-                                address_type,
-                                point,
-                            )
+        elif feature["geometry"]["type"] in ["LineString", "MultiLineString"]:
+            coordinates = feature["geometry"]["coordinates"]
+            if feature["geometry"]["type"] == "LineString":
+                # Directly process LineString geometry
+                polyline = LineString(coordinates)
+                cells_gdf = polyline_to_grid(
+                    dggrid_instance, dggal_type, resolution, address_type, polyline
+                )
+                all_cells.append(cells_gdf)
+            elif feature["geometry"]["type"] == "MultiLineString":
+                # Process each LineString in MultiLineString
+                multilines = shape(feature["geometry"])
+                cells_gdf = polyline_to_grid(
+                    dggrid_instance, dggal_type, resolution, address_type, multilines
+                )
+                all_cells.append(cells_gdf)
 
-                            # Parse the GeoJSON string if it's returned as a string
-                            point_features = json.loads(point_features_json)
+        if feature["geometry"]["type"] in ["Polygon", "MultiPolygon"]:
+            coordinates = feature["geometry"]["coordinates"]
+            if feature["geometry"]["type"] == "Polygon":
+                # Extract exterior and interior rings
+                exterior_ring = coordinates[
+                    0
+                ]  # The first coordinate set is the exterior ring
+                interior_rings = coordinates[
+                    1:
+                ]  # Remaining coordinate sets are interior rings (holes)
+                polygon = Polygon(exterior_ring, interior_rings)
 
-                            # Append the point features to the list
-                            geojson_features.extend(point_features["features"])
+                # Process the polygon with interior rings
+                cells_gdf = polygon_to_grid(
+                    dggrid_instance, dggal_type, resolution, address_type, polygon
+                )
+                all_cells.append(cells_gdf)
 
-            elif feature["geometry"]["type"] in ["LineString", "MultiLineString"]:
-                coordinates = feature["geometry"]["coordinates"]
-                if feature["geometry"]["type"] == "LineString":
-                    # Directly process LineString geometry
-                    polyline = LineString(coordinates)
-                    cells_gdf = polyline_to_grid(
-                        dggrid_instance, dggal_type, resolution, address_type, polyline
-                    )
-                    all_cells.append(cells_gdf)
-                elif feature["geometry"]["type"] == "MultiLineString":
-                    # Process each LineString in MultiLineString
-                    multilines = shape(feature["geometry"])
-                    cells_gdf = polyline_to_grid(
-                        dggrid_instance, dggal_type, resolution, address_type, multilines
-                    )
-                    all_cells.append(cells_gdf)
+            elif feature["geometry"]["type"] == "MultiPolygon":
+                # Process each polygon in MultiPolygon
+                multipolygon = shape(
+                    feature["geometry"]
+                )  # Convert MultiPolygon from GeoJSON to Shapely object
 
-            if feature["geometry"]["type"] in ["Polygon", "MultiPolygon"]:
-                coordinates = feature["geometry"]["coordinates"]
-                if feature["geometry"]["type"] == "Polygon":
+                for (
+                    polygon
+                ) in multipolygon.geoms:  # Iterate over individual polygons
                     # Extract exterior and interior rings
-                    exterior_ring = coordinates[
-                        0
-                    ]  # The first coordinate set is the exterior ring
-                    interior_rings = coordinates[
-                        1:
-                    ]  # Remaining coordinate sets are interior rings (holes)
-                    polygon = Polygon(exterior_ring, interior_rings)
+                    exterior_ring = polygon.exterior.coords
+                    interior_rings = [ring.coords for ring in polygon.interiors]
+                    polygon_with_holes = Polygon(exterior_ring, interior_rings)
 
                     # Process the polygon with interior rings
                     cells_gdf = polygon_to_grid(
-                        dggrid_instance, dggal_type, resolution, address_type, polygon
+                        dggrid_instance,
+                        dggal_type,
+                        resolution,
+                        address_type,
+                        polygon_with_holes,
                     )
                     all_cells.append(cells_gdf)
 
-                elif feature["geometry"]["type"] == "MultiPolygon":
-                    # Process each polygon in MultiPolygon
-                    multipolygon = shape(
-                        feature["geometry"]
-                    )  # Convert MultiPolygon from GeoJSON to Shapely object
+    # Merge all collected GeoDataFrames
+    geojson_path = f"geojson2dggrid_{dggal_type}_{resolution}_{address_type}.geojson"
 
-                    for (
-                        polygon
-                    ) in multipolygon.geoms:  # Iterate over individual polygons
-                        # Extract exterior and interior rings
-                        exterior_ring = polygon.exterior.coords
-                        interior_rings = [ring.coords for ring in polygon.interiors]
-                        polygon_with_holes = Polygon(exterior_ring, interior_rings)
-
-                        # Process the polygon with interior rings
-                        cells_gdf = polygon_to_grid(
-                            dggrid_instance,
-                            dggal_type,
-                            resolution,
-                            address_type,
-                            polygon_with_holes,
-                        )
-                        all_cells.append(cells_gdf)
-
-        # Merge all collected GeoDataFrames
-        geojson_path = f"geojson2dggrid_{dggal_type}_{resolution}_{address_type}.geojson"
-
-        if geojson_features:
-            with open(geojson_path, "w") as f:
-                json.dump(
-                    {"type": "FeatureCollection", "features": geojson_features}, f
-                )
-        elif all_cells:
-            final_gdf = gpd.GeoDataFrame(
-                pd.concat(all_cells, ignore_index=True), crs=all_cells[0].crs
+    if geojson_features:
+        with open(geojson_path, "w") as f:
+            json.dump(
+                {"type": "FeatureCollection", "features": geojson_features}, f
             )
-            final_gdf.to_file(geojson_path, driver="GeoJSON")
+    elif all_cells:
+        final_gdf = gpd.GeoDataFrame(
+            pd.concat(all_cells, ignore_index=True), crs=all_cells[0].crs
+        )
+        final_gdf.to_file(geojson_path, driver="GeoJSON")
 
-        print(f"DGGRID GeoJSON saved as {geojson_path}")
+    print(f"DGGRID GeoJSON saved as {geojson_path}")
 
 
 if __name__ == "__main__":
-    main()
+    vector2dggrid_cli()

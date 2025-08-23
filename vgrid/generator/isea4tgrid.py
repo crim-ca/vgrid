@@ -12,7 +12,6 @@ Key Features:
 """
 
 import argparse
-import json
 from shapely.ops import unary_union
 from tqdm import tqdm
 from shapely.geometry import box, shape

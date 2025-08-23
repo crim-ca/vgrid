@@ -11,61 +11,50 @@ Key Functions:
 """
 
 import argparse
-import platform
+from dggrid4py import tool, DGGRIDv7, dggs_types
 
-if platform.system() == "Linux":
-    from vgrid.dggs.dggrid4py import DGGRIDv7, dggs_types
-
-
-def dggridstats(dggrid_instance, dggs_type, resolution, output):
+def dggridstats(dggrid_instance, dggs_type, resolution):
     """
     Calculate and display statistics for a given DGGRID DGGS type and resolution
     """
     dggrid_metrics = dggrid_instance.grid_stats_table(dggs_type, resolution)
-    if output:
-        dggrid_metrics.to_csv(output, index=False)
-    else:
-        print(dggrid_metrics)
+    print(dggrid_metrics)
 
 
 def dggridstats_cli():
     """
     Command-line interface for generating DGGRID DGGS statistics.
     """
-    if platform.system() == "Linux":
-        parser = argparse.ArgumentParser(description="Export or display DGGRID stats.")
-        parser.add_argument(
-            "-t",
-            "--dggs_type",
-            choices=dggs_types,
-            help="Select a DGGS type from the available options.",
-        )
-        parser.add_argument(
-            "-r", "--resolution", type=int, required=True, help="resolution"
-        )
-        parser.add_argument("-o", "--output", help="Output CSV file name.")
-        args = parser.parse_args()
+    parser = argparse.ArgumentParser(description="Export or display DGGRID stats.")
+    parser.add_argument(
+        "-t",
+        "--dggs_type",
+        choices=dggs_types,
+        help="Select a DGGS type from the available options.",
+    )
+    parser.add_argument(
+        "-r", "--resolution", type=int, required=True, help="resolution"
+    )
+    args = parser.parse_args()
 
-        dggrid_instance = DGGRIDv7(
-            executable="/usr/local/bin/dggrid",
-            working_dir=".",
-            capture_logs=False,
-            silent=True,
-            tmp_geo_out_legacy=False,
-            debug=False,
-        )
-        dggs_type = args.dggs_type
-        resolution = args.resolution
-        output = args.output
-        try:
-            dggridstats(dggrid_instance, dggs_type, resolution, output)
-        except Exception:
-            print(
-                "Please ensure that the -r <resolution> are set appropriately, and there is an excutable DGGRID located at /usr/local/bin/dggrid. Please install DGGRID following instructions from https://github.com/sahrk/DGGRID/blob/master/INSTALL.md"
-            )
-    else:
+    # dggrid_instance = DGGRIDv7(
+    #     executable="/usr/local/bin/dggrid",
+    #     working_dir=".",
+    #     capture_logs=False,
+    #     silent=True,
+    #     tmp_geo_out_legacy=False,
+    #     debug=False,
+    # )
+    dggrid_exec = tool.get_portable_executable(".")
+    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
+
+    dggs_type = args.dggs_type
+    resolution = args.resolution
+    try:
+        dggridstats(dggrid_instance, dggs_type, resolution)
+    except Exception:
         print(
-            "dggrid only works on Linux with an excutable DGGRID at /usr/local/bin/dggrid. Please install DGGRID following instructions from https://github.com/sahrk/DGGRID/blob/master/INSTALL.md"
+            "Please ensure that the -r <resolution> are set appropriately, and there is an excutable DGGRID located at /usr/local/bin/dggrid. Please install DGGRID following instructions from https://github.com/sahrk/DGGRID/blob/master/INSTALL.md"
         )
 
 
