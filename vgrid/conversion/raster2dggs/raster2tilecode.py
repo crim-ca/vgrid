@@ -72,7 +72,7 @@ def raster2tilecode(raster_path, resolution=None, output_format="gpd"):
     if resolution is None:
         cell_size, resolution = get_nearest_tilecode_resolution(raster_path)
         print(f"Cell size: {cell_size} m2")
-        print(f"Nearest tilecode resolution determined: {resolution}")
+        print(f"Nearest Tilecode resolution determined: {resolution}")
     else:
         resolution = validate_tilecode_resolution(resolution)
     # Open the raster file to get metadata and data

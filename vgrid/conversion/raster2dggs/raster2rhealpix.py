@@ -82,7 +82,7 @@ def raster2rhealpix(raster_path, resolution=None, output_format="gpd"):
     if resolution is None:
         cell_size, resolution = get_nearest_rhealpix_resolution(raster_path)
         print(f"Cell size: {cell_size} m2")
-        print(f"Nearest rhealpix resolution determined: {resolution}")
+        print(f"Nearest rHEALPix resolution determined: {resolution}")
     else:
         resolution = validate_rhealpix_resolution(resolution)   
     # Open the raster file to get metadata and data

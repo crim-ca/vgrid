@@ -34,3 +34,4 @@ docs/changelog_update.py
 docs/notebooks/*.exe
 docs/notebooks/*.txt
 docs/notebooks/metafile_*
+docs/notebooks/rgb.tif
