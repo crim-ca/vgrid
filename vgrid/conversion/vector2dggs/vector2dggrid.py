@@ -325,7 +325,7 @@ def vector2dggrid_cli():
     geojson = args.geojson
 
     dggrid_exec = tool.get_portable_executable(".")
-    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
+    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, , debug=False)
     
     if not os.path.exists(geojson):
         print(f"Error: The file {geojson} does not exist.")

@@ -285,15 +285,6 @@ def latlon2isea3h_cli():
 
 
 def latlon2dggrid(dggrid_instance,dggs_type,lat, lon, res, address_type="SEQNUM"):
-    # if platform.system() == "Linux":
-    #     dggrid_instance = DGGRIDv7(
-    #         executable="/usr/local/bin/dggrid",
-    #         working_dir=".",
-    #         capture_logs=False,
-    #         silent=True,
-    #         tmp_geo_out_legacy=False,
-    #         debug=False,
-    #     )
     point = Point(lon, lat)
     geodf_points_wgs84 = gpd.GeoDataFrame([{"geometry": point}], crs="EPSG:4326")
     dggrid_cell = dggrid_instance.cells_for_geo_points(
@@ -302,7 +293,7 @@ def latlon2dggrid(dggrid_instance,dggs_type,lat, lon, res, address_type="SEQNUM"
         dggs_type=dggs_type,
         resolution=res,
     )
-    seqnum = dggrid_cell.loc[0, "seqnums"]
+    seqnum = dggrid_cell.loc[0, "name"]
     address_type_transform = dggrid_instance.address_transform(
         [seqnum],
         dggs_type=dggs_type,
@@ -311,11 +302,8 @@ def latlon2dggrid(dggrid_instance,dggs_type,lat, lon, res, address_type="SEQNUM"
         input_address_type="SEQNUM",
         output_address_type=address_type,
     )
-    # cell_id_api = {f'{dggs_type}_{res}_{address_type_transform.columns[1]}': address_type_transform.loc[0,address_type]}
     dggrid_cell_id = address_type_transform.loc[0, address_type]
     return dggrid_cell_id
-    # return address_type_transform
-
 
 def latlon2dggrid_cli():
     """

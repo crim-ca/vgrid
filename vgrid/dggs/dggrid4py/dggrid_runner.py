@@ -484,7 +484,7 @@ class DGGRIDv7(object):
         working_dir=None,
         capture_logs=True,
         silent=False,
-        tmp_geo_out_legacy=False,
+        tmp_geo_out_legacy=True,
         has_gdal=True,
         debug=False,
     ):
