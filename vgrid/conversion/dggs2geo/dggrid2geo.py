@@ -25,7 +25,7 @@ from dggrid4py import DGGRIDv7, dggs_types
 from dggrid4py import tool
 from vgrid.utils.geometry import geodesic_dggs_to_feature
 
-def dggrid2geo(dggrid_instance, dggrid_ids, dggs_type, resolution):
+def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution):
     """
     Convert a list of DGGRID cell IDs to Shapely geometry objects.
     Accepts a single dggrid_id (string/int) or a list of dggrid_ids.
@@ -65,10 +65,10 @@ def dggrid2geo_cli():
     args = parser.parse_args()
     dggrid_exec = tool.get_portable_executable(".")
     dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
-    polys = dggrid2geo(dggrid_instance, args.dggrid, args.type, args.res)
+    polys = dggrid2geo(dggrid_instance, args.type, args.dggrid, args.res)
     return polys
 
-def dggrid2geojson(dggrid_instance, dggrid_ids, dggs_type, resolution):
+def dggrid2geojson(dggrid_instance, dggs_type, dggrid_ids, resolution):
     """
     Convert a list of DGGRID cell IDs to a GeoJSON FeatureCollection.
     Accepts a single dggrid_id (string/int) or a list of dggrid_ids.
@@ -78,7 +78,11 @@ def dggrid2geojson(dggrid_instance, dggrid_ids, dggs_type, resolution):
         dggrid_ids = [dggrid_ids]
     
     # Get the GeoDataFrame from dggrid2geo
-    gdf = dggrid2geo(dggrid_instance, dggrid_ids, dggs_type, resolution)
+    gdf = dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution)
+    
+    # Ensure the geometry column is set as active
+    if 'geometry' in gdf.columns:
+        gdf = gdf.set_geometry('geometry')
     
     # Convert GeoDataFrame to GeoJSON dictionary
     geojson_dict = json.loads(gdf.to_json())
@@ -110,7 +114,7 @@ def dggrid2geojson_cli():
     args = parser.parse_args()
     dggrid_exec = tool.get_portable_executable(".")
     dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
-    geojson_data = json.dumps(dggrid2geojson(dggrid_instance, args.dggrid, args.type, args.res))
+    geojson_data = json.dumps(dggrid2geojson(dggrid_instance, args.type, args.dggrid, args.res))
     print(geojson_data)
 
 if __name__ == "__main__":
