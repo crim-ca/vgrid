@@ -35,29 +35,11 @@ def dggrid2geo(dggrid_instance, dggrid_ids, dggs_type, resolution):
     if isinstance(dggrid_ids, (str, int)):
         dggrid_ids = [dggrid_ids]
             
-    dggrid_polygons = []
-    for dggrid_id in dggrid_ids:
-        try:
-            dggrid_cell = dggrid_instance.grid_cell_polygons_from_cellids(
-                [dggrid_id], dggs_type, resolution, split_dateline=True
-            )
-            gdf = dggrid_cell.set_geometry("geometry")
-            # Check and set CRS to EPSG:4326 if needed
-            if gdf.crs is None:
-                gdf.set_crs(epsg=4326, inplace=True)
-            elif not gdf.crs.equals("EPSG:4326"):
-                gdf = gdf.to_crs(epsg=4326)
-            
-            # Get the first (and should be only) polygon from the GeoDataFrame
-            if not gdf.empty:
-                polygon = gdf.iloc[0].geometry
-                dggrid_polygons.append(polygon)
-        except Exception:
-            continue
-    
-    if len(dggrid_polygons) == 1:
-        return dggrid_polygons[0]
-    return dggrid_polygons
+    dggrid_cells = dggrid_instance.grid_cell_polygons_from_cellids(
+                dggrid_ids, dggs_type, resolution, split_dateline=True
+            )    
+   
+    return dggrid_cells
 
 def dggrid2geo_cli():
     """
@@ -95,25 +77,13 @@ def dggrid2geojson(dggrid_instance, dggrid_ids, dggs_type, resolution):
     if isinstance(dggrid_ids, (str, int)):
         dggrid_ids = [dggrid_ids]
     
-    dggrid_features = []
-    for dggrid_id in dggrid_ids:
-        try:
-            cell_polygon = dggrid2geo(dggrid_instance, dggrid_id, dggs_type, resolution)
-            # Determine number of edges based on DGGS type
-            num_edges = 6  # Default for most DGGS types
-            if "ISEA4" in dggs_type:
-                num_edges = 4
-            elif "ISEA3" in dggs_type:
-                num_edges = 3
-            
-            dggrid_feature = geodesic_dggs_to_feature(
-                "dggrid", str(dggrid_id), resolution, cell_polygon, num_edges
-            )
-            dggrid_features.append(dggrid_feature)
-        except Exception:
-            continue
+    # Get the GeoDataFrame from dggrid2geo
+    gdf = dggrid2geo(dggrid_instance, dggrid_ids, dggs_type, resolution)
     
-    return {"type": "FeatureCollection", "features": dggrid_features}
+    # Convert GeoDataFrame to GeoJSON dictionary
+    geojson_dict = json.loads(gdf.to_json())
+    
+    return geojson_dict
 
 
 def dggrid2geojson_cli():

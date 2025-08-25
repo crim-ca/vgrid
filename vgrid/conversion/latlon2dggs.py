@@ -293,20 +293,17 @@ def latlon2dggrid(dggrid_instance,dggs_type,lat, lon, res, address_type="SEQNUM"
         dggs_type=dggs_type,
         resolution=res,
     )
-    # seqnum = dggrid_cell.loc[0, "seqnums"]
-    # address_type_transform = dggrid_instance.address_transform(
-    #     [seqnum],
-    #     dggs_type=dggs_type,
-    #     resolution=res,
-    #     mixed_aperture_level=None,
-    #     input_address_type="SEQNUM",
-    #     output_address_type=address_type,
-    # )
-    # # cell_id_api = {f'{dggs_type}_{res}_{address_type_transform.columns[1]}': address_type_transform.loc[0,address_type]}
-    # dggrid_cell_id = address_type_transform.loc[0, address_type]
-    # return dggrid_cell_id
-    # return address_type_transform
-    return dggrid_cell
+    seqnum = dggrid_cell.loc[0, "name"]
+    address_type_transform = dggrid_instance.address_transform(
+        [seqnum],
+        dggs_type=dggs_type,
+        resolution=res,
+        mixed_aperture_level=None,
+        input_address_type="SEQNUM",
+        output_address_type=address_type,
+    )
+    dggrid_cell_id = address_type_transform.loc[0, address_type]
+    return dggrid_cell_id
 
 def latlon2dggrid_cli():
     """
