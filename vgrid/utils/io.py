@@ -6,7 +6,7 @@ import zipfile
 import tarfile
 import requests
 from urllib.parse import urlparse
-from vgrid.utils.constants import DGGS_TYPES, DGGAL_TYPES
+from vgrid.utils.constants import DGGS_TYPES, DGGAL_TYPES, DGGRID_TYPES
 
 def process_input_data_compact(input_data, id_field=None, crs="EPSG:4326"):
     """
@@ -437,11 +437,8 @@ def validate_dggal_type(dggal_type: str):
         raise ValueError(f"Invalid DGGA type '{dggal_type}'. Valid types are: {available_types}")
     return dggal_type
 
-
 def validate_dggal_resolution(dggal_type: str, resolution: int) -> int: 
-    dggal_type = dggal_type.strip().lower()
-    if dggal_type not in DGGAL_TYPES:
-        raise ValueError(f"dggal_type must be one of {list(DGGAL_TYPES.keys())}")
+    dggal_type = validate_dggal_type(dggal_type)
     
     min_res = DGGAL_TYPES[dggal_type]["min_res"]    
     max_res = DGGAL_TYPES[dggal_type]["max_res"]
@@ -451,6 +448,22 @@ def validate_dggal_resolution(dggal_type: str, resolution: int) -> int:
         )
     return resolution
 
+def validate_dggrid_type(dggrid_type: str): 
+    dggrid_type = dggrid_type.strip().upper()   
+    available_types = list(DGGRID_TYPES.keys())
+    if dggrid_type not in available_types:
+        raise ValueError(f"Invalid DGGRID type '{dggrid_type}'. Valid types are: {available_types}")
+    return dggrid_type
+
+def validate_dggrid_resolution(dggrid_type: str, resolution: int) -> int: 
+    dggrid_type = validate_dggrid_type(dggrid_type)    
+    min_res = DGGRID_TYPES[dggrid_type]["min_res"]    
+    max_res = DGGRID_TYPES[dggrid_type]["max_res"]  
+    if resolution < min_res or resolution > max_res:
+        raise ValueError(
+            f"Resolution for '{dggrid_type}' must be in range [{min_res}..{max_res}], got {resolution}"
+        )
+    return resolution
 
 def gars_num_cells(resolution: int) -> int:
     """

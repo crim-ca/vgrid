@@ -25,7 +25,7 @@ from .garsstats import garsstats
 from .dggalstats import dggalstats
 
 # DGGRID statistics
-from .dggridstats import dggridstats
+# from .dggridstats import dggridstats
 
 __all__ = [
     # H3 statistics
@@ -61,7 +61,7 @@ __all__ = [
     # GARS statistics
     'garsstats',
     # DGGRID statistics
-    'dggridstats',
+    # 'dggridstats',
     # DGGAL statistics
     'dggalstats'
 ]

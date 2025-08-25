@@ -23,16 +23,44 @@ from vgrid.utils.constants import VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD, VMIN_HEX, 
 from vgrid.generator.dggridgen import dggridgen
 from dggrid4py import tool, DGGRIDv7, dggs_types
 from pyproj import Geod
+from vgrid.utils.io import  validate_dggrid_resolution, validate_dggrid_type
+from vgrid.utils.constants import DGGRID_TYPES, AUTHALIC_AREA   
 
 geod = Geod(ellps="WGS84")
 
-def dggridstats(dggrid_instance, dggs_type, resolution):
+def dggridstats(dggrid_instance: DGGRIDv7, dggs_type: str):
     """
     Calculate and display statistics for a given DGGRID DGGS type and resolution
     """
-    dggrid_metrics = dggrid_instance.grid_stats_table(dggs_type, resolution)
-    print(dggrid_metrics)
+    dggs_type = validate_dggrid_type(dggs_type)
+    max_res = DGGRID_TYPES[dggs_type]["max_res"]
+    dggrid_info = dggrid_instance.grid_stats_table(dggs_type, max_res)
+    return dggrid_info
 
+def dggridstats_cli():
+    """
+    Command-line interface for generating DGGRID DGGS statistics.
+    """
+    parser = argparse.ArgumentParser(description="Export or display DGGRID stats.")
+    parser.add_argument(
+        "-dggs",
+        "--dggs_type",
+        choices=dggs_types,
+        help="Select a DGGS type from the available options.",
+    )
+    args = parser.parse_args()
+
+    dggrid_exec = tool.get_portable_executable(".")
+    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, 
+                                tmp_geo_out_legacy=False, debug=False)
+
+    dggs_type = args.dggs_type
+    try:
+        print(dggridstats(dggrid_instance, dggs_type))
+    except Exception:
+        print(
+            "Please ensure that the -r <resolution> are set appropriately, and there is an excutable DGGRID located at /usr/local/bin/dggrid. Please install DGGRID following instructions from https://github.com/sahrk/DGGRID/blob/master/INSTALL.md"
+        )
 
 def dggridinspect(dggrid_instance, dggs_type: str, res: int, crs: str | None = None) -> gpd.GeoDataFrame:
     """
@@ -138,43 +166,6 @@ def dggrid_compactness(gdf: gpd.GeoDataFrame, dggs_type: str = "DGGRID", crs: st
     plt.tight_layout()
 
 
-def dggridstats_cli():
-    """
-    Command-line interface for generating DGGRID DGGS statistics.
-    """
-    parser = argparse.ArgumentParser(description="Export or display DGGRID stats.")
-    parser.add_argument(
-        "-dggs",
-        "--dggs_type",
-        choices=dggs_types,
-        help="Select a DGGS type from the available options.",
-    )
-    parser.add_argument(
-        "-r", "--resolution", type=int, required=True, help="resolution"
-    )
-    args = parser.parse_args()
-
-    # dggrid_instance = DGGRIDv7(
-    #     executable="/usr/local/bin/dggrid",
-    #     working_dir=".",
-    #     capture_logs=False,
-    #     silent=True,
-    #     tmp_geo_out_legacy=False,
-    #     debug=False,
-    # )
-    dggrid_exec = tool.get_portable_executable(".")
-    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
-
-    dggs_type = args.dggs_type
-    resolution = args.resolution
-    try:
-        dggridstats(dggrid_instance, dggs_type, resolution)
-    except Exception:
-        print(
-            "Please ensure that the -r <resolution> are set appropriately, and there is an excutable DGGRID located at /usr/local/bin/dggrid. Please install DGGRID following instructions from https://github.com/sahrk/DGGRID/blob/master/INSTALL.md"
-        )
-
-
 def dggridinspect_cli():
     """
     Command-line interface for DGGRID cell inspection.
@@ -191,7 +182,8 @@ def dggridinspect_cli():
     res = args.resolution if args.resolution is not None else 0
     
     dggrid_exec = tool.get_portable_executable(".")
-    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
+    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, 
+                                has_gdal=False, tmp_geo_out_legacy=False, debug=False)
 
     print(dggridinspect(dggrid_instance, args.dggs_type, res, crs=args.crs))
 
