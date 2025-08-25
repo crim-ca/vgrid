@@ -52,7 +52,7 @@ def dggridstats_cli():
 
     dggrid_exec = tool.get_portable_executable(".")
     dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, 
-                                tmp_geo_out_legacy=False, debug=False)
+                                tmp_geo_out_legacy=True, debug=False)
 
     dggs_type = args.dggs_type
     try:
@@ -183,7 +183,7 @@ def dggridinspect_cli():
     
     dggrid_exec = tool.get_portable_executable(".")
     dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, 
-                                has_gdal=False, tmp_geo_out_legacy=False, debug=False)
+                                has_gdal=False, tmp_geo_out_legacy=True, debug=False)
 
     print(dggridinspect(dggrid_instance, args.dggs_type, res, crs=args.crs))
 

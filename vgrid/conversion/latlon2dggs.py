@@ -23,7 +23,7 @@ from vgrid.utils.constants import ISEA3H_RES_ACCURACY_DICT, ISEA4T_RES_ACCURACY_
 from dggrid4py import DGGRIDv7
 from dggrid4py import tool
 dggrid_exec = tool.get_portable_executable(".")
-dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=False, debug=False)
+dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
 
 # from vgrid.dggs.healpy_helper import _latlon2cellid
 import geopandas as gpd
@@ -291,7 +291,7 @@ def latlon2dggrid(dggrid_instance,dggs_type,lat, lon, res, address_type="SEQNUM"
     #         working_dir=".",
     #         capture_logs=False,
     #         silent=True,
-    #         tmp_geo_out_legacy=False,
+    #         ,
     #         debug=False,
     #     )
     point = Point(lon, lat)
@@ -346,7 +346,7 @@ def latlon2dggrid_cli():
     res = args.res
     address_type = args.address_type
     dggrid_exec = tool.get_portable_executable(".")
-    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=False, debug=False)
+    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
     dggrid_cell_id = latlon2dggrid(dggrid_instance, dggs_type, args.lat, args.lon,res, address_type)
     print(dggrid_cell_id)
 
