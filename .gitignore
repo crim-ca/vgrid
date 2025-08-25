@@ -15,7 +15,7 @@ __pycache__/
 # Ignore build, dist folder
 data/
 references/
-dist/
+build/
 site/
 *.egg-info/
 *.egg
