@@ -8,6 +8,7 @@ __pycache__/
 # Ignore environment-specific settings
 .env
 .venv
+.linuxvenv
 # Ignore editor-specific files
 .vscode/
 
@@ -35,3 +36,5 @@ docs/notebooks/*.exe
 docs/notebooks/*.txt
 docs/notebooks/metafile_*
 docs/notebooks/rgb.tif
+dggrid-linux-x64
+dggrid-windows-x64.exe

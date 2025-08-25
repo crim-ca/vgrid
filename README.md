@@ -300,6 +300,7 @@ Generate DGGS at a specific resolution within a bounding box
 > quadkeyinspect -r 7
 > maidenheadinspect -r 2
 > garsinspect -r 1
+> dggridinspect -t ISEA4T -r 3
 ```
 
 <div align="center">
