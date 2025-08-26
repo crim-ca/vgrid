@@ -23,7 +23,8 @@ import argparse
 
 from dggrid4py import DGGRIDv7, dggs_types
 from dggrid4py import tool
-from vgrid.conversion.latlon2dggs import validate_dggrid_type, validate_dggrid_resolution
+from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution
+from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 
 def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution):
     """
@@ -39,10 +40,16 @@ def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution):
     # Convert dggrid_id to seqnum
     for dggrid_id in dggrid_ids:
         print(dggrid_id)
+    
     dggrid_cells = dggrid_instance.grid_cell_polygons_from_cellids(
                 dggrid_ids, dggs_type, resolution, split_dateline=True
             )    
-   
+    # Rename global_id column to dggrid_{dggs_type.lower()}
+    dggrid_cells = dggrid_cells.rename(columns={'global_id': f"dggrid_{dggs_type.lower()}"})
+    # Add resolution property
+    dggrid_cells['resolution'] = resolution
+    
+
     return dggrid_cells
 
 def dggrid2geo_cli():
@@ -82,8 +89,7 @@ def dggrid2geojson(dggrid_instance, dggs_type, dggrid_ids, resolution):
         dggrid_ids = [dggrid_ids]
     
     # Get the GeoDataFrame from dggrid2geo
-    gdf = dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution)
-    
+    gdf = dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution)    
     # Ensure the geometry column is set as active
     if 'geometry' in gdf.columns:
         gdf = gdf.set_geometry('geometry')
