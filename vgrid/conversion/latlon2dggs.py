@@ -22,8 +22,6 @@ if platform.system() == "Windows":
 from vgrid.utils.constants import ISEA3H_RES_ACCURACY_DICT, ISEA4T_RES_ACCURACY_DICT, DGGAL_TYPES
 from dggrid4py import DGGRIDv7
 from dggrid4py import tool
-dggrid_exec = tool.get_portable_executable(".")
-dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
 
 # from vgrid.dggs.healpy_helper import _latlon2cellid
 import geopandas as gpd
@@ -51,6 +49,7 @@ from vgrid.utils.io import  (
     validate_olc_resolution,
     validate_dggal_type,
     validate_dggal_resolution,
+    validate_dggrid_resolution, 
 )
 
 from vgrid.dggs.easedggs.dggs.grid_addressing import geos_to_grid_ids
@@ -286,6 +285,7 @@ def latlon2isea3h_cli():
 
 def latlon2dggrid(dggrid_instance,dggs_type,lat, lon, res, address_type="SEQNUM"):
     point = Point(lon, lat)
+    res = validate_dggrid_resolution(res)       
     geodf_points_wgs84 = gpd.GeoDataFrame([{"geometry": point}], crs="EPSG:4326")
     dggrid_cell = dggrid_instance.cells_for_geo_points(
         geodf_points_wgs84=geodf_points_wgs84,
@@ -314,13 +314,14 @@ def latlon2dggrid_cli():
                                      Usage: latlon2dggrid <lat> <lon> <dggs_type> <res>. \
                                      Ex: latlon2dggrid  10.775275567242561 106.70679737574993 ISEA7H 13"
     )
-    parser.add_argument("lat", type=float, help="Input Latitude")
-    parser.add_argument("lon", type=float, help="Input Longitude")
     parser.add_argument(
         "dggs_type",
         choices=dggs_types,
         help="Select a DGGS type from the available options.",
     )
+
+    parser.add_argument("lat", type=float, help="Input Latitude")
+    parser.add_argument("lon", type=float, help="Input Longitude")
     parser.add_argument("res", type=int, help="Resolution")
     parser.add_argument(
         "address_type",
@@ -335,7 +336,7 @@ def latlon2dggrid_cli():
     address_type = args.address_type
     dggrid_exec = tool.get_portable_executable(".")
     dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
-    dggrid_cell_id = latlon2dggrid(dggrid_instance, dggs_type, args.lat, args.lon,res, address_type)
+    dggrid_cell_id = latlon2dggrid(dggrid_instance, dggs_type, args.lat, args.lon, res, address_type)
     print(dggrid_cell_id)
 
 
