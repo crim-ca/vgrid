@@ -289,23 +289,25 @@ def latlon2dggrid(dggrid_instance,dggs_type,lat, lon, res, address_type="SEQNUM"
     dggs_type = validate_dggrid_type(dggs_type)
     res = validate_dggrid_resolution(dggs_type, res)       
     geodf_points_wgs84 = gpd.GeoDataFrame([{"geometry": point}], crs="EPSG:4326")
-    dggrid_cell = dggrid_instance.cells_for_geo_points(
+    
+    dggrid_id = dggrid_instance.cells_for_geo_points(
         geodf_points_wgs84=geodf_points_wgs84,
         cell_ids_only=True,
         dggs_type=dggs_type,
         resolution=res,
+        # output_address_type=address_type,
     )
-    seqnum = dggrid_cell.loc[0, "name"]
-    address_type_transform = dggrid_instance.address_transform(
-        [seqnum],
-        dggs_type=dggs_type,
-        resolution=res,
-        mixed_aperture_level=None,
-        input_address_type="SEQNUM",
-        output_address_type=address_type,
-    )
-    dggrid_cell_id = address_type_transform.loc[0, address_type]
-    return dggrid_cell_id
+    # seqnum = dggrid_cell.loc[0, "name"]
+    # address_type_transform = dggrid_instance.address_transform(
+    #     [seqnum],
+    #     dggs_type=dggs_type,
+    #     resolution=res,
+    #     mixed_aperture_level=None,
+    #     input_address_type="SEQNUM",
+    #     output_address_type=address_type,
+    # )
+    # dggrid_cell_id = address_type_transform.loc[0, address_type]
+    return dggrid_id
 
 def latlon2dggrid_cli():
     """
