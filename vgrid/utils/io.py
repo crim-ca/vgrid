@@ -430,21 +430,21 @@ def validate_olc_resolution(resolution: int) -> int:
     return resolution
 
 
-def validate_dggal_type(dggal_type: str): 
-    dggal_type = dggal_type.strip().lower()   
+def validate_dggal_type(dggs_type: str): 
+    dggs_type = dggs_type.strip().lower()   
     available_types = list(DGGAL_TYPES.keys())
-    if dggal_type not in available_types:
-        raise ValueError(f"Invalid DGGA type '{dggal_type}'. Valid types are: {available_types}")
-    return dggal_type
+    if dggs_type not in available_types:
+        raise ValueError(f"Invalid DGGA type '{dggs_type}'. Valid types are: {available_types}")
+    return dggs_type
 
-def validate_dggal_resolution(dggal_type: str, resolution: int) -> int: 
-    dggal_type = validate_dggal_type(dggal_type)
+def validate_dggal_resolution(dggs_type: str, resolution: int) -> int: 
+    dggs_type = validate_dggal_type(dggs_type)
     
-    min_res = DGGAL_TYPES[dggal_type]["min_res"]    
-    max_res = DGGAL_TYPES[dggal_type]["max_res"]
+    min_res = DGGAL_TYPES[dggs_type]["min_res"]    
+    max_res = DGGAL_TYPES[dggs_type]["max_res"]
     if resolution < min_res or resolution > max_res:
         raise ValueError(
-            f"Resolution for '{dggal_type}' must be in range [{min_res}..{max_res}], got {resolution}"
+            f"Resolution for '{dggs_type}' must be in range [{min_res}..{max_res}], got {resolution}"
         )
     return resolution
 

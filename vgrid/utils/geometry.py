@@ -579,12 +579,12 @@ def check_crossing_geom(geom):
     
     return crossed
 
-def dggal_to_geo(dggal_type: str, zone_id: str, options: dict = {}):
+def dggal_to_geo(dggs_type: str, zone_id: str, options: dict = {}):
     """
     Convert a DGGAL ZoneID to a Shapely Polygon.
     
     Args:
-        dggal_type (str): The DGGS type (e.g., 'isea3h', 'isea9r', 'ivea3h', 'ivea9r', 'rtea3h', 'rtea9r', 'gnosis', 'rhealpix')
+        dggs_type (str): The DGGS type (e.g., 'isea3h', 'isea9r', 'ivea3h', 'ivea9r', 'rtea3h', 'rtea9r', 'gnosis', 'rhealpix')
         zone_id (str): The zone identifier
         options (dict): Options for geometry generation
             - 'crs' (str | None): "5x6" or "isea" to select alternate CRS; default WGS84
@@ -593,9 +593,9 @@ def dggal_to_geo(dggal_type: str, zone_id: str, options: dict = {}):
         shapely.geometry.Polygon: Shapely Polygon or None if invalid zone
     """
     # Validate DGGS type
-    dggal_type = validate_dggal_type(dggal_type)    
+    dggs_type = validate_dggal_type(dggs_type)    
     # Create the appropriate DGGS instance
-    dggs_class_name = DGGAL_TYPES[dggal_type]["class_name"]
+    dggs_class_name = DGGAL_TYPES[dggs_type]["class_name"]
     dggrs = globals()[dggs_class_name]()
     
     # Get zone
