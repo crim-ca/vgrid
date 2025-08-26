@@ -4,8 +4,12 @@ import argparse
 from dggrid4py import tool,DGGRIDv7, dggs_types
 from dggrid4py.dggrid_runner import output_address_types
 from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution
 
 def generate_grid(dggrid_instance, dggs_type, resolution, bbox, address_type):
+    dggs_type = validate_dggrid_type(dggs_type)
+    resolution = validate_dggrid_resolution(dggs_type, resolution)
+    
     def address_transform(dggrid_seqnum, dggs_type, resolution, address_type):
         address_type_transform = dggrid_instance.address_transform(
             [dggrid_seqnum],
