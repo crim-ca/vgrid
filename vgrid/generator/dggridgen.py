@@ -84,7 +84,7 @@ def dggridgen(dggrid_instance, dggs_type, resolution, bbox=None, address_type="S
 def dggridgen_cli():
     parser = argparse.ArgumentParser(description="Generate DGGRID.")
     parser.add_argument(
-        "-t",
+        "-dggs",
         "--dggs_type",
         choices=dggs_types,
         help="Select a DGGS type from the available options.",
@@ -109,18 +109,15 @@ def dggridgen_cli():
 
     dggrid_exec = tool.get_portable_executable(".")
     dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
+    
     resolution = args.resolution
     dggs_type = args.dggs_type
     bbox = args.bbox
     address_type = args.address_type
-    try:
-        dggrid_exec = tool.get_portable_executable(".")
-        dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
-        dggridgen (dggrid_instance, dggs_type, resolution, bbox, address_type)
-    except Exception:
-        print(
-            "Please ensure that -a <address_type> are set appropriately, and there is an excutable DGGRID located at /usr/local/bin/dggrid. Please install DGGRID following instructions from https://github.com/sahrk/DGGRID/blob/master/INSTALL.md"
-        )
+    
+    dggrid_gdf = dggridgen (dggrid_instance, dggs_type, resolution, bbox, address_type)
+    print (dggrid_gdf)
+    
    
 if __name__ == "__main__":
     dggridgen_cli()

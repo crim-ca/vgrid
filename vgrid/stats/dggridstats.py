@@ -23,8 +23,8 @@ from vgrid.utils.constants import VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD, VMIN_HEX, 
 from vgrid.generator.dggridgen import dggridgen
 from dggrid4py import tool, DGGRIDv7, dggs_types
 from pyproj import Geod
-from vgrid.utils.io import  validate_dggrid_resolution, validate_dggrid_type
-from vgrid.utils.constants import DGGRID_TYPES, AUTHALIC_AREA   
+from vgrid.utils.io import  validate_dggrid_type
+from vgrid.utils.constants import DGGRID_TYPES   
 
 geod = Geod(ellps="WGS84")
 
@@ -62,7 +62,7 @@ def dggridstats_cli():
             "Please ensure that the -r <resolution> are set appropriately, and there is an excutable DGGRID located at /usr/local/bin/dggrid. Please install DGGRID following instructions from https://github.com/sahrk/DGGRID/blob/master/INSTALL.md"
         )
 
-def dggridinspect(dggrid_instance, dggs_type: str, res: int, crs: str | None = None) -> gpd.GeoDataFrame:
+def dggridinspect(dggrid_instance, dggs_type: str, resolution: int, crs: str | None = None) -> gpd.GeoDataFrame:
     """
     Generate detailed inspection data for a DGGRID DGGS type at a given resolution.
 
@@ -85,7 +85,7 @@ def dggridinspect(dggrid_instance, dggs_type: str, res: int, crs: str | None = N
     """
             
     # Generate grid using dggridgen
-    dggrid_gdf = dggridgen(dggrid_instance, dggs_type, res, output_format="gpd")
+    dggrid_gdf = dggridgen(dggrid_instance, dggs_type, resolution, output_format="gpd")
 
     # Determine whether current CRS is geographic; compute metrics accordingly
     if dggrid_gdf.crs.is_geographic:
@@ -98,7 +98,7 @@ def dggridinspect(dggrid_instance, dggs_type: str, res: int, crs: str | None = N
         dggrid_gdf["crossed"] = False
 
     # Add resolution column
-    dggrid_gdf["resolution"] = res
+    dggrid_gdf["resolution"] = resolution
 
     # Calculate normalized area
     mean_area = dggrid_gdf["cell_area"].mean()

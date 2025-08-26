@@ -36,7 +36,9 @@ def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution):
     resolution = validate_dggrid_resolution(dggs_type, resolution)       
     if isinstance(dggrid_ids, (str, int)):
         dggrid_ids = [dggrid_ids]
-            
+    # Convert dggrid_id to seqnum
+    for dggrid_id in dggrid_ids:
+        print(dggrid_id)
     dggrid_cells = dggrid_instance.grid_cell_polygons_from_cellids(
                 dggrid_ids, dggs_type, resolution, split_dateline=True
             )    
