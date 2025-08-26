@@ -49,6 +49,7 @@ from vgrid.utils.io import  (
     validate_olc_resolution,
     validate_dggal_type,
     validate_dggal_resolution,
+    validate_dggrid_type,
     validate_dggrid_resolution, 
 )
 
@@ -285,7 +286,8 @@ def latlon2isea3h_cli():
 
 def latlon2dggrid(dggrid_instance,dggs_type,lat, lon, res, address_type="SEQNUM"):
     point = Point(lon, lat)
-    res = validate_dggrid_resolution(res)       
+    dggs_type = validate_dggrid_type(dggs_type)
+    res = validate_dggrid_resolution(dggs_type, res)       
     geodf_points_wgs84 = gpd.GeoDataFrame([{"geometry": point}], crs="EPSG:4326")
     dggrid_cell = dggrid_instance.cells_for_geo_points(
         geodf_points_wgs84=geodf_points_wgs84,

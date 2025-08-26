@@ -23,7 +23,7 @@ import argparse
 
 from dggrid4py import DGGRIDv7, dggs_types
 from dggrid4py import tool
-from vgrid.conversion.latlon2dggs import validate_dggrid_resolution
+from vgrid.conversion.latlon2dggs import validate_dggrid_type, validate_dggrid_resolution
 
 def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution):
     """
@@ -32,7 +32,8 @@ def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution):
     Skips invalid or error-prone cells.
     Returns a list of Shapely Polygon objects, or a single Polygon if only one input.
     """
-    resolution = validate_dggrid_resolution(resolution)
+    dggs_type = validate_dggrid_type(dggs_type) 
+    resolution = validate_dggrid_resolution(dggs_type, resolution)       
     if isinstance(dggrid_ids, (str, int)):
         dggrid_ids = [dggrid_ids]
             
