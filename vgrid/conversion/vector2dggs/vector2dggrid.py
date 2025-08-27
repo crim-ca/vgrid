@@ -352,8 +352,8 @@ def vector2dggrid(
         else:
             output_name = f"dggrid_{dggs_type}_{resolution}_{address_type}"
     
-    # return convert_to_output_format(result, output_format, output_name)
-    return result
+    return convert_to_output_format(result, output_format, output_name)
+    # return result
 
 def vector2dggrid_cli():        
     parser = argparse.ArgumentParser(description="Convert vector data to DGGRID grid cells")

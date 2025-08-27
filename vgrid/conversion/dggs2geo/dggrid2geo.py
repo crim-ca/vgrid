@@ -40,8 +40,8 @@ def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution):
     dggrid_cells = dggrid_instance.grid_cell_polygons_from_cellids(
                 dggrid_ids, dggs_type, resolution, split_dateline=True
             )    
-    # Rename global_id column to dgg_{dggs_type.lower()}
-    dggrid_cells = dggrid_cells.rename(columns={'global_id': f"dgg_{dggs_type.lower()}"})
+    # Rename global_id column to dggrid_{dggs_type.lower()}
+    dggrid_cells = dggrid_cells.rename(columns={'global_id': f"dggrid_{dggs_type.lower()}"})
     # Add resolution property
     dggrid_cells['resolution'] = resolution
     
