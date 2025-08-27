@@ -11,13 +11,14 @@ from dggrid4py.dggrid_runner import output_address_types
 from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution, create_dggrid_instance
 from vgrid.conversion.latlon2dggs import latlon2dggrid
 from vgrid.conversion.dggs2geo.dggrid2geo import dggrid2geo
+from vgrid.utils.geometry import check_predicate
 
 geod = Geod(ellps="WGS84")
 from vgrid.utils.io import process_input_data_vector, convert_to_output_format
 from vgrid.utils.constants import DGGRID_TYPES, OUTPUT_FORMATS, STRUCTURED_FORMATS    
 
 # Function to generate grid for Point
-def point_to_grid(dggrid_instance, dggs_type, feature, resolution,address_type="SEQNUM", predicate=None, compact=False, topology=False, include_properties=True):    
+def point_to_grid(dggrid_instance, dggs_type, feature, resolution,address_type="SEQNUM", predicate=None, compact=False, topology=False, include_properties=True, feature_properties=None):    
     """
     Generate DGGRID cell(s) for a Point or MultiPoint geometry by delegating to
     latlon2dggrid for ID lookup and dggrid2geo for polygonization.
@@ -27,29 +28,22 @@ def point_to_grid(dggrid_instance, dggs_type, feature, resolution,address_type="
     dggs_type = validate_dggrid_type(dggs_type)       
     resolution = validate_dggrid_resolution(dggs_type, resolution)
 
-    # Collect SEQNUM ids for all points
-    if feature.geom_type == "Point":
-        points = [feature]
-    elif feature.geom_type == "MultiPoint":
-        points = list(feature)
-    else:
-        return gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326").to_json()
-
-    seqnums = []
-    for point in points:
-        lat = float(point.y)
-        lon = float(point.x)
-        seqnum = latlon2dggrid(dggrid_instance, dggs_type, lat, lon, resolution, address_type="SEQNUM")
-        seqnums.append(seqnum)
+    # Expect a single Point; MultiPoint handled by geometry2dggrid
+    lat = float(feature.y)
+    lon = float(feature.x)
+    seqnum = latlon2dggrid(dggrid_instance, dggs_type, lat, lon, resolution, address_type="SEQNUM")
+    seqnums = [seqnum]
 
     # Build polygons from SEQNUM ids
-    gdf = dggrid2geo(dggrid_instance, dggs_type, seqnums, resolution)  
-
+    gdf = dggrid2geo(dggrid_instance, dggs_type, seqnums, resolution)
+    if include_properties and feature_properties:
+        for key, value in feature_properties.items():
+            gdf[key] = value
     return gdf
 
 
 # Function to generate grid for Polyline
-def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_type="SEQNUM", predicate=None, compact=False, topology=False, include_properties=True):
+def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_type="SEQNUM", predicate=None, compact=False, topology=False, include_properties=True, feature_properties=None):
     """
     Generate DGGRID cells intersecting with a LineString or MultiLineString geometry.
 
@@ -88,8 +82,11 @@ def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_ty
             output_address_type=address_type,
         )
 
-        # Keep only grid cells that intersect the polyline
-        dggrid_gdf = dggrid_gdf[dggrid_gdf.intersects(feature)]
+        # Keep only grid cells that match predicate (defaults to intersects)
+        if predicate:
+            dggrid_gdf = dggrid_gdf[dggrid_gdf.geometry.apply(lambda cell: check_predicate(cell, feature, predicate))]
+        else:
+            dggrid_gdf = dggrid_gdf[dggrid_gdf.intersects(feature)]
 
         try:
             if address_type != "SEQNUM":
@@ -118,6 +115,9 @@ def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_ty
         except Exception:
             pass
         # Append the filtered GeoDataFrame to the list
+        if include_properties and feature_properties and not dggrid_gdf.empty:
+            for key, value in feature_properties.items():
+                dggrid_gdf[key] = value
         merged_grids.append(dggrid_gdf)
 
     # Merge all filtered grids into one GeoDataFrame
@@ -131,7 +131,7 @@ def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_ty
     return final_grid
 
 
-def polygon_to_grid(dggrid_instance, dggs_type, feature, resolution, address_type="SEQNUM", predicate=None, compact=False, topology=False, include_properties=True):   
+def polygon_to_grid(dggrid_instance, dggs_type, feature, resolution, address_type="SEQNUM", predicate=None, compact=False, topology=False, include_properties=True, feature_properties=None):   
     """
     Generate DGGRID cells intersecting with a given polygon or multipolygon geometry.
 
@@ -170,8 +170,11 @@ def polygon_to_grid(dggrid_instance, dggs_type, feature, resolution, address_typ
             output_address_type=address_type,
         )
 
-        # Keep only grid cells that intersect the polygon
-        dggrid_gdf = dggrid_gdf[dggrid_gdf.intersects(feature)]
+        # Keep only grid cells that satisfy predicate (defaults to intersects)
+        if predicate:
+            dggrid_gdf = dggrid_gdf[dggrid_gdf.geometry.apply(lambda cell: check_predicate(cell, feature, predicate))]
+        else:
+            dggrid_gdf = dggrid_gdf[dggrid_gdf.intersects(feature)]
         try:
             if address_type != "SEQNUM":
 
@@ -200,6 +203,9 @@ def polygon_to_grid(dggrid_instance, dggs_type, feature, resolution, address_typ
             pass
 
         # Append the filtered GeoDataFrame to the list
+        if include_properties and feature_properties and not dggrid_gdf.empty:
+            for key, value in feature_properties.items():
+                dggrid_gdf[key] = value
         merged_grids.append(dggrid_gdf)
 
     # Merge all filtered grids into one GeoDataFrame
@@ -211,6 +217,107 @@ def polygon_to_grid(dggrid_instance, dggs_type, feature, resolution, address_typ
         final_grid = gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326")
 
     return final_grid
+
+
+def geometry2dggrid(
+    dggrid_instance,
+    dggs_type,
+    geometries,
+    resolution=None,
+    address_type="SEQNUM",
+    properties_list=None,
+    predicate=None,
+    compact=False,
+    topology=False,
+    include_properties=True,
+):
+    """
+    Convert a list of geometries to DGGRID grid cells. Mirrors geometry2isea4t pattern.
+    """
+    dggs_type = validate_dggrid_type(dggs_type)
+    resolution = validate_dggrid_resolution(dggs_type, resolution)
+
+    # Normalize inputs
+    if not isinstance(geometries, list):
+        geometries = [geometries]
+
+    if properties_list is None:
+        properties_list = [{} for _ in geometries]
+    elif not isinstance(properties_list, list):
+        properties_list = [properties_list for _ in geometries]
+
+    # Optionally collect combined geometries for topology (placeholder; no resolution auto-adjust here)
+    all_points = None
+    all_polylines = None
+    all_polygons = None
+    if topology:
+        from shapely.geometry import MultiPoint, MultiLineString, MultiPolygon
+        points_list = []
+        polylines_list = []
+        polygons_list = []
+        for geom in geometries:
+            if geom is None:
+                continue
+            if geom.geom_type == "Point":
+                points_list.append(geom)
+            elif geom.geom_type == "MultiPoint":
+                points_list.extend(list(geom.geoms))
+            elif geom.geom_type == "LineString":
+                polylines_list.append(geom)
+            elif geom.geom_type == "MultiLineString":
+                polylines_list.extend(list(geom.geoms))
+            elif geom.geom_type == "Polygon":
+                polygons_list.append(geom)
+            elif geom.geom_type == "MultiPolygon":
+                polygons_list.extend(list(geom.geoms))
+        if points_list:
+            all_points = MultiPoint(points_list)
+        if polylines_list:
+            all_polylines = MultiLineString(polylines_list)
+        if polygons_list:
+            all_polygons = MultiPolygon(polygons_list)
+
+    all_cells = []
+    for idx, geom in tqdm(enumerate(geometries), desc="Processing features", total=len(geometries)):
+        if geom is None:
+            continue
+        props = properties_list[idx] if properties_list and idx < len(properties_list) else {}
+        if not include_properties:
+            props = {}
+
+        if geom.geom_type == "Point":
+            gdf = point_to_grid(
+                dggrid_instance, dggs_type, geom, resolution, address_type, predicate, compact, topology, include_properties, props
+            )
+            if not gdf.empty:
+                all_cells.append(gdf)
+        elif geom.geom_type == "MultiPoint":
+            for pt in geom.geoms:
+                gdf = point_to_grid(
+                    dggrid_instance, dggs_type, pt, resolution, address_type, predicate, compact, topology, include_properties, props
+                )
+                if not gdf.empty:
+                    all_cells.append(gdf)
+        elif geom.geom_type in ["LineString", "MultiLineString"]:
+            gdf = polyline_to_grid(
+                dggrid_instance, dggs_type, geom, resolution, address_type, predicate, compact, topology, include_properties, props
+            )
+            if not gdf.empty:
+                all_cells.append(gdf)
+        elif geom.geom_type in ["Polygon", "MultiPolygon"]:
+            gdf = polygon_to_grid(
+                dggrid_instance, dggs_type, geom, resolution, address_type, predicate, compact, topology, include_properties, props
+            )
+            if not gdf.empty:
+                all_cells.append(gdf)
+
+    if all_cells:
+        final_gdf = gpd.GeoDataFrame(
+            pd.concat(all_cells, ignore_index=True), crs=all_cells[0].crs
+        )
+    else:
+        final_gdf = gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326")
+    return final_gdf
 
 
 def geodataframe2dggrid(
@@ -225,56 +332,66 @@ def geodataframe2dggrid(
     include_properties=True,
 ):
     """
-    Convert a GeoDataFrame to DGGRID grid cells.
-
-    Args:
-        gdf: GeoDataFrame with vector geometries
-        dggrid_instance: DGGRIDv7 instance for grid operations.
-        dggs_type: DGGS type (e.g., ISEA4H, FULLER, etc.)
-        resolution: Resolution for the DGGRID
-        address_type: Output address type (default: SEQNUM)
-        include_properties: Whether to include original feature properties
-
-    Returns:
-        GeoDataFrame: GeoDataFrame containing DGGRID cells
+    Convert a GeoDataFrame to DGGRID grid cells using geometry2dggrid.
     """
-    all_cells = []
-    
-    for idx, row in tqdm(gdf.iterrows(), desc="Processing features", total=len(gdf)):
-        geometry = row.geometry
-        if geometry is None:
-            continue
-            
-        # Get properties if requested
-        properties = {}
-        if include_properties:
-            properties = row.drop(labels=["geometry"]).to_dict()
-        
-        # Process based on geometry type
-        if geometry.geom_type in ["Point", "MultiPoint"]:
-            cells_gdf = point_to_grid(dggrid_instance, dggs_type, geometry, resolution, address_type, predicate, compact, topology, include_properties)
-            if not cells_gdf.empty:
-                all_cells.append(cells_gdf)
-                
-        elif geometry.geom_type in ["LineString", "MultiLineString"]:
-            cells_gdf = polyline_to_grid(dggrid_instance, dggs_type, geometry, resolution, address_type, predicate, compact, topology, include_properties)
-            if not cells_gdf.empty:
-                all_cells.append(cells_gdf)
-                
-        elif geometry.geom_type in ["Polygon", "MultiPolygon"]:
-            cells_gdf = polygon_to_grid(dggrid_instance, dggs_type, geometry, resolution, address_type, predicate, compact, topology, include_properties)
-            if not cells_gdf.empty:
-                all_cells.append(cells_gdf)
-    
-    # Merge all collected GeoDataFrames
-    if all_cells:
-        final_gdf = gpd.GeoDataFrame(
-            pd.concat(all_cells, ignore_index=True), crs=all_cells[0].crs   
-        )
-    else:
-        final_gdf = gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326")
-    
-    return final_gdf
+    geometries = []
+    properties_list = []
+    for _, row in gdf.iterrows():
+        geom = row.geometry
+        if geom is not None:
+            geometries.append(geom)
+            props = row.drop(labels=["geometry"]).to_dict() if include_properties else {}
+            properties_list.append(props)
+
+    return geometry2dggrid(
+        dggrid_instance,
+        dggs_type,
+        geometries,
+        resolution,
+        address_type,
+        properties_list,
+        predicate,
+        compact,
+        topology,
+        include_properties,
+    )
+
+
+def dataframe2dggrid(
+    dggrid_instance,
+    dggs_type,
+    df,
+    resolution=None,
+    address_type="SEQNUM",
+    predicate=None,
+    compact=False,
+    topology=False,
+    include_properties=True,
+):
+    geometries = []
+    properties_list = []
+    for _, row in df.iterrows():
+        geom = row.geometry if "geometry" in row else row["geometry"]
+        if geom is not None:
+            geometries.append(geom)
+            props = row.to_dict()
+            if "geometry" in props:
+                del props["geometry"]
+            if not include_properties:
+                props = {}
+            properties_list.append(props)
+    return geometry2dggrid(
+        dggrid_instance,
+        dggs_type,
+        geometries,
+        resolution,
+        address_type,
+        properties_list,
+        predicate,
+        compact,
+        topology,
+        include_properties,
+    )
 
 
 def vector2dggrid(

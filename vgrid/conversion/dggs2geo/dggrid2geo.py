@@ -22,7 +22,7 @@ import json
 import argparse
 
 from dggrid4py import dggs_types
-from dggrid4py.dggrid_runner import input_address_types     
+from dggrid4py.dggrid_runner import output_address_types     
 from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution, create_dggrid_instance
 
 def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution, input_address_type="SEQNUM"):
@@ -72,19 +72,21 @@ def dggrid2geo_cli():
                                      Ex: dggrid2geo 783229476878 ISEA7H 13 SEQNUM"
     )
     parser.add_argument(
-        "dggrid_ids",
-        nargs="+",
-        help="Input DGGRID cell ID(s)"
-    )
-    parser.add_argument(
         "dggs_type",
         choices=dggs_types,
         help="Select a DGGS type from the available options.",
     )
+    
+    parser.add_argument(
+        "dggrid_ids",
+        nargs="+",
+        help="Input DGGRID cell ID(s)"
+    )
+
     parser.add_argument("resolution", type=int, help="resolution")
     parser.add_argument(
         "input_address_type",
-        choices=input_address_types,
+        choices=output_address_types,
         default="SEQNUM",
         nargs="?",  # This makes the argument optional
         help="Select an input address type from the available options.",
@@ -125,20 +127,21 @@ def dggrid2geojson_cli():
                                      Usage: dggrid2geojson <cell_ids> <dggs_type> <res> [input_address_type]. \
                                      Ex: dggrid2geojson 783229476878 ISEA7H 13 SEQNUM"
     )
-    parser.add_argument(
-        "dggrid_ids",
-        nargs="+",
-        help="Input DGGRID cell ID(s)"
-    )
+  
     parser.add_argument(
         "dggs_type",
         choices=dggs_types,
         help="Select a DGGS type from the available options.",
     )
+    parser.add_argument(
+        "dggrid_ids",
+        nargs="+",
+        help="Input DGGRID cell ID(s)"
+    )
     parser.add_argument("resolution", type=int, help="resolution")
     parser.add_argument(
         "input_address_type",
-        choices=input_address_types,   
+        choices=output_address_types,   
         default="SEQNUM",
         nargs="?",  # This makes the argument optional
         help="Select an input address type from the available options.",

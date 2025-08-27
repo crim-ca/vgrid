@@ -24,100 +24,6 @@ from vgrid.generator.dggalgen import dggalgrid
 from vgrid.conversion.dggscompact.dggalcompact import dggalcompact
 
 
-def vector2dggal(
-    dggs_type: str,
-    vector_data,       
-    resolution: int,
-    predicate: str | None = None,
-    compact: bool = False,
-    topology: bool = False,
-    include_properties: bool = True,
-    output_format: str = "gpd",
-    **kwargs,
-):
-    """
-    Convert vector data to DGGAL grid cells for a given type and resolution.
-
-    - data: file path/URL/GeoDataFrame/GeoJSON/etc. (see process_input_data_vector)
-    - dggs_type: one of DGGAL_TYPES
-    - resolution: integer resolution
-    - compact: pass -compact to dgg CLI
-    - output_format: OUTPUT_FORMATS
-    """
-    gdf_input = process_input_data_vector(vector_data, **kwargs)   
-
-    # Build GeoDataFrames per geometry type and concatenate for performance
-    gdfs = []
-    for _, row in gdf_input.iterrows():
-        geom = row.geometry
-        if geom is None:
-            continue
-        props = row.drop(labels=[c for c in row.index if c == "geometry"], errors="ignore").to_dict()
-        if geom.geom_type == "Point":
-            selected = point2dggal(
-                dggs_type=dggs_type,
-                feature=geom,
-                resolution=resolution,
-                feature_properties=props,
-                compact=compact,
-                topology=topology,
-                include_properties=include_properties,
-            )
-            if isinstance(selected, gpd.GeoDataFrame) and not selected.empty:
-                gdfs.append(selected)
-        elif geom.geom_type == "MultiPoint":
-            for pt in geom.geoms:
-                selected = point2dggal(
-                    dggs_type=dggs_type,
-                    feature=pt,
-                    resolution=resolution,
-                    feature_properties=props,
-                    compact=compact,
-                    topology=topology,
-                    include_properties=include_properties,
-                )
-                if isinstance(selected, gpd.GeoDataFrame) and not selected.empty:
-                    gdfs.append(selected)
-        elif geom.geom_type in ("LineString", "MultiLineString"):
-            selected = polyline2dggal(
-                dggs_type=dggs_type,
-                feature=geom,
-                resolution=resolution,
-                feature_properties=props,
-                predicate=predicate,
-                compact=compact,
-                topology=topology,
-                include_properties=include_properties,
-            )
-            if isinstance(selected, gpd.GeoDataFrame) and not selected.empty:
-                gdfs.append(selected)
-        elif geom.geom_type in ("Polygon", "MultiPolygon"):
-            selected = polygon2dggal(
-                dggs_type=dggs_type,
-                feature=geom,
-                resolution=resolution,
-                feature_properties=props,
-                predicate=predicate,
-                compact=compact,
-                topology=topology,
-                include_properties=include_properties
-            )
-            if isinstance(selected, gpd.GeoDataFrame) and not selected.empty:
-                gdfs.append(selected)
-
-    if gdfs:
-        merged = gpd.GeoDataFrame(pd.concat(gdfs, ignore_index=True), geometry="geometry", crs="EPSG:4326")
-    else:
-        merged = gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326")
-
-    # Return or export
-    output_name = None
-    if output_format in OUTPUT_FORMATS:
-        # File outputs: prefer a stable name like <type>_grid_<res>
-        output_name = f"{dggs_type}_grid_{resolution}"
-    return convert_to_output_format(merged, output_format, output_name)
-
-
 def point2dggal(
     dggs_type: str | None = None,
     feature=None,
@@ -260,6 +166,99 @@ def geometry2dggal(
         return gpd.GeoDataFrame(pd.concat(gdfs, ignore_index=True), geometry="geometry", crs="EPSG:4326")
     else:
         return gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326")
+
+def vector2dggal(
+    dggs_type: str,
+    vector_data,       
+    resolution: int,
+    predicate: str | None = None,
+    compact: bool = False,
+    topology: bool = False,
+    include_properties: bool = True,
+    output_format: str = "gpd",
+    **kwargs,
+):
+    """
+    Convert vector data to DGGAL grid cells for a given type and resolution.
+
+    - data: file path/URL/GeoDataFrame/GeoJSON/etc. (see process_input_data_vector)
+    - dggs_type: one of DGGAL_TYPES
+    - resolution: integer resolution
+    - compact: pass -compact to dgg CLI
+    - output_format: OUTPUT_FORMATS
+    """
+    gdf_input = process_input_data_vector(vector_data, **kwargs)   
+
+    # Build GeoDataFrames per geometry type and concatenate for performance
+    gdfs = []
+    for _, row in gdf_input.iterrows():
+        geom = row.geometry
+        if geom is None:
+            continue
+        props = row.drop(labels=[c for c in row.index if c == "geometry"], errors="ignore").to_dict()
+        if geom.geom_type == "Point":
+            selected = point2dggal(
+                dggs_type=dggs_type,
+                feature=geom,
+                resolution=resolution,
+                feature_properties=props,
+                compact=compact,
+                topology=topology,
+                include_properties=include_properties,
+            )
+            if isinstance(selected, gpd.GeoDataFrame) and not selected.empty:
+                gdfs.append(selected)
+        elif geom.geom_type == "MultiPoint":
+            for pt in geom.geoms:
+                selected = point2dggal(
+                    dggs_type=dggs_type,
+                    feature=pt,
+                    resolution=resolution,
+                    feature_properties=props,
+                    compact=compact,
+                    topology=topology,
+                    include_properties=include_properties,
+                )
+                if isinstance(selected, gpd.GeoDataFrame) and not selected.empty:
+                    gdfs.append(selected)
+        elif geom.geom_type in ("LineString", "MultiLineString"):
+            selected = polyline2dggal(
+                dggs_type=dggs_type,
+                feature=geom,
+                resolution=resolution,
+                feature_properties=props,
+                predicate=predicate,
+                compact=compact,
+                topology=topology,
+                include_properties=include_properties,
+            )
+            if isinstance(selected, gpd.GeoDataFrame) and not selected.empty:
+                gdfs.append(selected)
+        elif geom.geom_type in ("Polygon", "MultiPolygon"):
+            selected = polygon2dggal(
+                dggs_type=dggs_type,
+                feature=geom,
+                resolution=resolution,
+                feature_properties=props,
+                predicate=predicate,
+                compact=compact,
+                topology=topology,
+                include_properties=include_properties
+            )
+            if isinstance(selected, gpd.GeoDataFrame) and not selected.empty:
+                gdfs.append(selected)
+
+    if gdfs:
+        merged = gpd.GeoDataFrame(pd.concat(gdfs, ignore_index=True), geometry="geometry", crs="EPSG:4326")
+    else:
+        merged = gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326")
+
+    # Return or export
+    output_name = None
+    if output_format in OUTPUT_FORMATS:
+        # File outputs: prefer a stable name like <type>_grid_<res>
+        output_name = f"{dggs_type}_grid_{resolution}"
+    return convert_to_output_format(merged, output_format, output_name)
 
 
 def vector2dggal_cli():
