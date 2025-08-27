@@ -20,11 +20,14 @@ from vgrid.utils.geometry import (
 )
 from vgrid.utils.io import validate_rhealpix_resolution,process_input_data_vector, convert_to_output_format
 from vgrid.utils.constants import STRUCTURED_FORMATS, OUTPUT_FORMATS
+from vgrid.utils.io import DGGS_TYPES
+min_res, max_res = DGGS_TYPES["rhealpix"]
+
 rhealpix_dggs = RHEALPixDGGS()
 
 def point2rhealpix(
     feature,
-    resolution,
+    resolution, # TODO: validate resolution
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -55,14 +58,14 @@ def point2rhealpix(
         shortest_distance = shortest_point_distance(all_points)
         # print(shortest_distance)
         if shortest_distance > 0:
-            for res in range(16):
+            for res in range(min_res, max_res+1):
                 _, avg_edge_length, _ = rhealpix_metrics(res)
                 cell_diameter = avg_edge_length * 2
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
             else:
-                resolution = 15
+                resolution = max_res
     
     rhealpix_rows = []
     seed_cell = rhealpix_dggs.cell_from_point(
@@ -116,14 +119,14 @@ def polyline2rhealpix(
             raise ValueError("all_polylines parameter is required when topology=True")
         shortest_distance = shortest_polyline_distance(all_polylines)
         if shortest_distance > 0:
-            for res in range(16):
+            for res in range(min_res, max_res+1):
                 _, avg_edge_length, _ = rhealpix_metrics(res)
                 cell_diameter = avg_edge_length * 2
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
             else:
-                resolution = 15
+                resolution = max_res
     rhealpix_rows = []
     polylines = []
     if feature.geom_type in ("LineString"):
@@ -224,14 +227,14 @@ def polygon2rhealpix(
             raise ValueError("all_polygons parameter is required when topology=True")
         shortest_distance = shortest_polygon_distance(all_polygons)
         if shortest_distance > 0:
-            for res in range(16):
+            for res in range(min_res, max_res+1):
                 _, avg_edge_length, _ = rhealpix_metrics(res)
                 cell_diameter = avg_edge_length * 2
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
             else:
-                resolution = 15
+                resolution = max_res        
     rhealpix_rows = []
     polygons = []
     if feature.geom_type in ("Polygon"):
@@ -566,9 +569,8 @@ def vector2rhealpix_cli():
         "-r",
         "--resolution",
         type=int,
-        choices=range(16),
-        metavar="[0-15]",
-        help="rHEALPix resolution [0..15] (0=coarsest, 15=finest)",
+        choices=range(min_res, max_res+1),
+        help=f"rHEALPix resolution [{min_res}..{max_res}] (0=coarsest, {max_res}=finest)",
     )
     parser.add_argument(
         "-p",

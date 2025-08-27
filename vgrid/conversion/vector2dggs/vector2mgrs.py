@@ -13,8 +13,10 @@ from vgrid.utils.geometry import (
     shortest_polygon_distance,
 )
 from math import sqrt
-from vgrid.utils.io import validate_mgrs_resolution,  convert_to_output_format
+from vgrid.utils.io import validate_mgrs_resolution,  convert_to_output_format, DGGS_TYPES
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS            
+
+min_res, max_res = DGGS_TYPES["mgrs"]
 
 def point2mgrs(
     feature,
@@ -31,13 +33,13 @@ def point2mgrs(
             raise ValueError("all_points parameter is required when topology=True")
         shortest_distance = shortest_point_distance(all_points)
         mgrs_cell_sizes = [100000, 10000, 1000, 100, 10, 1]
-        for res in range(0, 6):
+        for res in range(min_res, max_res+1):
             cell_diameter = mgrs_cell_sizes[res] * sqrt(2) * 2
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
         else:
-            resolution = 5
+            resolution = max_res
     mgrs_features = []
     latitude, longitude = feature.y, feature.x
     mgrs_id = latlon2mgrs(latitude, longitude, resolution)
@@ -64,13 +66,13 @@ def polyline2mgrs(
             raise ValueError("all_polylines parameter is required when topology=True")
         shortest_distance = shortest_polyline_distance(all_polylines)
         mgrs_cell_sizes = [100000, 10000, 1000, 100, 10, 1]
-        for res in range(0, 6):
+        for res in range(min_res, max_res+1):
             cell_diameter = mgrs_cell_sizes[res] * sqrt(2) * 4
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
         else:
-            resolution = 5
+            resolution = max_res
     return []
 
 
@@ -89,13 +91,13 @@ def polygon2mgrs(
             raise ValueError("all_polygons parameter is required when topology=True")
         shortest_distance = shortest_polygon_distance(all_polygons)
         mgrs_cell_sizes = [100000, 10000, 1000, 100, 10, 1]
-        for res in range(0, 6):
+        for res in range(min_res, max_res+1):
             cell_diameter = mgrs_cell_sizes[res] * sqrt(2) * 4
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
         else:
-            resolution = 5
+            resolution = max_res
     return []
 
 
@@ -334,9 +336,8 @@ def vector2mgrs_cli():
         "-r",
         "--resolution",
         type=int,
-        choices=range(0, 6),
-        metavar="[0-5]",
-        help="MGRS resolution [0..5] (0=coarsest, 5=finest)",
+        choices=range(min_res, max_res+1),
+        help=f"MGRS resolution [{min_res}..{max_res}] (0=coarsest, {max_res}=finest)",
     )
     parser.add_argument(
         "-p",

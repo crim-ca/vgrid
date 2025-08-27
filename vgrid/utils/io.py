@@ -381,6 +381,12 @@ def create_dggrid_instance(executable=None, **kwargs):
 # =============================
 # Resolution Validators
 # =============================
+def validate_dggs_type(dggs_type: str): 
+    dggs_type = dggs_type.strip().lower()   
+    available_types = list(DGGS_TYPES.keys())
+    if dggs_type not in available_types:
+        raise ValueError(f"Invalid DGGS type '{dggs_type}'. Valid types are: {available_types}")
+    return dggs_type
 
 def validate_dggs_resolution(dggs_type: str, resolution: int) -> int:
     """
@@ -397,11 +403,11 @@ def validate_dggs_resolution(dggs_type: str, resolution: int) -> int:
         ValueError: If DGGS type unknown or resolution out of bounds
         TypeError: If inputs are of incorrect types
     """        
-    dggs_type_norm = dggs_type.strip().lower()
-    min_res, max_res = DGGS_TYPES[dggs_type_norm]
+    dggs_type = validate_dggs_type(dggs_type)
+    min_res, max_res = DGGS_TYPES[dggs_type]
     if resolution < min_res or resolution > max_res:
         raise ValueError(
-            f"Resolution for '{dggs_type_norm}' must be in range [{min_res}..{max_res}], got {resolution}"
+            f"Resolution for '{dggs_type}' must be in range [{min_res}..{max_res}], got {resolution}"
         )
     return resolution
 

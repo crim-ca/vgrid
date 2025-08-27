@@ -18,10 +18,12 @@ from vgrid.utils.geometry import (
     shortest_polyline_distance,
     shortest_polygon_distance,
 )
-from vgrid.utils.io import validate_ease_resolution, process_input_data_vector, convert_to_output_format
+from vgrid.utils.io import validate_ease_resolution, process_input_data_vector, convert_to_output_format, DGGS_TYPES
 from vgrid.conversion.dggs2geo.ease2geo import ease2geo
 from vgrid.conversion.latlon2dggs import latlon2ease
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
+
+min_res, max_res = DGGS_TYPES["ease"]
 
 
 def point2ease(
@@ -61,7 +63,7 @@ def point2ease(
         # Find resolution where EASE cell size is smaller than shortest distance
         # This ensures disjoint points have disjoint EASE cells
         if shortest_distance > 0:
-            for res in range(7):  # EASE resolution range is [0..6]
+            for res in range(min_res, max_res+1):  # EASE resolution range is [0..6]
                 if res in levels_specs:
                     cell_width = levels_specs[res]["x_length"]
                     # Use a factor to ensure sufficient separation (cell diagonal is ~1.4x cell width)
@@ -71,7 +73,7 @@ def point2ease(
                         break
             else:
                 # If no resolution found, use the highest resolution
-                resolution = 6
+                resolution = max_res
         else:
             # Single point or no distance, use provided resolution
             pass
@@ -126,7 +128,7 @@ def polyline2ease(
         # Find resolution where EASE cell size is smaller than shortest distance
         # This ensures disjoint polylines have disjoint EASE cells
         if shortest_distance > 0:
-            for res in range(7):  # EASE resolution range is [0..6]
+            for res in range(min_res, max_res+1):  # EASE resolution range is [0..6]
                 if res in levels_specs:
                     cell_width = levels_specs[res]["x_length"]
                     # Use a factor to ensure sufficient separation (cell diagonal is ~1.4x cell width)
@@ -136,7 +138,7 @@ def polyline2ease(
                         break
             else:
                 # If no resolution found, use the highest resolution
-                resolution = 6
+                resolution = max_res
         else:
             # Single polyline or no distance, use provided resolution
             pass
@@ -215,7 +217,7 @@ def polygon2ease(
         # Find resolution where EASE cell size is smaller than shortest distance
         # This ensures disjoint polygons have disjoint EASE cells
         if shortest_distance > 0:
-            for res in range(7):  # EASE resolution range is [0..6]
+            for res in range(min_res, max_res+1):  # EASE resolution range is [0..6]
                 if res in levels_specs:
                     cell_width = levels_specs[res]["x_length"]
                     # Use a factor to ensure sufficient separation (cell diagonal is ~1.4x cell width)
@@ -225,7 +227,7 @@ def polygon2ease(
                         break
             else:
                 # If no resolution found, use the highest resolution
-                resolution = 6
+                resolution = max_res
         else:
             # Single polygon or no distance, use provided resolution
             pass
@@ -537,9 +539,7 @@ def vector2ease_cli():
         "-r",
         "--resolution",
         type=int,
-        choices=range(7),
-        metavar="[0-6]",
-        help="EASE resolution [0..6] (0=coarsest, 6=finest)",
+        help=f"EASE resolution [{min_res}..{max_res}] (0=coarsest, {max_res}=finest)",
     )
     parser.add_argument(
         "-p",

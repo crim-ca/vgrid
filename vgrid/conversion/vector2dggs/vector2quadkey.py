@@ -19,9 +19,10 @@ from vgrid.utils.geometry import (
     shortest_polygon_distance,
 )
 from math import sqrt
-from vgrid.utils.io import validate_quadkey_resolution, process_input_data_vector, convert_to_output_format
+from vgrid.utils.io import validate_quadkey_resolution, process_input_data_vector, convert_to_output_format, DGGS_TYPES
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
+min_res, max_res = DGGS_TYPES["quadkey"]
 
 def point2quadkey(
     feature,
@@ -53,14 +54,14 @@ def point2quadkey(
         if all_points is None:
             raise ValueError("all_points parameter is required when topology=True")
         shortest_distance = shortest_point_distance(all_points)
-        quadkey_cell_sizes = [40075016.68557849 / (2**z) for z in range(30)]
-        for res in range(0, 30):
+        quadkey_cell_sizes = [40075016.68557849 / (2**z) for z in range(min_res, max_res+1)]
+        for res in range(min_res, max_res+1):
             cell_diameter = quadkey_cell_sizes[res] * sqrt(2) * 2
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
         else:
-            resolution = 29
+            resolution = max_res
     quadkey_rows = []
     quadkey_id = tilecode.latlon2quadkey(feature.y, feature.x, resolution)
     quadkey_cell = mercantile.tile(feature.x, feature.y, resolution)
@@ -114,14 +115,14 @@ def polyline2quadkey(
         if all_polylines is None:
             raise ValueError("all_polylines parameter is required when topology=True")
         shortest_distance = shortest_polyline_distance(all_polylines)
-        quadkey_cell_sizes = [40075016.68557849 / (2**z) for z in range(30)]
-        for res in range(0, 30):
+        quadkey_cell_sizes = [40075016.68557849 / (2**z) for z in range(min_res, max_res+1)]
+        for res in range(min_res, max_res+1):
             cell_diameter = quadkey_cell_sizes[res] * sqrt(2) * 4
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
         else:
-            resolution = 29
+            resolution = max_res
     quadkey_rows = []
     if feature.geom_type in ("LineString"):
         polylines = [feature]
@@ -187,14 +188,14 @@ def polygon2quadkey(
         if all_polygons is None:
             raise ValueError("all_polygons parameter is required when topology=True")
         shortest_distance = shortest_polygon_distance(all_polygons)
-        quadkey_cell_sizes = [40075016.68557849 / (2**z) for z in range(30)]
-        for res in range(0, 30):
+        quadkey_cell_sizes = [40075016.68557849 / (2**z) for z in range(min_res, max_res+1)]
+        for res in range(min_res, max_res+1):
             cell_diameter = quadkey_cell_sizes[res] * sqrt(2) * 4
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
         else:
-            resolution = 29
+            resolution = max_res
     quadkey_rows = []
     if feature.geom_type in ("Polygon"):
         polygons = [feature]
@@ -511,9 +512,8 @@ def vector2quadkey_cli():
         "-r",
         "--resolution",
         type=int,
-        choices=range(0, 30),
-        metavar="[0-29]",
-        help="Quadkey resolution [0..29] (0=coarsest, 29=finest)",
+        choices=range(min_res, max_res+1),
+        help=f"Quadkey resolution [{min_res}..{max_res}] (0=coarsest, {max_res}=finest)",
     )
     parser.add_argument(
         "-p",

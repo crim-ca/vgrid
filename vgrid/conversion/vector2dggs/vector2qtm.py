@@ -19,8 +19,10 @@ from vgrid.utils.geometry import (
     geodesic_dggs_to_geoseries,
 )
 from vgrid.stats.qtmstats import qtm_metrics
-from vgrid.utils.io import validate_qtm_resolution, process_input_data_vector, convert_to_output_format
+from vgrid.utils.io import validate_qtm_resolution, process_input_data_vector, convert_to_output_format, DGGS_TYPES
 from vgrid.utils.constants import STRUCTURED_FORMATS, OUTPUT_FORMATS    
+
+min_res, max_res = DGGS_TYPES["qtm"]
 
 # QTM facet points
 p90_n180, p90_n90, p90_p0, p90_p90, p90_p180 = (
@@ -83,7 +85,7 @@ def point2qtm(
         # Find resolution where QTM cell size is smaller than shortest distance
         # This ensures disjoint points have disjoint QTM cells
         if shortest_distance > 0:
-            for res in range(1, 25):  # QTM resolution range is [1..24]
+            for res in range(min_res, max_res+1):  # QTM resolution range is [1..24]
                 _, avg_edge_length, _ = qtm_metrics(res)
                 # Use a factor to ensure sufficient separation (triangle diameter is ~2x edge length)
                 triangle_diameter = avg_edge_length * 2
@@ -92,7 +94,7 @@ def point2qtm(
                     break
             else:
                 # If no resolution found, use the highest resolution
-                resolution = 24
+                resolution = max_res
         else:
             # Single point or no distance, use provided resolution
             pass
@@ -150,7 +152,7 @@ def polyline2qtm(
         # Find resolution where QTM cell size is smaller than shortest distance
         # This ensures disjoint polylines have disjoint QTM cells
         if shortest_distance > 0:
-            for res in range(1, 25):  # QTM resolution range is [1..24]
+            for res in range(min_res, max_res+1):  # QTM resolution range is [1..24]
                 _, avg_edge_length, _ = qtm_metrics(res)
                 # Use a factor to ensure sufficient separation (triangle diameter is ~2x edge length)
                 triangle_diameter = avg_edge_length * 4  # in case there are 2 cells representing the same line segment
@@ -159,7 +161,7 @@ def polyline2qtm(
                     break
             else:
                 # If no resolution found, use the highest resolution
-                resolution = 24
+                resolution = max_res
         else:
             # Single polyline or no distance, use provided resolution
             pass
@@ -254,11 +256,10 @@ def polygon2qtm(
         
         # Calculate the shortest distance between all polygons
         shortest_distance = shortest_polygon_distance(all_polygons)
-        print(shortest_distance)
         # Find resolution where QTM cell size is smaller than shortest distance
         # This ensures disjoint polygons have disjoint QTM cells
         if shortest_distance > 0:
-            for res in range(1, 25):  # QTM resolution range is [1..24]
+            for res in range(min_res, max_res+1):  # QTM resolution range is [1..24]
                 _, avg_edge_length, _ = qtm_metrics(res)
                 # Use a factor to ensure sufficient separation (triangle diameter is ~2x edge length)
                 triangle_diameter = avg_edge_length * 4
@@ -267,7 +268,7 @@ def polygon2qtm(
                     break
             else:
                 # If no resolution found, use the highest resolution
-                resolution = 24
+                resolution = max_res
         else:
             # Single polygon or no distance, use provided resolution
             pass

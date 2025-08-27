@@ -5,9 +5,11 @@ import geopandas as gpd
 from tqdm import tqdm
 from shapely.geometry import box
 from vgrid.utils.geometry import check_predicate, shortest_point_distance, shortest_polyline_distance, shortest_polygon_distance
-from vgrid.utils.io import validate_isea4t_resolution, process_input_data_vector, convert_to_output_format
+from vgrid.utils.io import validate_isea4t_resolution, process_input_data_vector, convert_to_output_format, DGGS_TYPES
 import platform
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
+
+min_res, max_res = DGGS_TYPES["isea4t"]
 
 if platform.system() == "Windows":
     from vgrid.dggs.eaggr.eaggr import Eaggr
@@ -38,14 +40,14 @@ def point2isea4t(
             raise ValueError("all_points parameter is required when topology=True")
         shortest_distance = shortest_point_distance(all_points)
         if shortest_distance > 0:
-            for res in range(26):
+            for res in range(min_res, max_res+1):
                 _, avg_edge_length, _ = isea4t_metrics(res)
                 cell_diameter = avg_edge_length * 2
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
             else:
-                resolution = 25
+                resolution = max_res
     isea4t_rows = []
     accuracy = ISEA4T_RES_ACCURACY_DICT.get(resolution)
     lat_long_point = LatLongPoint(feature.y, feature.x, accuracy)
@@ -79,14 +81,14 @@ def polyline2isea4t(
         if shortest_distance > 0:
             # Import locally to avoid circular import
             from vgrid.stats.isea4tstats import isea4t_metrics
-            for res in range(26):
+            for res in range(min_res, max_res+1):
                 _, avg_edge_length, _ = isea4t_metrics(res)
                 cell_diameter = avg_edge_length * 4
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
             else:
-                resolution = 25
+                resolution = max_res
     isea4t_rows = []
     if feature.geom_type in ("LineString"):
         polylines = [feature]
@@ -139,14 +141,14 @@ def polygon2isea4t(
         if shortest_distance > 0:
             # Import locally to avoid circular import
             from vgrid.stats.isea4tstats import isea4t_metrics
-            for res in range(26):
+            for res in range(min_res, max_res+1):
                 _, avg_edge_length, _ = isea4t_metrics(res)
                 cell_diameter = avg_edge_length * 4
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
             else:
-                resolution = 25
+                resolution = max_res
     isea4t_rows = []
     if feature.geom_type in ("Polygon"):
         polygons = [feature]
@@ -409,9 +411,8 @@ def vector2isea4t_cli():
         "-r",
         "--resolution",
         type=int,
-        choices=range(26),
-        metavar="[0-25]",
-        help="ISEA4T resolution [0..25] (0=coarsest, 25=finest)",
+        choices=range(min_res, max_res+1),
+        help=f"ISEA4T resolution [{min_res}..{max_res}] (0=coarsest, {max_res}=finest)",
     )
     parser.add_argument(
         "-p",

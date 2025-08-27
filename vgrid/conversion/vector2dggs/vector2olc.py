@@ -14,7 +14,7 @@ from vgrid.utils.geometry import (
 )
 from vgrid.stats.olcstats import olc_metrics
 from math import sqrt
-from vgrid.utils.io import validate_olc_resolution, convert_to_output_format, process_input_data_vector
+from vgrid.utils.io import validate_olc_resolution, convert_to_output_format, process_input_data_vector 
 from vgrid.utils.constants import STRUCTURED_FORMATS, OUTPUT_FORMATS     
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.conversion.dggs2geo.olc2geo import olc2geo

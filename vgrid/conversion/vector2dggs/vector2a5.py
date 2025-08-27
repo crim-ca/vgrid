@@ -31,7 +31,8 @@ from vgrid.utils.geometry import (
     shortest_polyline_distance,
     shortest_polygon_distance
 )
-from vgrid.utils.io import validate_a5_resolution, process_input_data_vector, convert_to_output_format
+from vgrid.utils.io import validate_a5_resolution, process_input_data_vector, convert_to_output_format, DGGS_TYPES
+
 from vgrid.conversion.latlon2dggs import latlon2a5
 from vgrid.conversion.dggs2geo.a52geo import a52geo
 from vgrid.conversion.dggscompact.a5compact import a5compact
@@ -39,6 +40,7 @@ from vgrid.stats.a5stats import a5_metrics
 geod = Geod(ellps="WGS84")
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
+min_res, max_res = DGGS_TYPES["a5"]
 
 def point2a5(
     feature=None,
@@ -88,7 +90,7 @@ def point2a5(
         # Find resolution where A5 cell size is smaller than shortest distance
         # This ensures disjoint points have disjoint A5 cells
         if shortest_distance > 0:
-            for res in range(30):
+            for res in range(min_res, max_res+1):
                 # Use a5_metrics to get accurate edge length
                 _, avg_edge_length, _ = a5_metrics(res)
                 # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
@@ -98,12 +100,12 @@ def point2a5(
                     break
             else:
                 # If no resolution found, use the highest resolution
-                resolution = 29
+                resolution = max_res
         else:
             # Single point or no distance, use provided resolution
             pass
 
-    a5_rows = []
+    a5_rows = []    
     a5_hex = latlon2a5(feature.y, feature.x, resolution)
     cell_polygon = a52geo(a5_hex)     
     resolution = a5.get_resolution(a5.hex_to_bigint(a5_hex))
@@ -165,7 +167,7 @@ def polyline2a5(
         # Find resolution where A5 cell size is smaller than shortest distance
         # This ensures disjoint polylines have disjoint A5 cells
         if shortest_distance > 0:
-            for res in range(30):
+            for res in range(min_res, max_res+1):
                 # Use a5_metrics to get accurate edge length
                 _, avg_edge_length, _ = a5_metrics(res)
                 # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
@@ -175,7 +177,7 @@ def polyline2a5(
                     break
             else:
                 # If no resolution found, use the highest resolution
-                resolution = 29
+                resolution = max_res
         else:
             # Single polyline or no distance, use provided resolution
             pass
@@ -313,7 +315,7 @@ def polygon2a5(
         # Find resolution where A5 cell size is smaller than shortest distance
         # This ensures disjoint polygons have disjoint A5 cells
         if shortest_distance > 0:
-            for res in range(29):
+            for res in range(min_res, max_res+1):
                 # Use a5_metrics to get accurate edge length
                 _, avg_edge_length, _ = a5_metrics(res)
                 # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
@@ -323,7 +325,7 @@ def polygon2a5(
                     break
             else:
                 # If no resolution found, use the highest resolution
-                resolution = 28
+                resolution = max_res
         else:
             # Single polygon or no distance, use provided resolution
             pass

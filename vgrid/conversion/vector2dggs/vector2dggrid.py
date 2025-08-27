@@ -17,15 +17,15 @@ from vgrid.utils.io import process_input_data_vector, convert_to_output_format
 from vgrid.utils.constants import DGGRID_TYPES, OUTPUT_FORMATS, STRUCTURED_FORMATS    
 
 # Function to generate grid for Point
-def point_to_grid(dggrid_instance, dggs_type, feature, resolution,address_type, predicate=None, compact=False, topology=False, include_properties=True):    
+def point_to_grid(dggrid_instance, dggs_type, feature, resolution,address_type="SEQNUM", predicate=None, compact=False, topology=False, include_properties=True):    
     """
     Generate DGGRID cell(s) for a Point or MultiPoint geometry by delegating to
     latlon2dggrid for ID lookup and dggrid2geo for polygonization.
 
     Returns GeoJSON FeatureCollection as a JSON string.
     """
-    # dggs_type = validate_dggrid_type(dggs_type)
-    # resolution = validate_dggrid_resolution(dggs_type, resolution)
+    dggs_type = validate_dggrid_type(dggs_type)       
+    resolution = validate_dggrid_resolution(dggs_type, resolution)
 
     # Collect SEQNUM ids for all points
     if feature.geom_type == "Point":
@@ -43,40 +43,13 @@ def point_to_grid(dggrid_instance, dggs_type, feature, resolution,address_type, 
         seqnums.append(seqnum)
 
     # Build polygons from SEQNUM ids
-    gdf = dggrid2geo(dggrid_instance, dggs_type, seqnums, resolution)
-
-    # # Ensure CRS and geometry
-    # if 'geometry' in gdf.columns:
-    #     gdf = gdf.set_geometry('geometry')
-    # if gdf.crs is None:
-    #     gdf.set_crs(epsg=4326, inplace=True)
-    # elif not gdf.crs.equals("EPSG:4326"):
-    #     gdf = gdf.to_crs(epsg=4326)
-
-    # # Rename id column as requested; transform when needed
-    # try:
-    #     if address_type != "SEQNUM":
-    #         transform_df = dggrid_instance.address_transform(
-    #             seqnums,
-    #             dggs_type=dggs_type,
-    #             resolution=resolution,
-    #             mixed_aperture_level=None,
-    #             input_address_type="SEQNUM",
-    #             output_address_type=address_type,
-    #         )
-    #         mapping = {str(s): str(v) for s, v in zip(transform_df["SEQNUM"].astype(str), transform_df[address_type].astype(str))} if "SEQNUM" in transform_df.columns else {str(s): str(v) for s, v in zip(seqnums, transform_df[address_type].astype(str))}
-    #         gdf["name"] = gdf["name"].astype(str).map(lambda s: mapping.get(s, s))
-    #         gdf = gdf.rename(columns={"name": address_type.lower()})
-    #     else:
-    #         gdf = gdf.rename(columns={"name": "seqnum"})
-    # except Exception:
-    #     pass
+    gdf = dggrid2geo(dggrid_instance, dggs_type, seqnums, resolution)  
 
     return gdf
 
 
 # Function to generate grid for Polyline
-def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_type, predicate=None, compact=False, topology=False, include_properties=True):
+def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_type="SEQNUM", predicate=None, compact=False, topology=False, include_properties=True):
     """
     Generate DGGRID cells intersecting with a LineString or MultiLineString geometry.
 
@@ -158,7 +131,7 @@ def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_ty
     return final_grid
 
 
-def polygon_to_grid(dggrid_instance, dggs_type, feature, resolution, address_type, predicate=None, compact=False, topology=False, include_properties=True):   
+def polygon_to_grid(dggrid_instance, dggs_type, feature, resolution, address_type="SEQNUM", predicate=None, compact=False, topology=False, include_properties=True):   
     """
     Generate DGGRID cells intersecting with a given polygon or multipolygon geometry.
 

@@ -18,7 +18,7 @@ from vgrid.conversion.dggscompact.geohashcompact import geohashcompact
 from vgrid.utils.geometry import (
     check_predicate,
     shortest_point_distance,
-    shortest_polyline_distance,
+    shortest_polyline_distance, 
     shortest_polygon_distance,
 )
 from math import sqrt
@@ -26,8 +26,11 @@ from vgrid.utils.io import (
     validate_geohash_resolution,
     process_input_data_vector,
     convert_to_output_format,
+    DGGS_TYPES
 )
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
+
+min_res, max_res = DGGS_TYPES["geohash"]
 
 
 def point2geohash(
@@ -76,13 +79,13 @@ def point2geohash(
             4.77,
             1.19,
         ]  # meters
-        for res in range(1, 11):
+        for res in range(min_res, max_res+1):
             cell_diameter = geohash_cell_sizes[res - 1] * sqrt(2) * 2
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
         else:
-            resolution = 10
+            resolution = max_res
     
     geohash_rows = []
     longitude = feature.x
@@ -141,7 +144,7 @@ def polyline2geohash(
             4.77,
             1.19,
         ]  # meters
-        for res in range(1, 11):
+        for res in range(min_res, max_res+1):
             cell_diameter = (
                 geohash_cell_sizes[res - 1] * sqrt(2) * 4
             )  # in case there are 2 cells representing the same line segment
@@ -149,7 +152,7 @@ def polyline2geohash(
                 resolution = res
                 break
         else:
-            resolution = 10
+            resolution = max_res
     geohash_rows = []
     if feature.geom_type in ("LineString"):
         polylines = [feature]
@@ -221,13 +224,13 @@ def polygon2geohash(
             4.77,
             1.19,
         ]  # meters
-        for res in range(1, 11):
+        for res in range(min_res, max_res+1):
             cell_diameter = geohash_cell_sizes[res - 1] * sqrt(2) * 4
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
         else:
-            resolution = 10
+            resolution = max_res
     geohash_rows = []
     if feature.geom_type in ("Polygon"):
         polygons = [feature]
@@ -525,9 +528,8 @@ def vector2geohash_cli():
         "-r",
         "--resolution",
         type=int,
-        choices=range(1, 11),
-        metavar="[1-10]",
-        help="Geohash resolution [1..10] (1=coarsest, 10=finest)",
+        choices=range(min_res, max_res+1),
+        help=f"Geohash resolution [{min_res}..{max_res}] (0=coarsest, {max_res}=finest)",
     )
     parser.add_argument(
         "-p",

@@ -13,6 +13,7 @@ from vgrid.utils.io import (
     validate_isea3h_resolution,
     process_input_data_vector,
     convert_to_output_format,
+    DGGS_TYPES
 )
 import platform
 if platform.system() == "Windows":
@@ -35,6 +36,7 @@ from vgrid.generator.isea3hgrid import (
 from vgrid.conversion.dggscompact.isea3hcompact import isea3h_compact
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries, isea3h_cell_to_polygon
 
+min_res, max_res = DGGS_TYPES["isea3h"]
 
 def point2isea3h(
     feature,
@@ -68,7 +70,7 @@ def point2isea3h(
             raise ValueError("all_points parameter is required when topology=True")
         shortest_distance = shortest_point_distance(all_points)
         if shortest_distance > 0:
-            for res in range(33):
+            for res in range(min_res, max_res+1):
                 _, avg_edge_length, _ = isea3h_metrics(isea3h_dggs, res)
                 cell_diameter = avg_edge_length * 2
                 if cell_diameter < shortest_distance:
@@ -76,7 +78,7 @@ def point2isea3h(
                     break
 
             else:
-                resolution = 32
+                resolution = max_res
     isea3h_rows = []
     accuracy = ISEA3H_RES_ACCURACY_DICT.get(resolution)
     lat_long_point = LatLongPoint(feature.y, feature.x, accuracy)
@@ -127,14 +129,14 @@ def polyline2isea3h(
             raise ValueError("all_polylines parameter is required when topology=True")
         shortest_distance = shortest_polyline_distance(all_polylines)
         if shortest_distance > 0:
-            for res in range(33):
+            for res in range(min_res, max_res+1):
                 _, avg_edge_length, _ = isea3h_metrics(isea3h_dggs, res)
                 cell_diameter = avg_edge_length * 4
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
             else:
-                resolution = 32
+                resolution = max_res
 
     isea3h_rows = []
     if feature.geom_type in ("LineString"):
@@ -205,14 +207,14 @@ def polygon2isea3h(
             raise ValueError("all_polygons parameter is required when topology=True")
         shortest_distance = shortest_polygon_distance(all_polygons)
         if shortest_distance > 0:
-            for res in range(33):
+            for res in range(min_res, max_res+1):
                 _, avg_edge_length, _ = isea3h_metrics(isea3h_dggs, res)
                 cell_diameter = avg_edge_length * 4
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
             else:
-                resolution = 32
+                resolution = max_res
 
     isea3h_rows = []
     if feature.geom_type in ("Polygon"):
@@ -522,9 +524,8 @@ def vector2isea3h_cli():
         "-r",
         "--resolution",
         type=int,
-        choices=range(33),
-        metavar="[0-32]",
-        help="ISEA3H resolution [0..32] (0=coarsest, 32=finest)",
+        choices=range(min_res, max_res+1),
+        help=f"ISEA3H resolution [{min_res}..{max_res}] (0=coarsest, {max_res}=finest)",
     )
     parser.add_argument(
         "-p",

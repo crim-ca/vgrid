@@ -16,10 +16,11 @@ from vgrid.utils.geometry import (
     shortest_polygon_distance,
     geodesic_dggs_to_geoseries    
 )
-from vgrid.utils.io import process_input_data_vector, convert_to_output_format
+from vgrid.utils.io import process_input_data_vector, convert_to_output_format, DGGS_TYPES
 from vgrid.utils.io import validate_h3_resolution                           
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
         
+min_res, max_res = DGGS_TYPES["h3"]
 
 # Function to generate grid for Point
 # --- Replace geojson feature output with geoseries dict output ---
@@ -60,7 +61,7 @@ def point2h3(
         # Find resolution where H3 cell size is smaller than shortest distance
         # This ensures disjoint points have disjoint H3 cells
         if shortest_distance > 0:
-            for res in range(16):
+            for res in range(min_res, max_res+1):
                 avg_edge_length = h3.average_hexagon_edge_length(res=res, unit="m")
                 # Use a factor to ensure sufficient separation (hexagon diameter is ~2x edge length)
                 hexagon_diameter = avg_edge_length*2 
@@ -69,7 +70,7 @@ def point2h3(
                     break
             else:
                 # If no resolution found, use the highest resolution
-                resolution = 15
+                resolution = max_res
         else:
             # Single point or no distance, use provided resolution
             pass
@@ -130,7 +131,7 @@ def polyline2h3(
         # Find resolution where H3 cell size is smaller than shortest distance
         # This ensures disjoint polylines have disjoint H3 cells
         if shortest_distance > 0:
-            for res in range(16):
+            for res in range(min_res, max_res+1):
                 avg_edge_length = h3.average_hexagon_edge_length(res=res, unit="m")
                 # Use a factor to ensure sufficient separation (hexagon diameter is ~2x edge length)
                 hexagon_diameter = avg_edge_length * 4 # in case there are 2 cells representing the same line segment
@@ -139,7 +140,7 @@ def polyline2h3(
                     break
             else:
                 # If no resolution found, use the highest resolution
-                resolution = 15
+                resolution = max_res
         else:
             # Single polyline or no distance, use provided resolution
             pass
@@ -216,7 +217,7 @@ def polygon2h3(
         # Find resolution where H3 cell size is smaller than shortest distance
         # This ensures disjoint polygons have disjoint H3 cells
         if shortest_distance > 0:
-            for res in range(16):
+            for res in range(min_res, max_res+1):
                 avg_edge_length = h3.average_hexagon_edge_length(res=res, unit="m")
                 # Use a factor to ensure sufficient separation (hexagon diameter is ~2x edge length)
                 hexagon_diameter = avg_edge_length * 4
@@ -225,7 +226,7 @@ def polygon2h3(
                     break
             else:
                 # If no resolution found, use the highest resolution
-                resolution = 15
+                resolution = max_res
         else:
             # Single polygon or no distance, use provided resolution
             pass
@@ -552,9 +553,8 @@ def vector2h3_cli():
         "-r",
         "--resolution",
         type=int,
-        choices=range(16),
-        metavar="[0-15]",
-        help="H3 resolution [0..15] (0=coarsest, 15=finest)",
+        choices=range(min_res, max_res+1),
+        help=f"H3 resolution [{min_res}..{max_res}] (0=coarsest, {max_res}=finest)",    
     )
     parser.add_argument(
         "-p",
