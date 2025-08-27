@@ -84,9 +84,7 @@ def point2geohash(
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
-        else:
-            resolution = max_res
-    
+                
     geohash_rows = []
     longitude = feature.x
     latitude = feature.y
@@ -151,8 +149,7 @@ def polyline2geohash(
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
-        else:
-            resolution = max_res
+                
     geohash_rows = []
     if feature.geom_type in ("LineString"):
         polylines = [feature]
@@ -229,8 +226,7 @@ def polygon2geohash(
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
-        else:
-            resolution = max_res
+                        
     geohash_rows = []
     if feature.geom_type in ("Polygon"):
         polygons = [feature]
@@ -530,7 +526,7 @@ def vector2geohash_cli():
         type=int,
         choices=range(min_res, max_res+1),
         help=f"Geohash resolution [{min_res}..{max_res}] (0=coarsest, {max_res}=finest)",
-    )
+    )           
     parser.add_argument(
         "-p",
         "--predicate",

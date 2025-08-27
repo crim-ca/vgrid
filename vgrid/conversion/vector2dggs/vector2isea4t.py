@@ -46,8 +46,7 @@ def point2isea4t(
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                resolution = max_res
+        
     isea4t_rows = []
     accuracy = ISEA4T_RES_ACCURACY_DICT.get(resolution)
     lat_long_point = LatLongPoint(feature.y, feature.x, accuracy)
@@ -87,8 +86,7 @@ def polyline2isea4t(
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                resolution = max_res
+            
     isea4t_rows = []
     if feature.geom_type in ("LineString"):
         polylines = [feature]
@@ -147,8 +145,7 @@ def polygon2isea4t(
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                resolution = max_res
+          
     isea4t_rows = []
     if feature.geom_type in ("Polygon"):
         polygons = [feature]

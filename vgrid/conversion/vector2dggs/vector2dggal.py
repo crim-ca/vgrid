@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-import geopandas as gpd
+import geopandas as gpd 
 import pandas as pd
 
 from vgrid.utils.io import process_input_data_vector, convert_to_output_format

@@ -38,8 +38,7 @@ def point2mgrs(
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
-        else:
-            resolution = max_res
+        
     mgrs_features = []
     latitude, longitude = feature.y, feature.x
     mgrs_id = latlon2mgrs(latitude, longitude, resolution)
@@ -71,8 +70,7 @@ def polyline2mgrs(
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
-        else:
-            resolution = max_res
+        
     return []
 
 
@@ -96,8 +94,7 @@ def polygon2mgrs(
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
-        else:
-            resolution = max_res
+        
     return []
 
 

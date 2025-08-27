@@ -64,8 +64,7 @@ def point2rhealpix(
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                resolution = max_res
+            
     
     rhealpix_rows = []
     seed_cell = rhealpix_dggs.cell_from_point(
@@ -125,8 +124,7 @@ def polyline2rhealpix(
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                resolution = max_res
+            
     rhealpix_rows = []
     polylines = []
     if feature.geom_type in ("LineString"):
@@ -233,8 +231,7 @@ def polygon2rhealpix(
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                resolution = max_res        
+                    
     rhealpix_rows = []
     polygons = []
     if feature.geom_type in ("Polygon"):

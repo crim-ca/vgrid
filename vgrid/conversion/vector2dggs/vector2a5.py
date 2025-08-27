@@ -97,10 +97,7 @@ def point2a5(
                 cell_diameter = avg_edge_length*1.4
                 if cell_diameter < shortest_distance:
                     resolution = res
-                    break
-            else:
-                # If no resolution found, use the highest resolution
-                resolution = max_res
+                    break          
         else:
             # Single point or no distance, use provided resolution
             pass
@@ -322,10 +319,7 @@ def polygon2a5(
                 cell_diameter = avg_edge_length * math.sqrt(2) * 2
                 if cell_diameter < shortest_distance:
                     resolution = res
-                    break
-            else:
-                # If no resolution found, use the highest resolution
-                resolution = max_res
+                    break          
         else:
             # Single polygon or no distance, use provided resolution
             pass

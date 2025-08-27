@@ -92,9 +92,7 @@ def point2qtm(
                 if triangle_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                # If no resolution found, use the highest resolution
-                resolution = max_res
+            
         else:
             # Single point or no distance, use provided resolution
             pass
@@ -159,9 +157,7 @@ def polyline2qtm(
                 if triangle_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                # If no resolution found, use the highest resolution
-                resolution = max_res
+            
         else:
             # Single polyline or no distance, use provided resolution
             pass
@@ -266,9 +262,7 @@ def polygon2qtm(
                 if triangle_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                # If no resolution found, use the highest resolution
-                resolution = max_res
+            
         else:
             # Single polygon or no distance, use provided resolution
             pass

@@ -53,9 +53,7 @@ def point2olc(
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                # If no resolution found, use the highest resolution
-                resolution = 15
+            
         else:
             # Single point or no distance, use provided resolution
             pass
@@ -103,9 +101,7 @@ def polyline2olc(
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                # If no resolution found, use the highest resolution
-                resolution = 15
+            
         else:
             # Single polyline or no distance, use provided resolution
             pass
@@ -197,9 +193,7 @@ def polygon2olc(
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                # If no resolution found, use the highest resolution
-                resolution = 15
+            
         else:
             # Single polygon or no distance, use provided resolution
             pass

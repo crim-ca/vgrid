@@ -70,10 +70,7 @@ def point2ease(
                     cell_diagonal = cell_width * 1.4
                     if cell_diagonal < shortest_distance:
                         resolution = res
-                        break
-            else:
-                # If no resolution found, use the highest resolution
-                resolution = max_res
+                        break           
         else:
             # Single point or no distance, use provided resolution
             pass
@@ -135,10 +132,7 @@ def polyline2ease(
                     cell_diagonal = cell_width * 2.8  # in case there are 2 cells representing the same line segment
                     if cell_diagonal < shortest_distance:
                         resolution = res
-                        break
-            else:
-                # If no resolution found, use the highest resolution
-                resolution = max_res
+                        break          
         else:
             # Single polyline or no distance, use provided resolution
             pass
@@ -224,10 +218,7 @@ def polygon2ease(
                     cell_diagonal = cell_width * 2.8
                     if cell_diagonal < shortest_distance:
                         resolution = res
-                        break
-            else:
-                # If no resolution found, use the highest resolution
-                resolution = max_res
+                        break           
         else:
             # Single polygon or no distance, use provided resolution
             pass
@@ -539,6 +530,7 @@ def vector2ease_cli():
         "-r",
         "--resolution",
         type=int,
+        choices=range(min_res, max_res+1),
         help=f"EASE resolution [{min_res}..{max_res}] (0=coarsest, {max_res}=finest)",
     )
     parser.add_argument(

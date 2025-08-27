@@ -37,7 +37,8 @@ from vgrid.utils.io import (
     convert_to_output_format,
 )
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS    
-
+from vgrid.utils.io import DGGS_TYPES
+min_res, max_res = DGGS_TYPES["tilecode"]
 
 def point2tilecode(
     feature,
@@ -68,15 +69,14 @@ def point2tilecode(
     if topology:
         if all_points is None:
             raise ValueError("all_points parameter is required when topology=True")
-        shortest_distance = shortest_point_distance(all_points)
-        tilecode_cell_sizes = [40075016.68557849 / (2**z) for z in range(30)]
-        for res in range(0, 30):
+        shortest_distance = shortest_point_distance(all_points)     
+        tilecode_cell_sizes = [40075016.68557849 / (2**z) for z in range(min_res, max_res+1)]
+        for res in range(min_res, max_res+1):
             cell_diameter = tilecode_cell_sizes[res] * sqrt(2) * 2
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
-        else:
-            resolution = 29
+
     tilecode_rows = []
     tilecode_id = tilecode.latlon2tilecode(feature.y, feature.x, resolution)
     tilecode_cell = mercantile.tile(feature.x, feature.y, resolution)
@@ -130,14 +130,13 @@ def polyline2tilecode(
         if all_polylines is None:
             raise ValueError("all_polylines parameter is required when topology=True")
         shortest_distance = shortest_polyline_distance(all_polylines)
-        tilecode_cell_sizes = [40075016.68557849 / (2**z) for z in range(30)]
-        for res in range(0, 30):
+        tilecode_cell_sizes = [40075016.68557849 / (2**z) for z in range(min_res, max_res+1)]
+        for res in range(min_res, max_res+1):
             cell_diameter = tilecode_cell_sizes[res] * sqrt(2) * 4
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
-        else:
-            resolution = 29
+        
     tilecode_rows = []
     if feature.geom_type in ("LineString"):
         polylines = [feature]
@@ -213,14 +212,13 @@ def polygon2tilecode(
         if all_polygons is None:
             raise ValueError("all_polygons parameter is required when topology=True")
         shortest_distance = shortest_polygon_distance(all_polygons)
-        tilecode_cell_sizes = [40075016.68557849 / (2**z) for z in range(30)]
-        for res in range(0, 30):
+        tilecode_cell_sizes = [40075016.68557849 / (2**z) for z in range(min_res, max_res+1)]
+        for res in range(min_res, max_res+1):
             cell_diameter = tilecode_cell_sizes[res] * sqrt(2) * 4
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
-        else:
-            resolution = 29
+                    
     tilecode_rows = []
     if feature.geom_type in ("Polygon"):
         polygons = [feature]
@@ -535,9 +533,8 @@ def vector2tilecode_cli():
         "-r",
         "--resolution",
         type=int,
-        choices=range(0, 30),
-        metavar="[0-29]",
-        help="Tilecode resolution [0..29] (0=coarsest, 29=finest)",
+        choices=range(min_res, max_res+1),                                                      
+        help=f"Tilecode resolution [{min_res}..{max_res}] (coarsest=0, finest={max_res})",
     )
     parser.add_argument(
         "-p",

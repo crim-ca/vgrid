@@ -34,7 +34,8 @@ from vgrid.utils.geometry import (
 from vgrid.stats.s2stats import s2_metrics
 from vgrid.utils.io import validate_s2_resolution, process_input_data_vector, convert_to_output_format  
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
-        
+from vgrid.utils.io import DGGS_TYPES   
+min_res, max_res = DGGS_TYPES["s2"]
 
 def point2s2(
     feature,
@@ -80,7 +81,7 @@ def point2s2(
         # Find resolution where S2 cell size is smaller than shortest distance
         # This ensures disjoint points have disjoint S2 cells
         if shortest_distance > 0:
-            for res in range(29):
+            for res in range(min_res, max_res+1):
                 # Use s2_metrics to get accurate edge length
                 _, avg_edge_length, _ = s2_metrics(res)
                 # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
@@ -88,9 +89,7 @@ def point2s2(
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                # If no resolution found, use the highest resolution
-                resolution = 28
+            
         else:
             # Single point or no distance, use provided resolution
             pass
@@ -158,7 +157,7 @@ def polyline2hs2(
         # Find resolution where S2 cell size is smaller than shortest distance
         # This ensures disjoint polylines have disjoint S2 cells
         if shortest_distance > 0:
-            for res in range(29):
+            for res in range(min_res, max_res+1):
                 # Use s2_metrics to get accurate edge length
                 _, avg_edge_length, _ = s2_metrics(res)
                 # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
@@ -166,9 +165,7 @@ def polyline2hs2(
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                # If no resolution found, use the highest resolution
-                resolution = 28
+            
         else:
             # Single polyline or no distance, use provided resolution
             pass
@@ -252,7 +249,7 @@ def polygon2hs2(
         # Find resolution where S2 cell size is smaller than shortest distance
         # This ensures disjoint polygons have disjoint S2 cells
         if shortest_distance > 0:
-            for res in range(29):
+            for res in range(min_res, max_res+1):
                 # Use s2_metrics to get accurate edge length
                 _, avg_edge_length, _ = s2_metrics(res)
                 # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
@@ -260,11 +257,9 @@ def polygon2hs2(
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                # If no resolution found, use the highest resolution
-                resolution = 28
+            
         else:
-            # Single polygon or no distance, use provided resolution
+            # Single polygon or no distance, use provided resolution    
             pass
 
     s2_rows = []
@@ -604,9 +599,8 @@ def vector2s2_cli():
         "-r",
         "--resolution",
         type=int,
-        choices=range(29),
-        metavar="[0-28]",
-        help="S2 resolution [0..28] (0=coarsest, 28=finest)",
+        choices=range(min_res, max_res+1),
+        help=f"S2 resolution [{min_res}..{max_res}] (0=coarsest, {max_res}=finest)",
     )
     parser.add_argument(
         "-p",

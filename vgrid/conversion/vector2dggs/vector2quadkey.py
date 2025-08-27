@@ -60,8 +60,7 @@ def point2quadkey(
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
-        else:
-            resolution = max_res
+        
     quadkey_rows = []
     quadkey_id = tilecode.latlon2quadkey(feature.y, feature.x, resolution)
     quadkey_cell = mercantile.tile(feature.x, feature.y, resolution)
@@ -121,8 +120,7 @@ def polyline2quadkey(
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
-        else:
-            resolution = max_res
+        
     quadkey_rows = []
     if feature.geom_type in ("LineString"):
         polylines = [feature]
@@ -194,8 +192,7 @@ def polygon2quadkey(
             if cell_diameter < shortest_distance:
                 resolution = res
                 break
-        else:
-            resolution = max_res
+                
     quadkey_rows = []
     if feature.geom_type in ("Polygon"):
         polygons = [feature]

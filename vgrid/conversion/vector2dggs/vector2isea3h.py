@@ -77,8 +77,7 @@ def point2isea3h(
                     resolution = res
                     break
 
-            else:
-                resolution = max_res
+            
     isea3h_rows = []
     accuracy = ISEA3H_RES_ACCURACY_DICT.get(resolution)
     lat_long_point = LatLongPoint(feature.y, feature.x, accuracy)
@@ -135,8 +134,6 @@ def polyline2isea3h(
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                resolution = max_res
 
     isea3h_rows = []
     if feature.geom_type in ("LineString"):
@@ -213,8 +210,7 @@ def polygon2isea3h(
                 if cell_diameter < shortest_distance:
                     resolution = res
                     break
-            else:
-                resolution = max_res
+          
 
     isea3h_rows = []
     if feature.geom_type in ("Polygon"):
