@@ -13,8 +13,8 @@ from vgrid.utils.geometry import (
     shortest_polygon_distance,
 )
 from math import sqrt
-from vgrid.utils.io import validate_mgrs_resolution, STRUCTURED_FORMATS, convert_to_output_format
-
+from vgrid.utils.io import validate_mgrs_resolution,  convert_to_output_format
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS            
 
 def point2mgrs(
     feature,
@@ -363,24 +363,9 @@ def vector2mgrs_cli():
     parser.add_argument(
         "-f",
         "--output_format",
-        default="geojson",
-        choices=[
-            "geojson_dict",
-            "json_dict",
-            "geojson",
-            "json",
-            "csv",
-            "gpd",
-            "gdf",
-            "shp",
-            "shapefile",
-            "gpkg",
-            "geopackage",
-            "parquet",
-            "geoparquet",
-            None,
-        ],
-        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
+        default="gpd",
+        choices=OUTPUT_FORMATS, 
+        help="Output format (default: gpd)",
     )
     args = parser.parse_args()
     args.resolution = validate_mgrs_resolution(args.resolution) 

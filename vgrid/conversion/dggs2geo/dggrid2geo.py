@@ -24,7 +24,6 @@ import argparse
 from dggrid4py import DGGRIDv7, dggs_types
 from dggrid4py import tool
 from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution
-from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 
 def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution):
     """
@@ -37,10 +36,7 @@ def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution):
     resolution = validate_dggrid_resolution(dggs_type, resolution)       
     if isinstance(dggrid_ids, (str, int)):
         dggrid_ids = [dggrid_ids]
-    # Convert dggrid_id to seqnum
-    for dggrid_id in dggrid_ids:
-        print(dggrid_id)
-    
+       
     dggrid_cells = dggrid_instance.grid_cell_polygons_from_cellids(
                 dggrid_ids, dggs_type, resolution, split_dateline=True
             )    
@@ -49,7 +45,6 @@ def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution):
     # Add resolution property
     dggrid_cells['resolution'] = resolution
     
-
     return dggrid_cells
 
 def dggrid2geo_cli():

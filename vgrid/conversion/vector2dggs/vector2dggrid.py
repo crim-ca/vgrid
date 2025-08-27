@@ -5,19 +5,19 @@ from tqdm import tqdm
 from pyproj import Geod
 import geopandas as gpd
 import pandas as pd
-
+from shapely.geometry import box
 from dggrid4py import tool, DGGRIDv7, dggs_types
 from dggrid4py.dggrid_runner import output_address_types
 from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution
 from vgrid.conversion.latlon2dggs import latlon2dggrid
-from vgrid.conversion.dggs2geo import dggrid2geo
+from vgrid.conversion.dggs2geo.dggrid2geo import dggrid2geo
 
 geod = Geod(ellps="WGS84")
 from vgrid.utils.io import process_input_data_vector, convert_to_output_format
 from vgrid.utils.constants import DGGRID_TYPES, OUTPUT_FORMATS, STRUCTURED_FORMATS    
 
 # Function to generate grid for Point
-def point_to_grid(dggrid_instance, dggs_type, feature, resolution,address_type, predicate, compact, topology, include_properties):    
+def point_to_grid(dggrid_instance, dggs_type, feature, resolution,address_type, predicate=None, compact=False, topology=False, include_properties=True):    
     """
     Generate DGGRID cell(s) for a Point or MultiPoint geometry by delegating to
     latlon2dggrid for ID lookup and dggrid2geo for polygonization.
@@ -45,38 +45,38 @@ def point_to_grid(dggrid_instance, dggs_type, feature, resolution,address_type, 
     # Build polygons from SEQNUM ids
     gdf = dggrid2geo(dggrid_instance, dggs_type, seqnums, resolution)
 
-    # Ensure CRS and geometry
-    if 'geometry' in gdf.columns:
-        gdf = gdf.set_geometry('geometry')
-    if gdf.crs is None:
-        gdf.set_crs(epsg=4326, inplace=True)
-    elif not gdf.crs.equals("EPSG:4326"):
-        gdf = gdf.to_crs(epsg=4326)
+    # # Ensure CRS and geometry
+    # if 'geometry' in gdf.columns:
+    #     gdf = gdf.set_geometry('geometry')
+    # if gdf.crs is None:
+    #     gdf.set_crs(epsg=4326, inplace=True)
+    # elif not gdf.crs.equals("EPSG:4326"):
+    #     gdf = gdf.to_crs(epsg=4326)
 
-    # Rename id column as requested; transform when needed
-    try:
-        if address_type != "SEQNUM":
-            transform_df = dggrid_instance.address_transform(
-                seqnums,
-                dggs_type=dggs_type,
-                resolution=resolution,
-                mixed_aperture_level=None,
-                input_address_type="SEQNUM",
-                output_address_type=address_type,
-            )
-            mapping = {str(s): str(v) for s, v in zip(transform_df["SEQNUM"].astype(str), transform_df[address_type].astype(str))} if "SEQNUM" in transform_df.columns else {str(s): str(v) for s, v in zip(seqnums, transform_df[address_type].astype(str))}
-            gdf["name"] = gdf["name"].astype(str).map(lambda s: mapping.get(s, s))
-            gdf = gdf.rename(columns={"name": address_type.lower()})
-        else:
-            gdf = gdf.rename(columns={"name": "seqnum"})
-    except Exception:
-        pass
+    # # Rename id column as requested; transform when needed
+    # try:
+    #     if address_type != "SEQNUM":
+    #         transform_df = dggrid_instance.address_transform(
+    #             seqnums,
+    #             dggs_type=dggs_type,
+    #             resolution=resolution,
+    #             mixed_aperture_level=None,
+    #             input_address_type="SEQNUM",
+    #             output_address_type=address_type,
+    #         )
+    #         mapping = {str(s): str(v) for s, v in zip(transform_df["SEQNUM"].astype(str), transform_df[address_type].astype(str))} if "SEQNUM" in transform_df.columns else {str(s): str(v) for s, v in zip(seqnums, transform_df[address_type].astype(str))}
+    #         gdf["name"] = gdf["name"].astype(str).map(lambda s: mapping.get(s, s))
+    #         gdf = gdf.rename(columns={"name": address_type.lower()})
+    #     else:
+    #         gdf = gdf.rename(columns={"name": "seqnum"})
+    # except Exception:
+    #     pass
 
     return gdf
 
 
 # Function to generate grid for Polyline
-def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_type, predicate, compact, topology, include_properties):
+def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_type, predicate=None, compact=False, topology=False, include_properties=True):
     """
     Generate DGGRID cells intersecting with a LineString or MultiLineString geometry.
 
@@ -158,7 +158,7 @@ def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_ty
     return final_grid
 
 
-def polygon_to_grid(dggrid_instance, dggs_type, feature, resolution, address_type, predicate, compact, topology, include_properties):   
+def polygon_to_grid(dggrid_instance, dggs_type, feature, resolution, address_type, predicate=None, compact=False, topology=False, include_properties=True):   
     """
     Generate DGGRID cells intersecting with a given polygon or multipolygon geometry.
 
@@ -265,11 +265,7 @@ def geodataframe2dggrid(
     Returns:
         GeoDataFrame: GeoDataFrame containing DGGRID cells
     """
-    dggrid_exec = tool.get_portable_executable(".")
-    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, debug=False)
-    
     all_cells = []
-    geojson_features = []
     
     for idx, row in tqdm(gdf.iterrows(), desc="Processing features", total=len(gdf)):
         geometry = row.geometry
@@ -300,7 +296,7 @@ def geodataframe2dggrid(
     # Merge all collected GeoDataFrames
     if all_cells:
         final_gdf = gpd.GeoDataFrame(
-            pd.concat(all_cells, ignore_index=True), crs=all_cells[0].crs
+            pd.concat(all_cells, ignore_index=True), crs="EPSG:4326"
         )
     else:
         final_gdf = gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326")
@@ -356,8 +352,8 @@ def vector2dggrid(
         else:
             output_name = f"dggrid_{dggs_type}_{resolution}_{address_type}"
     
-    return convert_to_output_format(result, output_format, output_name)
-
+    # return convert_to_output_format(result, output_format, output_name)
+    return result
 
 def vector2dggrid_cli():        
     parser = argparse.ArgumentParser(description="Convert vector data to DGGRID grid cells")
