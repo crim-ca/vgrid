@@ -24,8 +24,8 @@ def point_to_grid(dggrid_instance, dggs_type, feature, resolution,address_type, 
 
     Returns GeoJSON FeatureCollection as a JSON string.
     """
-    dggs_type = validate_dggrid_type(dggs_type)
-    resolution = validate_dggrid_resolution(dggs_type, resolution)
+    # dggs_type = validate_dggrid_type(dggs_type)
+    # resolution = validate_dggrid_resolution(dggs_type, resolution)
 
     # Collect SEQNUM ids for all points
     if feature.geom_type == "Point":
@@ -280,28 +280,29 @@ def geodataframe2dggrid(
         # Process based on geometry type
         if geometry.geom_type in ["Point", "MultiPoint"]:
             cells_gdf = point_to_grid(dggrid_instance, dggs_type, geometry, resolution, address_type, predicate, compact, topology, include_properties)
-            if not cells_gdf.empty:
-                all_cells.append(cells_gdf)
+            return cells_gdf
+        #     if not cells_gdf.empty:
+        #         all_cells.append(cells_gdf)
                 
-        elif geometry.geom_type in ["LineString", "MultiLineString"]:
-            cells_gdf = polyline_to_grid(dggrid_instance, dggs_type, geometry, resolution, address_type, predicate, compact, topology, include_properties)
-            if not cells_gdf.empty:
-                all_cells.append(cells_gdf)
+        # elif geometry.geom_type in ["LineString", "MultiLineString"]:
+        #     cells_gdf = polyline_to_grid(dggrid_instance, dggs_type, geometry, resolution, address_type, predicate, compact, topology, include_properties)
+        #     if not cells_gdf.empty:
+        #         all_cells.append(cells_gdf)
                 
-        elif geometry.geom_type in ["Polygon", "MultiPolygon"]:
-            cells_gdf = polygon_to_grid(dggrid_instance, dggs_type, geometry, resolution, address_type, predicate, compact, topology, include_properties)
-            if not cells_gdf.empty:
-                all_cells.append(cells_gdf)
+        # elif geometry.geom_type in ["Polygon", "MultiPolygon"]:
+        #     cells_gdf = polygon_to_grid(dggrid_instance, dggs_type, geometry, resolution, address_type, predicate, compact, topology, include_properties)
+        #     if not cells_gdf.empty:
+        #         all_cells.append(cells_gdf)
     
     # Merge all collected GeoDataFrames
-    if all_cells:
-        final_gdf = gpd.GeoDataFrame(
-            pd.concat(all_cells, ignore_index=True), crs="EPSG:4326"
-        )
-    else:
-        final_gdf = gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326")
+    # if all_cells:
+    #     final_gdf = gpd.GeoDataFrame(
+    #         pd.concat(all_cells, ignore_index=True), crs="EPSG:4326"
+    #     )
+    # else:
+    #     final_gdf = gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326")
     
-    return final_gdf
+    # return final_gdf
 
 
 def vector2dggrid(
