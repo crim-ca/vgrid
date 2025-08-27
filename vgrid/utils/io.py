@@ -134,6 +134,9 @@ def process_input_data_vector(input_data, crs="EPSG:4326", **kwargs):
     if isinstance(input_data, gpd.GeoDataFrame):
         if input_data.crs is None:
             input_data = input_data.set_crs(crs)
+        elif input_data.crs != crs:
+            # Reproject to target CRS if different
+            input_data = input_data.to_crs(crs)
         return input_data
     # 2. DataFrame with geometry column
     if isinstance(input_data, pd.DataFrame):
@@ -149,18 +152,27 @@ def process_input_data_vector(input_data, crs="EPSG:4326", **kwargs):
         gdf = gpd.GeoDataFrame.from_features(input_data["features"])
         if gdf.crs is None:
             gdf = gdf.set_crs(crs)
+        elif gdf.crs != crs:
+            # Reproject to target CRS if different
+            gdf = gdf.to_crs(crs)
         return gdf
     # 4. List of GeoJSON features
     if isinstance(input_data, list) and len(input_data) > 0 and isinstance(input_data[0], dict):
         gdf = gpd.GeoDataFrame.from_features(input_data)
         if gdf.crs is None:
             gdf = gdf.set_crs(crs)
+        elif gdf.crs != crs:
+            # Reproject to target CRS if different
+            gdf = gdf.to_crs(crs)
         return gdf
     # 5. File path or URL
     if isinstance(input_data, str):
         gdf = gpd.read_file(input_data, **kwargs)
         if gdf.crs is None:
             gdf = gdf.set_crs(crs)
+        elif gdf.crs != crs:
+            # Reproject to target CRS if different
+            gdf = gdf.to_crs(crs)
         return gdf
     raise ValueError(f"Unsupported input type for vector data: {type(input_data)}")
 

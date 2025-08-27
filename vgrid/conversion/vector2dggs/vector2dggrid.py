@@ -296,7 +296,7 @@ def geodataframe2dggrid(
     # Merge all collected GeoDataFrames
     if all_cells:
         final_gdf = gpd.GeoDataFrame(
-            pd.concat(all_cells, ignore_index=True), crs="EPSG:4326"
+            pd.concat(all_cells, ignore_index=True), crs=all_cells[0].crs   
         )
     else:
         final_gdf = gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326")
