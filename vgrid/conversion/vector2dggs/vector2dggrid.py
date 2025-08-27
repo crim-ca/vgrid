@@ -280,7 +280,6 @@ def geodataframe2dggrid(
         # Process based on geometry type
         if geometry.geom_type in ["Point", "MultiPoint"]:
             cells_gdf = point_to_grid(dggrid_instance, dggs_type, geometry, resolution, address_type, predicate, compact, topology, include_properties)
-            return cells_gdf
             if not cells_gdf.empty:
                 all_cells.append(cells_gdf)
                 
