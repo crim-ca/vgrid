@@ -24,6 +24,10 @@ import argparse
 from dggrid4py import DGGRIDv7, dggs_types
 from dggrid4py import tool
 from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution
+import warnings
+# Suppress pyogrio RuntimeWarning about ESRI Shapefile driver not supporting DRIVER option
+warnings.filterwarnings("ignore", message="driver ESRI Shapefile does not support open option DRIVER", category=RuntimeWarning)
+
 
 def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution):
     """
