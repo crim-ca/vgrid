@@ -25,7 +25,7 @@ def point_to_grid(dggrid_instance, dggs_type, feature, resolution,address_type, 
     Returns GeoJSON FeatureCollection as a JSON string.
     """
     dggs_type = validate_dggrid_type(dggs_type)
-    res = validate_dggrid_resolution(dggs_type, resolution)
+    resolution = validate_dggrid_resolution(dggs_type, resolution)
 
     # Collect SEQNUM ids for all points
     if feature.geom_type == "Point":
