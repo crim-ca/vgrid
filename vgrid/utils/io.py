@@ -1,3 +1,4 @@
+import warnings
 import geopandas as gpd
 import pandas as pd
 import json
@@ -7,6 +8,10 @@ import tarfile
 import requests
 from urllib.parse import urlparse
 from vgrid.utils.constants import DGGS_TYPES, DGGAL_TYPES, DGGRID_TYPES
+
+# Suppress pyogrio RuntimeWarnings
+warnings.filterwarnings("ignore", message="driver ESRI Shapefile does not support open option DRIVER", category=RuntimeWarning)
+warnings.filterwarnings("ignore", message="Several features with id = .* have been found. Altering it to be unique. This warning will not be emitted anymore for this layer", category=RuntimeWarning)
 
 def process_input_data_compact(input_data, id_field=None, crs="EPSG:4326"):
     """
