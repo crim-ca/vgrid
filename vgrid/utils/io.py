@@ -440,8 +440,8 @@ def validate_dggal_type(dggs_type: str):
 def validate_dggal_resolution(dggs_type: str, resolution: int) -> int: 
     dggs_type = validate_dggal_type(dggs_type)
     
-    min_res = DGGAL_TYPES[dggs_type]["min_res"]    
-    max_res = DGGAL_TYPES[dggs_type]["max_res"]
+    min_res = int(DGGAL_TYPES[dggs_type]["min_res"])    
+    max_res = int(DGGAL_TYPES[dggs_type]["max_res"])    
     if resolution < min_res or resolution > max_res:
         raise ValueError(
             f"Resolution for '{dggs_type}' must be in range [{min_res}..{max_res}], got {resolution}"
@@ -457,8 +457,8 @@ def validate_dggrid_type(dggrid_type: str):
 
 def validate_dggrid_resolution(dggrid_type: str, resolution: int) -> int: 
     dggrid_type = validate_dggrid_type(dggrid_type)    
-    min_res = DGGRID_TYPES[dggrid_type]["min_res"]    
-    max_res = DGGRID_TYPES[dggrid_type]["max_res"]  
+    min_res = int(DGGRID_TYPES[dggrid_type]["min_res"])    
+    max_res = int(DGGRID_TYPES[dggrid_type]["max_res"])  
     if resolution < min_res or resolution > max_res:
         raise ValueError(
             f"Resolution for '{dggrid_type}' must be in range [{min_res}..{max_res}], got {resolution}"
