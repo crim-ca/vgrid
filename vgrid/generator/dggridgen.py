@@ -22,7 +22,10 @@ def generate_grid(dggrid_instance, dggs_type, resolution, bbox, address_type):
         return address_type_transform.loc[0, address_type]
 
     if bbox:
-        bounding_box = box(*bbox)
+        # Incoming bbox is (min_lat, min_lon, max_lat, max_lon).
+        # shapely.box expects (min_lon, min_lat, max_lon, max_lat), so reorder.
+        latlon_bbox = (bbox[1], bbox[0], bbox[3], bbox[2])
+        bounding_box = box(*latlon_bbox)
         dggrid_gdf = dggrid_instance.grid_cell_polygons_for_extent(
             dggs_type,
             resolution,
@@ -62,7 +65,7 @@ def generate_grid(dggrid_instance, dggs_type, resolution, bbox, address_type):
         except Exception:
             pass
 
-    return dggrid_gdf
+    return dggrid_gdf   
 
 
 def dggridgen(dggrid_instance, dggs_type, resolution, bbox=None, address_type="SEQNUM", output_format="gpd"):
@@ -72,7 +75,7 @@ def dggridgen(dggrid_instance, dggs_type, resolution, bbox=None, address_type="S
     Args:
         dggs_type (str): DGGS type from dggs_types
         resolution (int): Resolution level
-        bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
+        bbox (list, optional): Bounding box [min_lat, min_lon, max_lat, max_lon]. Defaults to None (whole world).
         address_type (str, optional): Address type for output. Defaults to "SEQNUM".
         output_format (str, optional): Output format handled entirely by convert_to_output_format
 
@@ -101,7 +104,7 @@ def dggridgen_cli():
         "--bbox",
         type=float,
         nargs=4,
-        help="Bounding box in the format: min_lon min_lat max_lon max_lat (default is the whole world)",
+        help="Bounding box in the format: min_lat min_lon max_lat max_lon (default is the whole world)",
     )
     parser.add_argument(
         "-a",

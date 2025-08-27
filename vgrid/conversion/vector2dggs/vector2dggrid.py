@@ -71,7 +71,7 @@ def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_ty
     # Process each polyline
     for polyline in polylines:
         # Get bounding box for the current polyline
-        bounding_box = box(*feature.bounds)
+        bounding_box = box(*polyline.bounds)
 
         # Generate grid cells for the bounding box
         dggrid_gdf = dggrid_instance.grid_cell_polygons_for_extent(
@@ -80,13 +80,10 @@ def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_ty
             clip_geom=bounding_box,
             split_dateline=True,
             output_address_type=address_type,
-        )
+        )        
 
         # Keep only grid cells that match predicate (defaults to intersects)
-        if predicate:
-            dggrid_gdf = dggrid_gdf[dggrid_gdf.geometry.apply(lambda cell: check_predicate(cell, feature, predicate))]
-        else:
-            dggrid_gdf = dggrid_gdf[dggrid_gdf.intersects(feature)]
+        dggrid_gdf = dggrid_gdf[dggrid_gdf.intersects(polyline)]
 
         try:
             if address_type != "SEQNUM":
