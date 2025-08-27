@@ -23,7 +23,7 @@ from vgrid.utils.constants import VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD, VMIN_HEX, 
 from vgrid.generator.dggridgen import dggridgen
 from dggrid4py import tool, DGGRIDv7, dggs_types
 from pyproj import Geod
-from vgrid.utils.io import  validate_dggrid_type
+from vgrid.utils.io import  validate_dggrid_type, create_dggrid_instance
 from vgrid.utils.constants import DGGRID_TYPES   
 
 geod = Geod(ellps="WGS84")
@@ -50,9 +50,7 @@ def dggridstats_cli():
     )
     args = parser.parse_args()
 
-    dggrid_exec = tool.get_portable_executable(".")
-    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, 
-                                tmp_geo_out_legacy=True, debug=False)
+    dggrid_instance = create_dggrid_instance()
 
     dggs_type = args.dggs_type
     try:
@@ -181,9 +179,7 @@ def dggridinspect_cli():
     args, _ = parser.parse_known_args()
     res = args.resolution if args.resolution is not None else 0
     
-    dggrid_exec = tool.get_portable_executable(".")
-    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, 
-                                has_gdal=False, tmp_geo_out_legacy=True, debug=False)
+    dggrid_instance = create_dggrid_instance()
 
     print(dggridinspect(dggrid_instance, args.dggs_type, res, crs=args.crs))
 

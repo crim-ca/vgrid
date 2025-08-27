@@ -50,7 +50,8 @@ from vgrid.utils.io import  (
     validate_dggal_type,
     validate_dggal_resolution,
     validate_dggrid_type,
-    validate_dggrid_resolution, 
+    validate_dggrid_resolution,
+    create_dggrid_instance,
 )
 
 from vgrid.dggs.easedggs.dggs.grid_addressing import geos_to_grid_ids
@@ -337,8 +338,7 @@ def latlon2dggrid_cli():
     dggs_type = args.dggs_type
     res = args.res
     address_type = args.address_type
-    dggrid_exec = tool.get_portable_executable(".")
-    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
+    dggrid_instance = create_dggrid_instance()
     dggrid_cell_id = latlon2dggrid(dggrid_instance, dggs_type, args.lat, args.lon, res, address_type)
     print(dggrid_cell_id)
 

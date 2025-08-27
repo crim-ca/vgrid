@@ -8,7 +8,7 @@ import pandas as pd
 from shapely.geometry import box
 from dggrid4py import tool, DGGRIDv7, dggs_types
 from dggrid4py.dggrid_runner import output_address_types
-from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution
+from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution, create_dggrid_instance
 from vgrid.conversion.latlon2dggs import latlon2dggrid
 from vgrid.conversion.dggs2geo.dggrid2geo import dggrid2geo
 
@@ -171,7 +171,7 @@ def polygon_to_grid(dggrid_instance, dggs_type, feature, resolution, address_typ
 
     Returns:
         geopandas.GeoDataFrame: GeoDataFrame containing DGGRID cells intersecting with the input geometry.
-    """
+    """ 
     # Initialize an empty list to store filtered grid cells
     merged_grids = []
 
@@ -410,8 +410,7 @@ def vector2dggrid_cli():
         default="gpd",
     )
     args = parser.parse_args()      
-    dggrid_exec = tool.get_portable_executable(".")
-    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, debug=False)
+    dggrid_instance = create_dggrid_instance()
     
     try:
         result = vector2dggrid(

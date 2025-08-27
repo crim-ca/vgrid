@@ -3,7 +3,7 @@ import argparse
 
 from dggrid4py import tool,DGGRIDv7, dggs_types
 from dggrid4py.dggrid_runner import output_address_types
-from vgrid.utils.io import convert_to_output_format
+from vgrid.utils.io import convert_to_output_format, create_dggrid_instance
 from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution
 
 def generate_grid(dggrid_instance, dggs_type, resolution, bbox, address_type):
@@ -111,8 +111,7 @@ def dggridgen_cli():
     )
     args = parser.parse_args()
 
-    dggrid_exec = tool.get_portable_executable(".")
-    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
+    dggrid_instance = create_dggrid_instance()
     
     resolution = args.resolution
     dggs_type = args.dggs_type

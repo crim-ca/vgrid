@@ -23,7 +23,7 @@ import argparse
 
 from dggrid4py import DGGRIDv7, dggs_types
 from dggrid4py import tool
-from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution
+from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution, create_dggrid_instance
 
 def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution):
     """
@@ -40,8 +40,8 @@ def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution):
     dggrid_cells = dggrid_instance.grid_cell_polygons_from_cellids(
                 dggrid_ids, dggs_type, resolution, split_dateline=True
             )    
-    # Rename global_id column to dggrid_{dggs_type.lower()}
-    dggrid_cells = dggrid_cells.rename(columns={'global_id': f"dggrid_{dggs_type.lower()}"})
+    # Rename global_id column to dgg_{dggs_type.lower()}
+    dggrid_cells = dggrid_cells.rename(columns={'global_id': f"dgg_{dggs_type.lower()}"})
     # Add resolution property
     dggrid_cells['resolution'] = resolution
     
@@ -69,8 +69,7 @@ def dggrid2geo_cli():
     parser.add_argument("res", type=int, help="resolution")
 
     args = parser.parse_args()
-    dggrid_exec = tool.get_portable_executable(".")
-    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
+    dggrid_instance = create_dggrid_instance()
     polys = dggrid2geo(dggrid_instance, args.type, args.dggrid, args.res)
     return polys
 
@@ -117,8 +116,7 @@ def dggrid2geojson_cli():
     parser.add_argument("res", type=int, help="resolution")
 
     args = parser.parse_args()
-    dggrid_exec = tool.get_portable_executable(".")
-    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
+    dggrid_instance = create_dggrid_instance()
     geojson_data = json.dumps(dggrid2geojson(dggrid_instance, args.type, args.dggrid, args.res))
     print(geojson_data)
 

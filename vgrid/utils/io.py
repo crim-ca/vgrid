@@ -350,6 +350,34 @@ def convert_numpy_types(obj):
         return obj
 
 
+def create_dggrid_instance(executable=None, **kwargs):
+    """
+    Create a DGGRIDv7 instance with proper configuration.
+    
+    Args:
+        executable: Path to DGGRID executable (optional)
+        **kwargs: Additional parameters to override defaults
+        
+    Returns:
+        DGGRIDv7 instance with proper configuration
+    """
+    from dggrid4py import DGGRIDv7, tool
+    from vgrid.utils.constants import DGGRID_CONFIG
+    
+    if executable is None:
+        executable = tool.get_portable_executable(".")
+    
+    # Merge default config with any overrides
+    config = DGGRID_CONFIG.copy()
+    config.update(kwargs)
+    
+    return DGGRIDv7(
+        executable=executable,
+        working_dir='.',
+        **config
+    )
+
+
 # =============================
 # Resolution Validators
 # =============================
