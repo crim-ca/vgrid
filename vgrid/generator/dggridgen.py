@@ -20,12 +20,9 @@ def generate_grid(dggrid_instance, dggs_type, resolution, bbox, address_type):
             output_address_type=address_type,
         )
         return address_type_transform.loc[0, address_type]
-
-    if bbox:
-        # Incoming bbox is (min_lat, min_lon, max_lat, max_lon).
-        # shapely.box expects (min_lon, min_lat, max_lon, max_lat), so reorder.
-        latlon_bbox = (bbox[1], bbox[0], bbox[3], bbox[2])
-        bounding_box = box(*latlon_bbox)
+    ### considering using dggrid_instance.grid_cellids_for_extent('ISEA4T', 10, output_address_type='SEQNUM')
+    if bbox:        
+        bounding_box = box(*bbox)
         dggrid_gdf = dggrid_instance.grid_cell_polygons_for_extent(
             dggs_type,
             resolution,
@@ -104,7 +101,7 @@ def dggridgen_cli():
         "--bbox",
         type=float,
         nargs=4,
-        help="Bounding box in the format: min_lat min_lon max_lat max_lon (default is the whole world)",
+        help="Bounding box in the format: min_lon min_lat max_lon max_lat (default is the whole world)",
     )
     parser.add_argument(
         "-a",
