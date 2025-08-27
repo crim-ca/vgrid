@@ -19,7 +19,8 @@ from vgrid.utils.geometry import (
     geodesic_dggs_to_geoseries,
 )
 from vgrid.stats.qtmstats import qtm_metrics
-from vgrid.utils.io import validate_qtm_resolution, process_input_data_vector, convert_to_output_format    
+from vgrid.utils.io import validate_qtm_resolution, process_input_data_vector, convert_to_output_format
+from vgrid.utils.constants import STRUCTURED_FORMATS, OUTPUT_FORMATS    
 
 # QTM facet points
 p90_n180, p90_n90, p90_p0, p90_p90, p90_p180 = (
@@ -46,8 +47,8 @@ n90_n180, n90_n90, n90_p0, n90_p90, n90_p180 = (
 
 
 def point2qtm(
+    feature,
     resolution,
-    point,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -97,8 +98,8 @@ def point2qtm(
             pass
 
     qtm_rows = []
-    latitude = point.y
-    longitude = point.x
+    latitude = feature.y
+    longitude = feature.x
     qtm_id = qtm.latlon_to_qtm_id(latitude, longitude, resolution)
     cell_polygon = qtm2geo(qtm_id)
     if cell_polygon:
@@ -113,8 +114,8 @@ def point2qtm(
 
 
 def polyline2qtm(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -221,8 +222,8 @@ def polyline2qtm(
 
 
 def polygon2qtm(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -334,7 +335,7 @@ def polygon2qtm(
 
 def geometry2qtm(
     geometries,
-    resolution,
+    resolution=None,
     properties_list=None,
     predicate=None,
     compact=False,
@@ -463,7 +464,7 @@ def geometry2qtm(
 
 def dataframe2qtm(
     df,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -506,7 +507,7 @@ def dataframe2qtm(
 
 def geodataframe2qtm(
     gdf,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -548,8 +549,8 @@ def geodataframe2qtm(
 
 
 def vector2qtm(
-    data,
-    resolution,
+    vector_data,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -564,7 +565,7 @@ def vector2qtm(
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
     resolution = validate_qtm_resolution(resolution)       
-    gdf = process_input_data_vector(data, **kwargs)
+    gdf = process_input_data_vector(vector_data, **kwargs)
     result = geodataframe2qtm(
         gdf, resolution, predicate, compact, topology, include_properties
     )
@@ -573,21 +574,10 @@ def vector2qtm(
     if compact:
         result = qtmcompact(result, qtm_id="qtm", output_format="gpd")
 
-    file_formats = [
-        "csv",
-        "geojson",
-        "json",
-        "shapefile",
-        "shp",
-        "gpkg",
-        "geopackage",
-        "parquet",
-        "geoparquet",
-    ]
-    output_name = None
-    if output_format in file_formats:
-        if isinstance(data, str):
-            base = os.path.splitext(os.path.basename(data))[0]
+    output_name = None  
+    if output_format in OUTPUT_FORMATS:   
+        if isinstance(vector_data, str):
+            base = os.path.splitext(os.path.basename(vector_data))[0]
             output_name = f"{base}2qtm_{resolution}"
         else:
             output_name = f"qtm_{resolution}"
@@ -635,44 +625,25 @@ def vector2qtm_cli():
     parser.add_argument(
         "-f",
         "--output_format",
-        default="geojson",
-        choices=[
-            "geojson_dict",
-            "json_dict",
-            "geojson",
-            "json",
-            "csv",
-            "gpd",
-            "gdf",
-            "shp",
-            "shapefile",
-            "gpkg",
-            "geopackage",
-            "parquet",
-            "geoparquet",
-            None,
-        ],
-        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
+        default="gpd",
+        choices=OUTPUT_FORMATS,           
+        help="Output format (default: gpd).",       
     )
+
     args = parser.parse_args()
     args.resolution = validate_qtm_resolution(args.resolution)              
-    data = args.input
     try:
         result = vector2qtm(
-            data,
-            args.resolution,
+            vector_data=args.input,
+            resolution=args.resolution,
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
             output_format=args.output_format,
             include_properties=args.include_properties,
         )
-        if args.output_format == "geojson":
-            print(f"Output saved to {result}")
-        elif args.output_format in ["geojson_dict", "json_dict"]:
-            print(f"GeoJSON dict generated with {len(result['features'])} features.")
-        elif args.output_format is None:
-            print(f"List of {len(result)} QTM cell dicts returned.")
+        if args.output_format in STRUCTURED_FORMATS:
+            print(result)
         # For file outputs, the utility prints the saved path
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)

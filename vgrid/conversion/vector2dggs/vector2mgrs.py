@@ -13,12 +13,12 @@ from vgrid.utils.geometry import (
     shortest_polygon_distance,
 )
 from math import sqrt
-from vgrid.utils.io import validate_mgrs_resolution
+from vgrid.utils.io import validate_mgrs_resolution, STRUCTURED_FORMATS, convert_to_output_format
 
 
 def point2mgrs(
+    feature,
     resolution,
-    point,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -39,7 +39,7 @@ def point2mgrs(
         else:
             resolution = 5
     mgrs_features = []
-    latitude, longitude = point.y, point.x
+    latitude, longitude = feature.y, feature.x
     mgrs_id = latlon2mgrs(latitude, longitude, resolution)
     mgrs_feature = mgrs2geojson(mgrs_id)
     if mgrs_feature:
@@ -50,8 +50,8 @@ def point2mgrs(
 
 
 def polyline2mgrs(
+    feature,
     resolution,
-    geometry,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -75,8 +75,8 @@ def polyline2mgrs(
 
 
 def polygon2mgrs(
+    feature,
     resolution,
-    geometry,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -101,7 +101,7 @@ def polygon2mgrs(
 
 def geometry2mgrs(
     geometries,
-    resolution,
+    resolution=None,
     properties_list=None,
     predicate=None,
     compact=False,
@@ -158,8 +158,8 @@ def geometry2mgrs(
         if geom.geom_type == "Point":
             mgrs_features.extend(
                 point2mgrs(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -172,8 +172,8 @@ def geometry2mgrs(
             for pt in geom.geoms:
                 mgrs_features.extend(
                     point2mgrs(
-                        resolution,
                         pt,
+                        resolution,
                         props,
                         predicate,
                         compact,
@@ -185,8 +185,8 @@ def geometry2mgrs(
         elif geom.geom_type in ("LineString", "MultiLineString"):
             mgrs_features.extend(
                 polyline2mgrs(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -198,8 +198,8 @@ def geometry2mgrs(
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
             mgrs_features.extend(
                 polygon2mgrs(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -214,7 +214,7 @@ def geometry2mgrs(
 
 def dataframe2mgrs(
     df,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -243,7 +243,7 @@ def dataframe2mgrs(
 
 def geodataframe2mgrs(
     gdf,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -265,8 +265,8 @@ def geodataframe2mgrs(
 
 
 def vector2mgrs(
-    data,
-    resolution,
+    vector_data,    
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -281,53 +281,43 @@ def vector2mgrs(
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
     resolution = validate_mgrs_resolution(resolution)
-    if hasattr(data, "geometry") and hasattr(data, "columns"):
+    if hasattr(vector_data, "geometry") and hasattr(vector_data, "columns"):
         result = geodataframe2mgrs(
-            data, resolution, predicate, compact, topology, include_properties
+            vector_data, resolution, predicate, compact, topology, include_properties
         )
-    elif isinstance(data, pd.DataFrame):
+    elif isinstance(vector_data, pd.DataFrame):
         result = dataframe2mgrs(
-            data, resolution, predicate, compact, topology, include_properties
+            vector_data, resolution, predicate, compact, topology, include_properties
         )
-    elif hasattr(data, "geom_type") or (
-        isinstance(data, list) and len(data) > 0 and hasattr(data[0], "geom_type")
+    elif hasattr(vector_data, "geom_type") or (
+        isinstance(vector_data, list) and len(vector_data) > 0 and hasattr(vector_data[0], "geom_type")
     ):
         result = geometry2mgrs(
-            data, resolution, None, predicate, compact, topology, include_properties
+            vector_data, resolution, None, predicate, compact, topology, include_properties
         )
-    elif isinstance(data, dict) and "type" in data:
+    elif isinstance(vector_data, dict) and "type" in vector_data:
         try:
-            gdf = gpd.GeoDataFrame.from_features(data["features"])
+            gdf = gpd.GeoDataFrame.from_features(vector_data["features"])
             result = geodataframe2mgrs(
                 gdf, resolution, predicate, compact, topology, include_properties
             )
         except Exception as e:
             raise ValueError(f"Failed to convert GeoJSON to GeoDataFrame: {str(e)}")
-    elif isinstance(data, str):
+    elif isinstance(vector_data, str):
         try:
-            gdf = gpd.read_file(data, **kwargs)
+            gdf = gpd.read_file(vector_data, **kwargs)
             result = geodataframe2mgrs(
                 gdf, resolution, predicate, compact, topology, include_properties
             )
         except Exception as e:
-            raise ValueError(f"Failed to read file/URL {data}: {str(e)}")
+            raise ValueError(f"Failed to read file/URL {vector_data}: {str(e)}")
     else:
-        raise ValueError(f"Unsupported input type: {type(data)}")
-    file_formats = [
-        "csv",
-        "geojson",
-        "json",
-        "shapefile",
-        "shp",
-        "gpkg",
-        "geopackage",
-        "parquet",
-        "geoparquet",
-    ]
+        raise ValueError(f"Unsupported input type: {type(vector_data)}")
+
     output_name = None
-    if output_format in file_formats:
-        if isinstance(data, str):
-            base = os.path.splitext(os.path.basename(data))[0]
+    if output_format in OUTPUT_FORMATS:
+        if isinstance(vector_data, str):
+            base = os.path.splitext(os.path.basename(vector_data))[0]
             output_name = f"{base}2mgrs_{resolution}"
         else:
             output_name = f"mgrs_{resolution}"
@@ -393,24 +383,19 @@ def vector2mgrs_cli():
         help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
     )
     args = parser.parse_args()
-    args.resolution = validate_mgrs_resolution(args.resolution)
-    data = args.input
+    args.resolution = validate_mgrs_resolution(args.resolution) 
     try:
         result = vector2mgrs(
-            data,
-            args.resolution,
+            vector_data=args.input,
+            resolution=args.resolution,
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
             output_format=args.output_format,
             include_properties=args.include_properties,
         )
-        if args.output_format == "geojson":
-            print(f"Output saved to {result}")
-        elif args.output_format in ["geojson_dict", "json_dict"]:
-            print(f"GeoJSON dict generated with {len(result['features'])} features.")
-        elif args.output_format is None:
-            print(f"List of {len(result)} MGRS cell dicts returned.")
+        if args.output_format in STRUCTURED_FORMATS:
+            print(result)
         # For file outputs, the utility prints the saved path
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)

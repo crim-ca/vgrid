@@ -15,14 +15,15 @@ from vgrid.utils.geometry import (
 from vgrid.stats.olcstats import olc_metrics
 from math import sqrt
 from vgrid.utils.io import validate_olc_resolution, convert_to_output_format, process_input_data_vector
+from vgrid.utils.constants import STRUCTURED_FORMATS, OUTPUT_FORMATS     
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.conversion.dggs2geo.olc2geo import olc2geo
 from vgrid.conversion.dggscompact.olccompact import olccompact
 
 
-def point2olc(
+def point2olc(      
+    feature,
     resolution,
-    point,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -60,7 +61,7 @@ def point2olc(
             pass
 
     olc_rows = []
-    olc_id = olc.encode(point.y, point.x, resolution)
+    olc_id = olc.encode(feature.y, feature.x, resolution)
     cell_polygon = olc2geo(olc_id)
     if cell_polygon:
         olc_row = graticule_dggs_to_geoseries("olc", olc_id, resolution, cell_polygon)
@@ -71,8 +72,8 @@ def point2olc(
 
 
 def polyline2olc(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -165,8 +166,8 @@ def polyline2olc(
 
 
 def polygon2olc(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -262,7 +263,7 @@ def polygon2olc(
 
 def geometry2olc(
     geometries,
-    resolution,
+    resolution=None,
     properties_list=None,
     predicate=None,
     compact=False,
@@ -325,8 +326,8 @@ def geometry2olc(
         # Process based on geometry type
         if geom.geom_type == "Point":
             point_features = point2olc(
-                resolution,
                 geom,
+                resolution,
                 props,
                 predicate,
                 compact,
@@ -339,8 +340,8 @@ def geometry2olc(
         elif geom.geom_type == "MultiPoint":
             for point in geom.geoms:
                 point_features = point2olc(
-                    resolution,
                     point,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -352,8 +353,8 @@ def geometry2olc(
 
         elif geom.geom_type in ["LineString", "MultiLineString"]:
             polyline_features = polyline2olc(
-                resolution,
                 geom,
+                resolution,
                 props,
                 predicate,
                 compact,
@@ -365,8 +366,8 @@ def geometry2olc(
 
         elif geom.geom_type in ["Polygon", "MultiPolygon"]:
             poly_features = polygon2olc(
-                resolution,
                 geom,
+                resolution,
                 props,
                 predicate,
                 compact,
@@ -386,7 +387,7 @@ def geometry2olc(
 
 def dataframe2olc(
     df,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -429,7 +430,7 @@ def dataframe2olc(
 
 def geodataframe2olc(
     gdf,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -471,8 +472,8 @@ def geodataframe2olc(
 
 
 def vector2olc(
-    data,
-    resolution,
+    vector_data,    
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -487,7 +488,7 @@ def vector2olc(
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
     resolution = validate_olc_resolution(resolution)
-    gdf = process_input_data_vector(data)
+    gdf = process_input_data_vector(vector_data, **kwargs)
     geometries = list(gdf.geometry)
     properties_list = [row.drop(labels=["geometry"]).to_dict() for idx, row in gdf.iterrows()]
     result = geometry2olc(
@@ -503,21 +504,10 @@ def vector2olc(
     if compact:
         result = olccompact(result, olc_id="olc", output_format="gpd")
     
-    file_formats = [
-        "csv",
-        "geojson",
-        "json",
-        "shapefile",
-        "shp",
-        "gpkg",
-        "geopackage",
-        "parquet",
-        "geoparquet",
-    ]
     output_name = None
-    if output_format in file_formats:
-        if isinstance(data, str):
-            base = os.path.splitext(os.path.basename(data))[0]
+    if output_format in OUTPUT_FORMATS:
+        if isinstance(vector_data, str):
+            base = os.path.splitext(os.path.basename(vector_data))[0]
             output_name = f"{base}2olc_{resolution}"
         else:
             output_name = f"olc_{resolution}"
@@ -579,38 +569,24 @@ def vector2olc_cli():
     parser.add_argument(
         "-f",
         "--output_format",
-        default="geojson",
-        choices=[
-            "geojson_dict",
-            "json_dict",
-            "geojson",
-            "json",
-            "csv",
-            "gpd",
-            "gdf",
-            "shp",
-            "shapefile",
-            "gpkg",
-            "geopackage",
-            "parquet",
-            "geoparquet",
-            None,
-        ],
-        help="Output format (default: geojson). Use 'geojson_dict' for Python dict.",
+        default="gpd",
+        choices=OUTPUT_FORMATS,           
+        help="Output format (default: gpd).",       
     )
     args = parser.parse_args()
     args.resolution = validate_olc_resolution(args.resolution)
-    data = args.input
     try:
-        vector2olc(
-            data,
-            args.resolution,
+        result = vector2olc(
+            vector_data=args.input,
+            resolution=args.resolution,
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
             output_format=args.output_format,
             include_properties=args.include_properties,
         )
+        if args.output_format in STRUCTURED_FORMATS:
+            print(result)
         # For file outputs, the utility prints the saved path
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)

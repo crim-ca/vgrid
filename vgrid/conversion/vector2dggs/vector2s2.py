@@ -15,12 +15,11 @@ Key Features:
 - Command-line interface for batch processing
 """
 
-import sys
+import sys      
 import os
 import argparse
 import math
 from tqdm import tqdm
-from pyproj import Geod
 import geopandas as gpd
 from shapely.geometry import MultiPoint, MultiLineString, MultiPolygon
 from vgrid.dggs import s2
@@ -34,13 +33,12 @@ from vgrid.utils.geometry import (
 )
 from vgrid.stats.s2stats import s2_metrics
 from vgrid.utils.io import validate_s2_resolution, process_input_data_vector, convert_to_output_format  
-geod = Geod(ellps="WGS84")
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
         
 
 def point2s2(
+    feature,
     resolution,
-    point,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -98,7 +96,7 @@ def point2s2(
             pass
 
     s2_rows = []
-    lat_lng = s2.LatLng.from_degrees(point.y, point.x)
+    lat_lng = s2.LatLng.from_degrees(feature.y, feature.x)
     cell_id_max_res = s2.CellId.from_lat_lng(lat_lng)
     cell_id = cell_id_max_res.parent(resolution)
     s2_cell = s2.Cell(cell_id)
@@ -117,8 +115,8 @@ def point2s2(
 
 
 def polyline2hs2(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -211,8 +209,8 @@ def polyline2hs2(
 
 
 def polygon2hs2(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -314,7 +312,7 @@ def polygon2hs2(
 # --- Main geometry conversion ---
 def geometry2s2(
     geometries,
-    resolution,
+    resolution=None,
     properties_list=None,
     predicate=None,
     compact=False,
@@ -400,8 +398,8 @@ def geometry2s2(
         if geom.geom_type == "Point":
             s2_rows.extend(
                 point2s2(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -414,8 +412,8 @@ def geometry2s2(
             for pt in geom.geoms:
                 s2_rows.extend(
                     point2s2(
-                        resolution,
                         pt,
+                        resolution,
                         props,
                         predicate,
                         compact,
@@ -427,8 +425,8 @@ def geometry2s2(
         elif geom.geom_type in ("LineString", "MultiLineString"):
             s2_rows.extend(
                 polyline2hs2(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -440,8 +438,8 @@ def geometry2s2(
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
             s2_rows.extend(
                 polygon2hs2(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -456,7 +454,7 @@ def geometry2s2(
 # --- DataFrame/GeoDataFrame conversion ---
 def dataframe2s2(
     df,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -510,7 +508,7 @@ def dataframe2s2(
 
 def geodataframe2s2(
     gdf,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -564,8 +562,8 @@ def geodataframe2s2(
 
 # --- Main vector2s2 function ---
 def vector2s2(
-    data,
-    resolution,
+    vector_data,        
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -580,25 +578,15 @@ def vector2s2(
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
     resolution = validate_s2_resolution(resolution) 
-    gdf = process_input_data_vector(data, **kwargs)
+    gdf = process_input_data_vector(vector_data, **kwargs)
     result = geodataframe2s2(
         gdf, resolution, predicate, compact, topology, include_properties
     )
-    file_formats = [
-        "csv",
-        "geojson",
-        "json",
-        "shapefile",
-        "shp",
-        "gpkg",
-        "geopackage",
-        "parquet",
-        "geoparquet",
-    ]
+
     output_name = None
-    if output_format in file_formats:
-        if isinstance(data, str):
-            base = os.path.splitext(os.path.basename(data))[0]
+    if output_format in OUTPUT_FORMATS:             
+        if isinstance(vector_data, str):
+            base = os.path.splitext(os.path.basename(vector_data))[0]
             output_name = f"{base}2s2_{resolution}"
         else:
             output_name = f"s2_{resolution}"
@@ -651,11 +639,10 @@ def vector2s2_cli():
     )
     args = parser.parse_args()
     args.resolution = validate_s2_resolution(args.resolution)   
-    data = args.input
     try:
         result = vector2s2(
-            data,
-            args.resolution,
+            vector_data=args.input,
+            resolution=args.resolution,
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,

@@ -37,8 +37,8 @@ from vgrid.utils.geometry import geodesic_dggs_to_geoseries, isea3h_cell_to_poly
 
 
 def point2isea3h(
+    feature,
     resolution, 
-    point,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -79,7 +79,7 @@ def point2isea3h(
                 resolution = 32
     isea3h_rows = []
     accuracy = ISEA3H_RES_ACCURACY_DICT.get(resolution)
-    lat_long_point = LatLongPoint(point.y, point.x, accuracy)
+    lat_long_point = LatLongPoint(feature.y, feature.x, accuracy)
     isea3h_cell = isea3h_dggs.convert_point_to_dggs_cell(lat_long_point)
     cell_polygon = isea3h_cell_to_polygon(isea3h_cell)
     if cell_polygon:
@@ -96,8 +96,8 @@ def point2isea3h(
 
 
 def polyline2isea3h(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -173,8 +173,8 @@ def polyline2isea3h(
 
 
 def polygon2isea3h(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -254,7 +254,7 @@ def polygon2isea3h(
 
 def geometry2isea3h(
     geometries,
-    resolution,
+    resolution=None,
     properties_list=None,
     predicate=None,
     compact=False,
@@ -333,8 +333,8 @@ def geometry2isea3h(
         if geom.geom_type == "Point":
             isea3h_rows.extend(
                 point2isea3h(                   
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -347,8 +347,8 @@ def geometry2isea3h(
             for pt in geom.geoms:
                 isea3h_rows.extend(
                     point2isea3h(
-                        resolution,
                         pt,
+                        resolution,
                         props,
                         predicate,
                         compact,
@@ -360,8 +360,8 @@ def geometry2isea3h(
         elif geom.geom_type in ("LineString", "MultiLineString"):
             isea3h_rows.extend(
                 polyline2isea3h(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -373,8 +373,8 @@ def geometry2isea3h(
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
             isea3h_rows.extend(
                 polygon2isea3h(                    
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -393,7 +393,7 @@ def geometry2isea3h(
 
 def dataframe2isea3h(
     df,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -436,7 +436,7 @@ def dataframe2isea3h(
 
 def geodataframe2isea3h(
     gdf,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -478,8 +478,8 @@ def geodataframe2isea3h(
 
 
 def vector2isea3h(
-    data,
-    resolution,
+    vector_data,    
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -495,25 +495,15 @@ def vector2isea3h(
     """
     # Allow running on all platforms
     resolution = validate_isea3h_resolution(resolution)
-    gdf = process_input_data_vector(data, **kwargs)
+    gdf = process_input_data_vector(vector_data, **kwargs)
     result = geodataframe2isea3h(
         gdf, resolution, predicate, compact, topology, include_properties
     )
-    file_formats = [
-        "csv",
-        "geojson",
-        "json",
-        "shapefile",
-        "shp",
-        "gpkg",
-        "geopackage",
-        "parquet",
-        "geoparquet",
-    ]
+
     output_name = None
-    if output_format in file_formats:
-        if isinstance(data, str):
-            base = os.path.splitext(os.path.basename(data))[0]
+    if output_format in OUTPUT_FORMATS:
+        if isinstance(vector_data, str):
+            base = os.path.splitext(os.path.basename(vector_data))[0]
             output_name = f"{base}2isea3h_{resolution}"
         else:
             output_name = f"isea3h_{resolution}"
@@ -570,12 +560,11 @@ def vector2isea3h_cli():
     # Allow running on all platforms
     
     args.resolution = validate_isea3h_resolution(args.resolution)           
-    data = args.input
     if platform.system() == "Windows":
         try:
             result = vector2isea3h(
-                data,
-                args.resolution,
+                vector_data=args.input,
+                resolution=args.resolution,
                 predicate=args.predicate,
                 compact=args.compact,
                 topology=args.topology,

@@ -16,7 +16,7 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
     from vgrid.generator.isea4tgrid import get_isea4t_children_cells_within_bbox
     from vgrid.utils.constants import ISEA4T_RES_ACCURACY_DICT
-    from vgrid.utils.geometry import geodesic_dggs_to_geoseries
+    from vgrid.utils.geometry import geodesic_dggs_to_geoseries 
     from vgrid.conversion.dggscompact.isea4tcompact import isea4t_compact
     from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
     from vgrid.stats.isea4tstats import isea4t_metrics
@@ -24,8 +24,8 @@ if platform.system() == "Windows":
 
 
 def point2isea4t(
+    feature,
     resolution,
-    point,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -48,7 +48,7 @@ def point2isea4t(
                 resolution = 25
     isea4t_rows = []
     accuracy = ISEA4T_RES_ACCURACY_DICT.get(resolution)
-    lat_long_point = LatLongPoint(point.y, point.x, accuracy)
+    lat_long_point = LatLongPoint(feature.y, feature.x, accuracy)
     isea4t_cell = isea4t_dggs.convert_point_to_dggs_cell(lat_long_point)
     isea4t_id = isea4t_cell.get_cell_id()
     cell_polygon = isea4t2geo(isea4t_id)
@@ -63,8 +63,8 @@ def point2isea4t(
 
 
 def polyline2isea4t(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -123,8 +123,8 @@ def polyline2isea4t(
 
 
 def polygon2isea4t(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -186,7 +186,7 @@ def polygon2isea4t(
 
 def geometry2isea4t(
     geometries,
-    resolution,
+    resolution=None,
     properties_list=None,
     predicate=None,
     compact=False,
@@ -250,8 +250,8 @@ def geometry2isea4t(
         if geom.geom_type == "Point":
             isea4t_rows.extend(
                 point2isea4t(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -264,8 +264,8 @@ def geometry2isea4t(
             for pt in geom.geoms:
                 isea4t_rows.extend(
                     point2isea4t(
-                        resolution,
                         pt,
+                        resolution,
                         props,
                         predicate,
                         compact,
@@ -277,8 +277,8 @@ def geometry2isea4t(
         elif geom.geom_type in ("LineString", "MultiLineString"):
             isea4t_rows.extend(
                 polyline2isea4t(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -290,8 +290,8 @@ def geometry2isea4t(
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
             isea4t_rows.extend(
                 polygon2isea4t(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -309,7 +309,7 @@ def geometry2isea4t(
 
 def dataframe2isea4t(
     df,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -338,7 +338,7 @@ def dataframe2isea4t(
 
 def geodataframe2isea4t(
     gdf,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -366,8 +366,8 @@ def geodataframe2isea4t(
 
 
 def vector2isea4t(
-    data,
-    resolution,
+    vector_data,    
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -382,25 +382,15 @@ def vector2isea4t(
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
     resolution = validate_isea4t_resolution(resolution) 
-    gdf = process_input_data_vector(data, **kwargs)
+    gdf = process_input_data_vector(vector_data, **kwargs)
     result = geodataframe2isea4t(
         gdf, resolution, predicate, compact, topology, include_properties
     )
-    file_formats = [
-        "csv",
-        "geojson",
-        "json",
-        "shapefile",
-        "shp",
-        "gpkg",
-        "geopackage",
-        "parquet",
-        "geoparquet",
-    ]
+                
     output_name = None
-    if output_format in file_formats:
-        if isinstance(data, str):
-            base = os.path.splitext(os.path.basename(data))[0]
+    if output_format in OUTPUT_FORMATS:   
+        if isinstance(vector_data, str):
+            base = os.path.splitext(os.path.basename(vector_data))[0]
             output_name = f"{base}2isea4t_{resolution}"
         else:
             output_name = f"isea4t_{resolution}"
@@ -455,12 +445,11 @@ def vector2isea4t_cli():
     args = parser.parse_args()
     # Allow running on all platforms
     args.resolution = validate_isea4t_resolution(args.resolution)
-    data = args.input
     if platform.system() == "Windows":
         try:
             result = vector2isea4t(
-                data,
-                args.resolution,
+                vector_data=args.input,
+                resolution=args.resolution,
                 predicate=args.predicate,
                 compact=args.compact,
                 topology=args.topology,

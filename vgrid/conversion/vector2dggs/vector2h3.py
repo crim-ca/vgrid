@@ -14,19 +14,18 @@ from vgrid.utils.geometry import (
     shortest_point_distance,
     shortest_polyline_distance,
     shortest_polygon_distance,
-    geodesic_dggs_to_geoseries
-    
+    geodesic_dggs_to_geoseries    
 )
 from vgrid.utils.io import process_input_data_vector, convert_to_output_format
 from vgrid.utils.io import validate_h3_resolution                           
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
-
+        
 
 # Function to generate grid for Point
 # --- Replace geojson feature output with geoseries dict output ---
 def point2h3(
+    feature,
     resolution,
-    point,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -77,7 +76,7 @@ def point2h3(
 
     h3_rows = []
     # Convert point to the seed cell
-    h3_id = h3.latlng_to_cell(point.y, point.x, resolution)
+    h3_id = h3.latlng_to_cell(feature.y, feature.x, resolution)
 
     cell_polygon = h32geo(h3_id)
     if cell_polygon:
@@ -95,8 +94,8 @@ def point2h3(
 
 # --- Polyline ---
 def polyline2h3(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -180,8 +179,8 @@ def polyline2h3(
 
 # --- Polygon ---
 def polygon2h3(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -269,7 +268,7 @@ def polygon2h3(
 # --- Geometry2h3 ---
 def geometry2h3(
     geometries,
-    resolution,
+    resolution=None,
     properties_list=None,
     predicate=None,
     compact=False,
@@ -343,8 +342,8 @@ def geometry2h3(
         # Process based on geometry type
         if geom.geom_type == "Point":
             h3_rows.extend(point2h3(
-                resolution,
                 geom,
+                resolution,
                 props,
                 predicate,
                 compact,
@@ -356,8 +355,8 @@ def geometry2h3(
         elif geom.geom_type == "MultiPoint":
             for point in geom.geoms:
                 h3_rows.extend(point2h3(
-                    resolution,
                     point,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -368,8 +367,8 @@ def geometry2h3(
 
         elif geom.geom_type in ["LineString", "MultiLineString"]:
             h3_rows.extend(polyline2h3(
-                resolution,
                 geom,
+                resolution,
                 props,
                 predicate,
                 compact,
@@ -380,8 +379,8 @@ def geometry2h3(
 
         elif geom.geom_type in ["Polygon", "MultiPolygon"]:
             h3_rows.extend(polygon2h3(
-                resolution,
                 geom,
+                resolution,
                 props,
                 predicate,
                 compact,
@@ -398,7 +397,7 @@ def geometry2h3(
 # --- DataFrame/GeoDataFrame conversion ---
 def dataframe2h3(
     df,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -463,7 +462,7 @@ def dataframe2h3(
 
 def geodataframe2h3(
     gdf,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -514,8 +513,8 @@ def geodataframe2h3(
 
 
 def vector2h3(
-    data,
-    resolution,
+    vector_data,    
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -530,25 +529,15 @@ def vector2h3(
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
     resolution = validate_h3_resolution(resolution)
-    gdf = process_input_data_vector(data, **kwargs)
+    gdf = process_input_data_vector(vector_data, **kwargs)
     result = geodataframe2h3(
         gdf, resolution, predicate, compact, topology, include_properties
     )
-    file_formats = [
-        "csv",
-        "geojson",
-        "json",
-        "shapefile",
-        "shp",
-        "gpkg",
-        "geopackage",
-        "parquet",
-        "geoparquet",
-    ]
+    
     output_name = None
-    if output_format in file_formats:
-        if isinstance(data, str):
-            base = os.path.splitext(os.path.basename(data))[0]
+    if output_format in OUTPUT_FORMATS:
+        if isinstance(vector_data, str):
+            base = os.path.splitext(os.path.basename(vector_data))[0]
             output_name = f"{base}2h3_{resolution}"
         else:
             output_name = f"h3_{resolution}"
@@ -604,13 +593,10 @@ def vector2h3_cli():
     # Validate resolution if provided
     args.resolution = validate_h3_resolution(args.resolution)   
 
-    # Handle input (no stdin support)
-    data = args.input
-
     try:
         result = vector2h3(
-            data,
-            args.resolution,
+            vector_data=args.input,
+            resolution=args.resolution,
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,

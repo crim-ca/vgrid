@@ -24,8 +24,8 @@ from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 
 def point2quadkey(
+    feature,
     resolution,
-    point,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -62,8 +62,8 @@ def point2quadkey(
         else:
             resolution = 29
     quadkey_rows = []
-    quadkey_id = tilecode.latlon2quadkey(point.y, point.x, resolution)
-    quadkey_cell = mercantile.tile(point.x, point.y, resolution)
+    quadkey_id = tilecode.latlon2quadkey(feature.y, feature.x, resolution)
+    quadkey_cell = mercantile.tile(feature.x, feature.y, resolution)
     bounds = mercantile.bounds(quadkey_cell)
     if bounds:
         min_lat, min_lon = bounds.south, bounds.west
@@ -85,8 +85,8 @@ def point2quadkey(
 
 
 def polyline2quadkey(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -158,8 +158,8 @@ def polyline2quadkey(
 
 
 def polygon2quadkey(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -232,7 +232,7 @@ def polygon2quadkey(
 
 def geometry2quadkey(
     geometries,
-    resolution,
+    resolution=None,
     properties_list=None,
     predicate=None,
     compact=False,
@@ -304,8 +304,8 @@ def geometry2quadkey(
         if geom.geom_type == "Point":
             quadkey_rows.extend(
                 point2quadkey(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -318,8 +318,8 @@ def geometry2quadkey(
             for pt in geom.geoms:
                 quadkey_rows.extend(
                     point2quadkey(
-                        resolution,
                         pt,
+                        resolution,
                         props,
                         predicate,
                         compact,
@@ -331,8 +331,8 @@ def geometry2quadkey(
         elif geom.geom_type in ("LineString", "MultiLineString"):
             quadkey_rows.extend(
                 polyline2quadkey(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -344,8 +344,8 @@ def geometry2quadkey(
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
             quadkey_rows.extend(
                 polygon2quadkey(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -360,7 +360,7 @@ def geometry2quadkey(
 
 def dataframe2quadkey(
     df,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -404,7 +404,7 @@ def dataframe2quadkey(
 
 def geodataframe2quadkey(
     gdf,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -446,8 +446,8 @@ def geodataframe2quadkey(
 
 
 def vector2quadkey(
-    data,
-    resolution,
+    vector_data,        
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -463,7 +463,7 @@ def vector2quadkey(
     The internal processing always uses GeoDataFrame format for consistency.
     """
     resolution = validate_quadkey_resolution(resolution)
-    gdf = process_input_data_vector(data, **kwargs)
+    gdf = process_input_data_vector(vector_data, **kwargs)
     geometries = list(gdf.geometry)
     properties_list = [row.drop(labels=["geometry"]).to_dict() for idx, row in gdf.iterrows()]
     result = geometry2quadkey(
@@ -491,8 +491,8 @@ def vector2quadkey(
     ]
     output_name = None
     if output_format in file_formats:
-        if isinstance(data, str):
-            base = os.path.splitext(os.path.basename(data))[0]
+        if isinstance(vector_data, str):
+            base = os.path.splitext(os.path.basename(vector_data))[0]
             output_name = f"{base}2quadkey_{resolution}"
         else:
             output_name = f"quadkey_{resolution}"
@@ -546,11 +546,10 @@ def vector2quadkey_cli():
     )
     args = parser.parse_args()
     args.resolution = validate_quadkey_resolution(args.resolution)
-    data = args.input
     try:
         result = vector2quadkey(
-            data,
-            args.resolution,
+            vector_data=args.input,
+            resolution=args.resolution,
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,

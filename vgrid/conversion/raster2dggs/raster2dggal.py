@@ -18,7 +18,7 @@ app = Application(appGlobals=globals())
 pydggal_setup(app)
     
 
-def get_nearest_dggal_resolution(raster_path, dggs_type):
+def get_nearest_dggal_resolution (dggs_type,raster_path):       
     """
     Determine the nearest DGGAL resolution based on the raster cell size.
     """
@@ -57,7 +57,7 @@ def get_nearest_dggal_resolution(raster_path, dggs_type):
     return cell_size, nearest_resolution
 
 
-def raster2dggal(raster_path, dggs_type: str, resolution: int | None = None, output_format: str = "gpd"):
+def raster2dggal(dggs_type: str, raster_path, resolution: int | None = None, output_format: str = "gpd"):   
     """
     Convert raster data to DGGAL grid cells for a given type and resolution.
 
@@ -69,7 +69,7 @@ def raster2dggal(raster_path, dggs_type: str, resolution: int | None = None, out
     dggs_type = validate_dggal_type(dggs_type)
     # Auto-select resolution if not provided
     if resolution is None:
-        cell_size, resolution = get_nearest_dggal_resolution(raster_path, dggs_type)
+        cell_size, resolution = get_nearest_dggal_resolution(dggs_type, raster_path)    
         print(f"Cell size: {cell_size} m2")
         print(f"Nearest {dggs_type.upper()} resolution determined: {resolution}")
     else:
@@ -175,10 +175,10 @@ def raster2dggal_cli():
         print(f"Error: The file {raster} does not exist.")
         return
 
-    result = raster2dggal(raster, dggs_type, resolution, output_format)
+    result = raster2dggal(dggs_type, raster, resolution, output_format)
     if output_format in STRUCTURED_FORMATS:
         print(result)
-
+    
 
 if __name__ == "__main__":
     raster2dggal_cli()

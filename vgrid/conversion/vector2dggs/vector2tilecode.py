@@ -36,12 +36,12 @@ from vgrid.utils.io import (
     process_input_data_vector,
     convert_to_output_format,
 )
-from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS    
 
 
 def point2tilecode(
+    feature,
     resolution,
-    point,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -78,8 +78,8 @@ def point2tilecode(
         else:
             resolution = 29
     tilecode_rows = []
-    tilecode_id = tilecode.latlon2tilecode(point.y, point.x, resolution)
-    tilecode_cell = mercantile.tile(point.x, point.y, resolution)
+    tilecode_id = tilecode.latlon2tilecode(feature.y, feature.x, resolution)
+    tilecode_cell = mercantile.tile(feature.x, feature.y, resolution)
     bounds = mercantile.bounds(tilecode_cell)
     if bounds:
         min_lat, min_lon = bounds.south, bounds.west
@@ -101,8 +101,8 @@ def point2tilecode(
 
 
 def polyline2tilecode(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -184,8 +184,8 @@ def polyline2tilecode(
 
 
 def polygon2tilecode(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -268,7 +268,7 @@ def polygon2tilecode(
 
 def geometry2tilecode(
     geometries,
-    resolution,
+    resolution=None,
     properties_list=None,
     predicate=None,
     compact=False,
@@ -340,8 +340,8 @@ def geometry2tilecode(
         if geom.geom_type == "Point":
             tilecode_rows.extend(
                 point2tilecode(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -354,8 +354,8 @@ def geometry2tilecode(
             for pt in geom.geoms:
                 tilecode_rows.extend(
                     point2tilecode(
-                        resolution,
                         pt,
+                        resolution,
                         props,
                         predicate,
                         compact,
@@ -367,8 +367,8 @@ def geometry2tilecode(
         elif geom.geom_type in ("LineString", "MultiLineString"):
             tilecode_rows.extend(
                 polyline2tilecode(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -380,8 +380,8 @@ def geometry2tilecode(
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
             tilecode_rows.extend(
                 polygon2tilecode(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -396,7 +396,7 @@ def geometry2tilecode(
 
 def dataframe2tilecode(
     df,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -439,7 +439,7 @@ def dataframe2tilecode(
 
 def geodataframe2tilecode(
     gdf,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -481,8 +481,8 @@ def geodataframe2tilecode(
 
 
 def vector2tilecode(
-    data,
-    resolution,
+    vector_data,        
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -498,7 +498,7 @@ def vector2tilecode(
     The internal processing always uses GeoDataFrame format for consistency.
     """
     resolution = validate_tilecode_resolution(resolution)
-    gdf = process_input_data_vector(data, **kwargs)
+    gdf = process_input_data_vector(vector_data, **kwargs)
     geometries = list(gdf.geometry)
     properties_list = [row.drop(labels=["geometry"]).to_dict() for idx, row in gdf.iterrows()]
     result = geometry2tilecode(
@@ -513,21 +513,10 @@ def vector2tilecode(
     if compact:
         result = tilecodecompact(result, tilecode_id="tilecode", output_format="gpd")
         
-    file_formats = [
-        "csv",
-        "geojson",
-        "json",
-        "shapefile",
-        "shp",
-        "gpkg",
-        "geopackage",
-        "parquet",
-        "geoparquet",
-    ]
     output_name = None
-    if output_format in file_formats:
-        if isinstance(data, str):
-            base = os.path.splitext(os.path.basename(data))[0]
+    if output_format in OUTPUT_FORMATS:     
+        if isinstance(vector_data, str):
+            base = os.path.splitext(os.path.basename(vector_data))[0]
             output_name = f"{base}2tilecode_{resolution}"
         else:
             output_name = f"tilecode_{resolution}"
@@ -581,11 +570,10 @@ def vector2tilecode_cli():
     )
     args = parser.parse_args()
     args.resolution = validate_tilecode_resolution(args.resolution)
-    data = args.input
     try:
         result = vector2tilecode(
-            data,
-            args.resolution,
+            vector_data=args.input,
+            resolution=args.resolution,
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,

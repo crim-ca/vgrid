@@ -10,10 +10,7 @@ from shapely.geometry import  box, MultiPoint, MultiLineString, MultiPolygon
 import geopandas as gpd
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.dggs.easedggs.constants import levels_specs, geo_crs, ease_crs
-from vgrid.dggs.easedggs.dggs.grid_addressing import (    
-    geos_to_grid_ids,
-    geo_polygon_to_grid_ids,
-)
+from vgrid.dggs.easedggs.dggs.grid_addressing import  geo_polygon_to_grid_ids
 from vgrid.conversion.dggscompact.easecompact import ease_compact
 from vgrid.utils.geometry import (
     check_predicate,
@@ -28,8 +25,8 @@ from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 
 def point2ease(
+    feature,
     resolution,
-    point,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -79,7 +76,7 @@ def point2ease(
             # Single point or no distance, use provided resolution
             pass
     ease_rows = []
-    ease_id = latlon2ease(point.y, point.x, resolution)
+    ease_id = latlon2ease(feature.y, feature.x, resolution)
     cell_polygon = ease2geo(ease_id)
     if cell_polygon:
         num_edges = 4
@@ -93,8 +90,8 @@ def point2ease(
 
 
 def polyline2ease(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -182,8 +179,8 @@ def polyline2ease(
 
 
 def polygon2ease(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -274,7 +271,7 @@ def polygon2ease(
 # --- Main geometry conversion ---
 def geometry2ease(
     geometries,
-    resolution,
+    resolution=None,
     properties_list=None,
     predicate=None,
     compact=False,
@@ -410,7 +407,7 @@ def geometry2ease(
 # --- DataFrame/GeoDataFrame conversion ---
 def dataframe2ease(
     df,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -453,7 +450,7 @@ def dataframe2ease(
 
 def geodataframe2ease(
     gdf,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -496,8 +493,8 @@ def geodataframe2ease(
 
 # --- Main vector2ease function ---
 def vector2ease(
-    data,
-    resolution,
+    vector_data,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -512,25 +509,15 @@ def vector2ease(
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
     resolution = validate_ease_resolution(resolution)                           
-    gdf = process_input_data_vector(data, **kwargs)
+    gdf = process_input_data_vector(vector_data, **kwargs)
     result = geodataframe2ease(
         gdf, resolution, predicate, compact, topology, include_properties
     )
-    file_formats = [
-        "csv",
-        "geojson",
-        "json",
-        "shapefile",
-        "shp",
-        "gpkg",
-        "geopackage",
-        "parquet",
-        "geoparquet",
-    ]
+
     output_name = kwargs.get("output_name", None)
-    if output_format in file_formats and output_name is None:
-        if isinstance(data, str):
-            base = os.path.splitext(os.path.basename(data))[0]
+    if output_format in OUTPUT_FORMATS:
+        if isinstance(vector_data, str):
+            base = os.path.splitext(os.path.basename(vector_data))[0]
             output_name = f"{base}2ease_{resolution}"
         else:
             output_name = f"ease_{resolution}"
@@ -585,12 +572,11 @@ def vector2ease_cli():
     )
     args = parser.parse_args()
     args.resolution = validate_ease_resolution(args.resolution)
-    data = args.input
     output_name = None
     try:
         result = vector2ease(
-            data,
-            args.resolution,
+            vector_data=args.input,
+            resolution=args.resolution,
             predicate=args.predicate,
             topology=args.topology,
             compact=args.compact,

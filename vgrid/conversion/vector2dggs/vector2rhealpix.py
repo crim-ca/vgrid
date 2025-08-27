@@ -19,12 +19,12 @@ from vgrid.utils.geometry import (
     shortest_polygon_distance,
 )
 from vgrid.utils.io import validate_rhealpix_resolution,process_input_data_vector, convert_to_output_format
+from vgrid.utils.constants import STRUCTURED_FORMATS, OUTPUT_FORMATS
 rhealpix_dggs = RHEALPixDGGS()
 
 def point2rhealpix(
-    rhealpix_dggs,
+    feature,
     resolution,
-    point,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -66,7 +66,7 @@ def point2rhealpix(
     
     rhealpix_rows = []
     seed_cell = rhealpix_dggs.cell_from_point(
-        resolution, (point.x, point.y), plane=False
+        resolution, (feature.x, feature.y), plane=False
     )
 
     seed_cell_polygon = rhealpix_cell_to_polygon(seed_cell)
@@ -85,9 +85,8 @@ def point2rhealpix(
 
 
 def polyline2rhealpix(
-    rhealpix_dggs,
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -194,9 +193,8 @@ def polyline2rhealpix(
 
 
 def polygon2rhealpix(
-    rhealpix_dggs,
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -304,7 +302,7 @@ def polygon2rhealpix(
 
 def geometry2rhealpix(
     geometries,
-    resolution,
+    resolution=None,
     properties_list=None,
     predicate=None,
     compact=False,
@@ -382,8 +380,8 @@ def geometry2rhealpix(
             rhealpix_rows.extend(
                 point2rhealpix(
                     rhealpix_dggs,
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -397,8 +395,8 @@ def geometry2rhealpix(
                 rhealpix_rows.extend(
                     point2rhealpix(
                         rhealpix_dggs,
-                        resolution,
                         pt,
+                        resolution,
                         props,
                         predicate,
                         compact,
@@ -411,8 +409,8 @@ def geometry2rhealpix(
             rhealpix_rows.extend(
                 polyline2rhealpix(
                     rhealpix_dggs,
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -425,8 +423,8 @@ def geometry2rhealpix(
             rhealpix_rows.extend(
                 polygon2rhealpix(
                     rhealpix_dggs,
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,
@@ -440,7 +438,7 @@ def geometry2rhealpix(
 
 def dataframe2rhealpix(
     df,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -470,6 +468,7 @@ def dataframe2rhealpix(
                 del props["geometry"]
             properties_list.append(props)
     return geometry2rhealpix(
+        rhealpix_dggs,
         geometries,
         resolution,
         properties_list,
@@ -482,7 +481,7 @@ def dataframe2rhealpix(
 
 def geodataframe2rhealpix(
     gdf,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -512,6 +511,7 @@ def geodataframe2rhealpix(
                 del props["geometry"]
             properties_list.append(props)
     return geometry2rhealpix(
+        rhealpix_dggs,
         geometries,
         resolution,
         properties_list,
@@ -523,8 +523,8 @@ def geodataframe2rhealpix(
 
 
 def vector2rhealpix(
-    data,
-    resolution,
+    vector_data,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -539,25 +539,15 @@ def vector2rhealpix(
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
     resolution = validate_rhealpix_resolution(resolution)   
-    gdf = process_input_data_vector(data, **kwargs)
+    gdf = process_input_data_vector(vector_data, **kwargs)
     result = geodataframe2rhealpix(
         gdf, resolution, predicate, compact, topology, include_properties
     )
-    file_formats = [
-        "csv",
-        "geojson",
-        "json",
-        "shapefile",
-        "shp",
-        "gpkg",
-        "geopackage",
-        "parquet",
-        "geoparquet",
-    ]
+
     output_name = None
-    if output_format in file_formats:
-        if isinstance(data, str):
-            base = os.path.splitext(os.path.basename(data))[0]
+    if output_format in OUTPUT_FORMATS: 
+        if isinstance(vector_data, str):
+            base = os.path.splitext(os.path.basename(vector_data))[0]
             output_name = f"{base}2rhealpix_{resolution}"
         else:
             output_name = f"rhealpix_{resolution}"
@@ -605,44 +595,25 @@ def vector2rhealpix_cli():
     parser.add_argument(
         "-f",
         "--output_format",
-        default="geojson",
-        choices=[
-            "geojson_dict",
-            "json_dict",
-            "geojson",
-            "json",
-            "csv",
-            "gpd",
-            "gdf",
-            "shp",
-            "shapefile",
-            "gpkg",
-            "geopackage",
-            "parquet",
-            "geoparquet",
-            None,
-        ],
-        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
+        default="gpd    ",
+        choices=OUTPUT_FORMATS,           
+        help="Output format (default: gpd).",       
     )
+        
     args = parser.parse_args()
     args.resolution = validate_rhealpix_resolution(args.resolution)     
-    data = args.input
     try:
         result = vector2rhealpix(
-            data,
-            args.resolution,
+            vector_data=args.input,
+            resolution=args.resolution,
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
             output_format=args.output_format,
             include_properties=args.include_properties,
         )
-        if args.output_format == "geojson":
-            print(f"Output saved to {result}")
-        elif args.output_format in ["geojson_dict", "json_dict"]:
-            print(f"GeoJSON dict generated with {len(result)} features.")
-        elif args.output_format is None:
-            print(f"GeoDataFrame with {len(result)} rHEALPix cell rows returned.")
+        if args.output_format in STRUCTURED_FORMATS:
+            print(result)
         # For file outputs, the utility prints the saved path
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)

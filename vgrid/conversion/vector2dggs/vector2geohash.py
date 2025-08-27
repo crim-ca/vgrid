@@ -31,8 +31,8 @@ from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 
 def point2geohash(
+    feature,
     resolution,
-    point,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -85,8 +85,8 @@ def point2geohash(
             resolution = 10
     
     geohash_rows = []
-    longitude = point.x
-    latitude = point.y
+    longitude = feature.x
+    latitude = feature.y
     geohash_id = geohash.encode(latitude, longitude, resolution)
     cell_polygon = geohash2geo(geohash_id)
     row = graticule_dggs_to_geoseries(
@@ -99,8 +99,8 @@ def point2geohash(
 
 
 def polyline2geohash(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -179,8 +179,8 @@ def polyline2geohash(
 
 
 def polygon2geohash(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -260,7 +260,7 @@ def polygon2geohash(
 # --- Main geometry conversion ---
 def geometry2geohash(
     geometries,
-    resolution,
+    resolution=None,
     properties_list=None,
     predicate=None,
     compact=False,
@@ -390,7 +390,7 @@ def geometry2geohash(
 # --- DataFrame/GeoDataFrame conversion ---
 def dataframe2geohash(
     df,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -433,7 +433,7 @@ def dataframe2geohash(
 
 def geodataframe2geohash(
     gdf,
-    resolution,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -476,8 +476,8 @@ def geodataframe2geohash(
 
 # --- Main vector2geohash function ---
 def vector2geohash(
-    data,
-    resolution,
+    vector_data,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -492,7 +492,7 @@ def vector2geohash(
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
     resolution = validate_geohash_resolution(resolution)
-    gdf = process_input_data_vector(data, **kwargs)
+    gdf = process_input_data_vector(vector_data, **kwargs)
     result = geodataframe2geohash(
         gdf, resolution, predicate, compact, topology, include_properties
     )
@@ -501,21 +501,10 @@ def vector2geohash(
     if compact:
         result = geohashcompact(result, geohash_id="geohash", output_format="gpd")
 
-    file_formats = [
-        "csv",
-        "geojson",
-        "json",
-        "shapefile",
-        "shp",
-        "gpkg",
-        "geopackage",
-        "parquet",
-        "geoparquet",
-    ]
     output_name = None
-    if output_format in file_formats:
-        if isinstance(data, str):
-            base = os.path.splitext(os.path.basename(data))[0]
+    if output_format in OUTPUT_FORMATS:   
+        if isinstance(vector_data, str):
+            base = os.path.splitext(os.path.basename(vector_data))[0]
             output_name = f"{base}2geohash_{resolution}"
         else:
             output_name = f"geohash_{resolution}"
@@ -565,18 +554,17 @@ def vector2geohash_cli():
     parser.add_argument(
         "-f",
         "--output_format",
-        type=str,
+        type=str,   
         choices=OUTPUT_FORMATS,
         default="gpd",
     )
     args = parser.parse_args()
     args.resolution = validate_geohash_resolution(args.resolution)
 
-    data = args.input
     try:
         result = vector2geohash(
-            data,
-            args.resolution,
+            vector_data=args.input,
+            resolution=args.resolution,
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,

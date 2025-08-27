@@ -41,8 +41,8 @@ from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 
 def point2a5(
+    feature=None,
     resolution=None,
-    point=None,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -104,7 +104,7 @@ def point2a5(
             pass
 
     a5_rows = []
-    a5_hex = latlon2a5(point.y, point.x, resolution)
+    a5_hex = latlon2a5(feature.y, feature.x, resolution)
     cell_polygon = a52geo(a5_hex)     
     resolution = a5.get_resolution(a5.hex_to_bigint(a5_hex))
     num_edges = 4
@@ -118,8 +118,8 @@ def point2a5(
 
 
 def polyline2a5(
-    resolution=None,
     feature=None,
+    resolution=None,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -266,8 +266,8 @@ def polyline2a5(
 
 
 def polygon2a5(
-    resolution=None,
     feature=None,
+    resolution=None,
     feature_properties=None,
     predicate=None,
     compact=False,
@@ -684,7 +684,7 @@ def geodataframe2a5(
 
 # --- Main vector2a5 function ---
 def vector2a5(
-    data,
+    vector_data,
     resolution=None,
     predicate=None,
     compact=False,
@@ -700,25 +700,14 @@ def vector2a5(
     Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
     """
     resolution = validate_a5_resolution(resolution)
-    gdf = process_input_data_vector(data, **kwargs)
+    gdf = process_input_data_vector(vector_data, **kwargs)
     result = geodataframe2a5(
         gdf, resolution, predicate, compact, topology, include_properties
-    )
-    file_formats = [
-        "csv",
-        "geojson",
-        "json",
-        "shapefile",
-        "shp",
-        "gpkg",
-        "geopackage",
-        "parquet",
-        "geoparquet",
-    ]
+    )        
     output_name = None
-    if output_format in file_formats:
-        if isinstance(data, str):
-            base = os.path.splitext(os.path.basename(data))[0]
+    if output_format in OUTPUT_FORMATS:
+        if isinstance(vector_data, str):
+            base = os.path.splitext(os.path.basename(vector_data))[0]
             if resolution is not None:
                 output_name = f"{base}2a5_{resolution}"
             else:
@@ -777,11 +766,11 @@ def vector2a5_cli():
     )
     args = parser.parse_args()
     args.resolution = validate_a5_resolution(args.resolution)
-    data = args.input
+
     try:
         result = vector2a5(
-            data,
-            args.resolution,
+            vector_data=args.input,
+            resolution=args.resolution,
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
