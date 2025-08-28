@@ -16,7 +16,7 @@ import math
 from dggrid4py import DGGRIDv7
 
 
-def get_nearest_dggrid_resolution(dggs_type, raster_path, dggrid_instance):       
+def get_nearest_dggrid_resolution(dggrid_instance, dggs_type, raster_path):       
     """
     Determine the nearest DGGRID resolution based on the raster cell size.
     """
@@ -66,7 +66,7 @@ def get_nearest_dggrid_resolution(dggs_type, raster_path, dggrid_instance):
     return cell_size, nearest_resolution
 
 
-def raster2dggrid(dggs_type: str, raster_path, dggrid_instance, resolution: int | None = None, output_format: str = "gpd", output_address_type: str = "SEQNUM"):   
+def raster2dggrid(dggrid_instance,  dggs_type: str, raster_path,  resolution: int | None = None, output_format: str = "gpd", output_address_type: str = "SEQNUM"):   
     """
     Convert raster data to DGGRID grid cells for a given type and resolution.
 
@@ -81,7 +81,7 @@ def raster2dggrid(dggs_type: str, raster_path, dggrid_instance, resolution: int 
     
     # Auto-select resolution if not provided
     if resolution is None:
-        cell_size, resolution = get_nearest_dggrid_resolution(dggs_type, raster_path, dggrid_instance)    
+        cell_size, resolution = get_nearest_dggrid_resolution(dggrid_instance, dggs_type, raster_path)    
         print(f"Cell size: {cell_size} m2")
         print(f"Nearest {dggs_type.upper()} resolution determined: {resolution}")
     else:
