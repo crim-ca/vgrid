@@ -173,6 +173,7 @@ def dggalstats(dggs_type: str, unit: str = "m") -> pd.DataFrame | None:
 		pandas DataFrame with columns for resolution, number of cells, average edge length,
 		and average cell area in the requested units.
 	"""
+	dggs_type = validate_dggal_type(dggs_type)	
 	min_res = int(DGGAL_TYPES[dggs_type]["min_res"])
 	max_res = int(DGGAL_TYPES[dggs_type]["max_res"])
 	
@@ -213,19 +214,14 @@ def dggalstats_cli():
 	  --minres, --maxres
 	"""
 	parser = argparse.ArgumentParser(add_help=False)
-	# Positional shorthand: dggalstats isea3h
-	parser.add_argument("pos_dggs_type", nargs="?", choices=DGGAL_TYPES.keys())
-	# Optional flag remains supported for type
 	parser.add_argument("-dggs", "--dggs_type", dest="dggs_type", choices=DGGAL_TYPES.keys())
-	args, _ = parser.parse_known_args()
+	parser.add_argument("-unit", "--unit", dest="unit", choices=["m", "km"], default="m")
+	args = parser.parse_args()
 
-	# Resolve parameters from positional or flagged inputs
-	dggs_type = args.pos_dggs_type or args.dggs_type
+	dggs_type = args.dggs_type
+	unit = args.unit
 
-	if dggs_type is None:
-		raise SystemExit("Error: dggs_type is required. Usage: dggalstats <dggs_type> or with flag -t")
-
-	result = dggalstats(dggs_type)
+	result = dggalstats(dggs_type, unit)
 	if result is not None:
 		print(result)
 

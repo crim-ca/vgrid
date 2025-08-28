@@ -13,6 +13,7 @@ Key Functions:
 
 import argparse
 import numpy as np
+import pandas as pd
 import geopandas as gpd
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
@@ -25,40 +26,58 @@ from dggrid4py import tool, DGGRIDv7, dggs_types
 from pyproj import Geod
 from vgrid.utils.io import  validate_dggrid_type, create_dggrid_instance
 from vgrid.utils.constants import DGGRID_TYPES   
-
 geod = Geod(ellps="WGS84")
 
-def dggridstats(dggrid_instance: DGGRIDv7, dggs_type: str):
+def dggridstats(dggrid_instance, dggs_type: str, unit: str = "km") -> pd.DataFrame:
     """
-    Calculate and display statistics for a given DGGRID DGGS type and resolution
+    Return a DataFrame of DGGRID stats per resolution.
+
+    unit: 'km' or 'm' for length columns; area is squared unit.
+          DGGRID native output is km^2 for area and km for CLS.
     """
     dggs_type = validate_dggrid_type(dggs_type)
-    max_res = DGGRID_TYPES[dggs_type]["max_res"]
-    dggrid_info = dggrid_instance.grid_stats_table(dggs_type, max_res)
-    return dggrid_info
+    unit_norm = unit.strip().lower()
+    
+    if unit_norm not in {"m", "km"}:
+        raise ValueError("unit must be one of {'m','km'}")
 
-def dggridstats_cli():
-    """
-    Command-line interface for generating DGGRID DGGS statistics.
-    """
-    parser = argparse.ArgumentParser(description="Export or display DGGRID stats.")
-    parser.add_argument(
-        "-dggs",
-        "--dggs_type",
-        choices=dggs_types,
-        help="Select a DGGS type from the available options.",
-    )
-    args = parser.parse_args()
+    max_res = int(DGGRID_TYPES[dggs_type]["max_res"])
 
-    dggrid_instance = create_dggrid_instance()
+    dggrid_stats_table = dggrid_instance.grid_stats_table(dggs_type, max_res)  # typically ndarray [res, cells, area_km2, cls_km]
 
-    dggs_type = args.dggs_type
-    try:
-        print(dggridstats(dggrid_instance, dggs_type))
-    except Exception:
-        print(
-            "Please ensure that the -r <resolution> are set appropriately, and there is an excutable DGGRID located at /usr/local/bin/dggrid. Please install DGGRID following instructions from https://github.com/sahrk/DGGRID/blob/master/INSTALL.md"
-        )
+    # Characteristic Length Scale (CLS): the diameter of a spherical cap of the same area as a cell of the specified res
+    dggrid_stats = pd.DataFrame(dggrid_stats_table, columns=["resolution", "number_of_cells", "area_km2", "cls_km"])
+    dggrid_stats["resolution"] = dggrid_stats["resolution"].astype(int)
+    dggrid_stats["number_of_cells"] = dggrid_stats["number_of_cells"].astype("Int64")
+
+    if unit == "m":
+        dggrid_stats = dggrid_stats.rename(columns={"area_km2": "area_m2", "cls_km": "cls_m"})
+        dggrid_stats["area_m2"] = dggrid_stats["area_m2"] * 1_000_000.0
+        dggrid_stats["cls_m"] = dggrid_stats["cls_m"] * 1_000.0
+
+    return dggrid_stats
+
+def dggalstats_cli():
+	"""
+	Command-line interface for generating DGGAL DGGS statistics.
+
+	CLI options:
+	  -dggs, --dggs_type {gnosis, isea3h, isea9r, ivea3h, ivea9r, rtea3h, rtea9r, rhealpix}
+	  -unit, --unit {m,km}
+	  --minres, --maxres
+	"""
+	parser = argparse.ArgumentParser(add_help=False)
+	parser.add_argument("-dggs", "--dggs_type", dest="dggs_type", choices=DGGRID_TYPES.keys())
+	parser.add_argument("-unit", "--unit", dest="unit", choices=["m", "km"], default="m")
+	args = parser.parse_args()
+
+	dggs_type = args.dggs_type
+	unit = args.unit
+
+	dggrid_instance = create_dggrid_instance()
+	result = dggridstats(dggrid_instance, dggs_type, unit)
+	if result is not None:
+		print(result)
 
 def dggridinspect(dggrid_instance, dggs_type: str, resolution: int, crs: str | None = None) -> gpd.GeoDataFrame:
     """

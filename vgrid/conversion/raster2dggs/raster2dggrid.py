@@ -13,7 +13,6 @@ from pyproj import datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
 import math
-from dggrid4py import DGGRIDv7
 
 
 def get_nearest_dggrid_resolution(dggrid_instance, dggs_type, raster_path):       
@@ -43,19 +42,17 @@ def get_nearest_dggrid_resolution(dggrid_instance, dggs_type, raster_path):
     max_res = int(DGGRID_TYPES[dggs_type]["max_res"])
     nearest_resolution = min_res
     
-    # Get grid stats table for the DGGS type
     try:
-        grid_stats = dggridstats(dggrid_instance, dggs_type)
+        # Get stats with area in m^2 to compare directly with raster cell size
+        grid_stats = dggridstats(dggrid_instance, dggs_type, unit="m")
         for res in range(min_res, max_res + 1):
-            # Get average area from grid stats
-            res_stats = grid_stats[grid_stats['res'] == res]
+            res_stats = grid_stats[grid_stats["resolution"] == res]
             if res_stats.empty:
                 continue
-            avg_area = res_stats['Area (km^2)'].iloc[0] * 1_000_000  # Convert km² to m²
-            if avg_area < MIN_CELL_AREA:
+            avg_area_m2 = res_stats["area_m2"].iloc[0]
+            if avg_area_m2 < MIN_CELL_AREA:
                 break
-            diff = math.fabs(avg_area - cell_size)  
-            # If the difference is smaller than the current minimum, update the nearest resolution
+            diff = math.fabs(avg_area_m2 - cell_size)
             if diff < min_diff:
                 min_diff = diff
                 nearest_resolution = res
@@ -66,7 +63,8 @@ def get_nearest_dggrid_resolution(dggrid_instance, dggs_type, raster_path):
     return cell_size, nearest_resolution
 
 
-def raster2dggrid(dggrid_instance,  dggs_type: str, raster_path,  resolution: int | None = None, output_format: str = "gpd", output_address_type: str = "SEQNUM"):   
+def raster2dggrid(dggrid_instance,  dggs_type: str, raster_path,  resolution: int | None = None, 
+                   output_address_type: str = "SEQNUM", output_format: str = "gpd"):   
     """
     Convert raster data to DGGRID grid cells for a given type and resolution.
 
@@ -95,15 +93,15 @@ def raster2dggrid(dggrid_instance,  dggs_type: str, raster_path,  resolution: in
         band_count = src.count  # Number of bands in the raster
 
     # Collect band values during the pixel scan, storing the first sample per DGGRID cell
-    zone_ids_band_values = {}
+    dggrid_ids_band_values = {}
     for row in range(height):
         for col in range(width):
             lon, lat = transform * (col, row)
             try:
-                zone_id = latlon2dggrid(dggrid_instance, dggs_type, lat, lon, resolution, output_address_type)
-                if zone_id not in zone_ids_band_values:
+                dggrid_id = latlon2dggrid(dggrid_instance, dggs_type, lat, lon, resolution, output_address_type)
+                if dggrid_id not in dggrid_ids_band_values:
                     vals = raster_data[:, int(row), int(col)]
-                    zone_ids_band_values[zone_id] = [
+                    dggrid_ids_band_values[dggrid_id] = [
                         (v.item() if hasattr(v, "item") else v) for v in vals
                     ]
             except Exception:
@@ -111,10 +109,10 @@ def raster2dggrid(dggrid_instance,  dggs_type: str, raster_path,  resolution: in
                 
     # Build GeoDataFrame as the base
     properties = []
-    for zone_id, band_values in tqdm(zone_ids_band_values.items(), desc="Converting raster to DGGRID", unit=" cells"):
+    for dggrid_id, band_values in tqdm(dggrid_ids_band_values.items(), desc="Converting raster to DGGRID", unit=" cells"):
         try:
             # Convert zone to geometry using dggrid2geo
-            cell_polygon = dggrid2geo(dggrid_instance, dggs_type, zone_id, resolution, output_address_type)
+            cell_polygon = dggrid2geo(dggrid_instance, dggs_type, dggrid_id, resolution, output_address_type)
             
             # Get cell metrics
             if isinstance(cell_polygon, gpd.GeoDataFrame) and not cell_polygon.empty:
@@ -125,7 +123,7 @@ def raster2dggrid(dggrid_instance,  dggs_type: str, raster_path,  resolution: in
                 centroid_lat, centroid_lon, avg_edge_len, cell_area, cell_perimeter = 0, 0, 0, 0, 0
                 
             base_props = {
-                f"dggrid_{dggs_type}": zone_id,
+                f"dggrid_{dggs_type}": dggrid_id,
                 "resolution": resolution,
                 "center_lat": centroid_lat,
                 "center_lon": centroid_lon,
@@ -199,7 +197,7 @@ def raster2dggrid_cli():
     # Create DGGRID instance
     dggrid_instance = create_dggrid_instance()
 
-    result = raster2dggrid(dggs_type, raster, dggrid_instance, resolution, output_format, output_address_type)
+    result = raster2dggrid(dggrid_instance, dggs_type, raster, resolution, output_address_type, output_format)
     if output_format in STRUCTURED_FORMATS:
         print(result)
     
