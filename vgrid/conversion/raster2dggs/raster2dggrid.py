@@ -2,7 +2,7 @@ import os
 import argparse
 from tqdm import tqdm       
 from vgrid.utils.io import convert_to_output_format
-from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGRID_TYPES, MIN_CELL_AREA
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGRID_TYPES, MIN_CELL_AREA, OUTPUT_ADDRESS_TYPES 
 import geopandas as gpd
 from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution, create_dggrid_instance       
 from vgrid.stats.dggridstats import dggridstats
@@ -63,8 +63,8 @@ def get_nearest_dggrid_resolution(dggrid_instance, dggs_type, raster_path):
     return cell_size, nearest_resolution
 
 
-def raster2dggrid(dggrid_instance,  dggs_type: str, raster_path,  resolution: int | None = None, 
-                   output_address_type: str = "SEQNUM", output_format: str = "gpd"):   
+def raster2dggrid(dggrid_instance,  dggs_type: str, raster_path,  resolution: int | None = None,
+                 output_format: str = "gpd"):   
     """
     Convert raster data to DGGRID grid cells for a given type and resolution.
 
@@ -73,7 +73,6 @@ def raster2dggrid(dggrid_instance,  dggs_type: str, raster_path,  resolution: in
     - dggs_type: one of DGGRID_TYPES
     - resolution: integer resolution understood by DGGRID for the chosen type. If None, auto-selected
     - output_format: see OUTPUT_FORMATS
-    - output_address_type: DGGRID address type (default: SEQNUM)
     """
     dggs_type = validate_dggrid_type(dggs_type)
     
@@ -98,7 +97,7 @@ def raster2dggrid(dggrid_instance,  dggs_type: str, raster_path,  resolution: in
         for col in range(width):
             lon, lat = transform * (col, row)
             try:
-                dggrid_id = latlon2dggrid(dggrid_instance, dggs_type, lat, lon, resolution, output_address_type)
+                dggrid_id = latlon2dggrid(dggrid_instance, dggs_type, lat, lon, resolution)
                 if dggrid_id not in dggrid_ids_band_values:
                     vals = raster_data[:, int(row), int(col)]
                     dggrid_ids_band_values[dggrid_id] = [
@@ -112,7 +111,7 @@ def raster2dggrid(dggrid_instance,  dggs_type: str, raster_path,  resolution: in
     for dggrid_id, band_values in tqdm(dggrid_ids_band_values.items(), desc="Converting raster to DGGRID", unit=" cells"):
         try:
             # Convert zone to geometry using dggrid2geo
-            cell_polygon = dggrid2geo(dggrid_instance, dggs_type, dggrid_id, resolution, output_address_type)
+            cell_polygon = dggrid2geo(dggrid_instance, dggs_type, dggrid_id, resolution)
             
             # Get cell metrics
             if isinstance(cell_polygon, gpd.GeoDataFrame) and not cell_polygon.empty:
@@ -174,21 +173,13 @@ def raster2dggrid_cli():
         type=str,
         choices=OUTPUT_FORMATS,
         default="gpd",
-    )
-    parser.add_argument(
-        "-a",
-        "--address_type",
-        type=str,
-        default="SEQNUM",
-        help="DGGRID address type (default: SEQNUM)",
-    )
+    )  
 
     args = parser.parse_args()
     raster = args.raster
     dggs_type = args.dggs_type
     resolution = args.resolution
     output_format = args.output_format
-    output_address_type = args.address_type
 
     if not os.path.exists(raster):
         print(f"Error: The file {raster} does not exist.")
@@ -197,7 +188,7 @@ def raster2dggrid_cli():
     # Create DGGRID instance
     dggrid_instance = create_dggrid_instance()
 
-    result = raster2dggrid(dggrid_instance, dggs_type, raster, resolution, output_address_type, output_format)
+    result = raster2dggrid(dggrid_instance, dggs_type, raster, resolution, output_format)   
     if output_format in STRUCTURED_FORMATS:
         print(result)
     

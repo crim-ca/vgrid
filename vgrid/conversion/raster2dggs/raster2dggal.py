@@ -7,7 +7,7 @@ import geopandas as gpd
 from vgrid.utils.io import validate_dggal_resolution, validate_dggal_type       
 from vgrid.stats.dggalstats import dggal_metrics
 from vgrid.conversion.latlon2dggs import latlon2dggal
-from vgrid.conversion.dggs2geo.dggal2geo import dggal2geo
+from vgrid.conversion.dggs2geo.dggal2geo import dggal2geo   
 from vgrid.utils.geometry import geodesic_dggs_metrics
 from pyproj import datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
@@ -162,7 +162,7 @@ def raster2dggal_cli():
         type=str,
         choices=OUTPUT_FORMATS,
         default="gpd",
-    )
+    )    
     # No compact option for raster2dggal
 
     args = parser.parse_args()

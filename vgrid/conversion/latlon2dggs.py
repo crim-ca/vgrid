@@ -296,6 +296,8 @@ def latlon2dggrid(dggrid_instance,dggs_type,lat, lon, res, output_address_type="
         resolution=res
     )
     seqnum = dggrid_cell.loc[0, "name"]
+    if output_address_type == "SEQNUM":
+        return seqnum
     address_type_transform = dggrid_instance.address_transform(
         [seqnum],
         dggs_type=dggs_type,
