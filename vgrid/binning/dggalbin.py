@@ -41,7 +41,7 @@ def dggal_bin(
 
 
     minx, miny, maxx, maxy = points_gdf.total_bounds  # lon/lat order
-    bbox = (miny, minx, maxy, maxx)  
+    bbox = (minx, miny, maxx, maxy)  
     id_col = f"dggal_{dggs_type}"
     grid_gdf = dggalgrid(dggs_type=dggs_type, resolution=resolution, output_format="gpd", bbox=bbox)   
     join_cols = []

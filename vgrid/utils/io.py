@@ -485,7 +485,7 @@ def validate_dggal_type(dggs_type: str):
     dggs_type = dggs_type.strip().lower()   
     available_types = list(DGGAL_TYPES.keys())
     if dggs_type not in available_types:
-        raise ValueError(f"Invalid DGGA type '{dggs_type}'. Valid types are: {available_types}")
+        raise ValueError(f"Invalid DGGAL type '{dggs_type}'. Valid types are: {available_types}")
     return dggs_type
 
 def validate_dggal_resolution(dggs_type: str, resolution: int) -> int: 

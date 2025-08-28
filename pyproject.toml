@@ -177,6 +177,7 @@ polygonbin = "vgrid.binning.polygonbin:polygonbin_cli"
 # Raster to DGGS
 raster2h3 = "vgrid.conversion.raster2dggs.raster2h3:raster2h3_cli"
 raster2s2 = "vgrid.conversion.raster2dggs.raster2s2:raster2s2_cli"
+raster2a5 = "vgrid.conversion.raster2dggs.raster2a5:raster2a5_cli"
 raster2rhealpix = "vgrid.conversion.raster2dggs.raster2rhealpix:raster2rhealpix_cli"
 raster2isea4t = "vgrid.conversion.raster2dggs.raster2isea4t:raster2isea4t_cli"
 raster2qtm = "vgrid.conversion.raster2dggs.raster2qtm:raster2qtm_cli" 
@@ -184,6 +185,8 @@ raster2olc = "vgrid.conversion.raster2dggs.raster2olc:raster2olc_cli"
 raster2geohash = "vgrid.conversion.raster2dggs.raster2geohash:raster2geohash_cli"      
 raster2tilecode = "vgrid.conversion.raster2dggs.raster2tilecode:raster2tilecode_cli"
 raster2quadkey = "vgrid.conversion.raster2dggs.raster2quadkey:raster2quadkey_cli"
+raster2dggal = "vgrid.conversion.raster2dggs.raster2dggal:raster2dggal_cli"
+raster2dggrid = "vgrid.conversion.raster2dggs.raster2dggrid:raster2dggrid_cli"
 
 # DGGS Generator
 h3grid = "vgrid.generator.h3grid:h3grid_cli"

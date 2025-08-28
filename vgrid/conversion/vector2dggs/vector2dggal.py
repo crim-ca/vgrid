@@ -3,7 +3,7 @@ Vector to DGGAL conversion using the external `dgg` CLI.
 
 For each input geometry, we:
 - derive its bounding box
-- call: dgg <dggs_type> grid <resolution> [-compact] -bbox <minLat,minLon,maxLat,maxLon>
+- call: dgg <dggs_type> grid <resolution> [-compact] -bbox <minLon,minLat,maxLon,maxLat>
 - optionally filter returned cells by intersecting with the original geometry
 
 """
