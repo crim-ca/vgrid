@@ -25,7 +25,7 @@ from dggrid4py import dggs_types
 from dggrid4py.dggrid_runner import output_address_types     
 from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution, create_dggrid_instance
 
-def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution, input_address_type="SEQNUM"):
+def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution=None, input_address_type="SEQNUM"):
     """
     Convert a list of DGGRID cell IDs to Shapely geometry objects.
     Accepts a single dggrid_id (string/int) or a list of dggrid_ids.
@@ -50,10 +50,28 @@ def dggrid2geo(dggrid_instance, dggs_type, dggrid_ids, resolution, input_address
         # Extract all SEQNUM values, not just the first one
         dggrid_ids = address_type_transform["SEQNUM"].tolist()
 
+    
     dggrid_cells = dggrid_instance.grid_cell_polygons_from_cellids(
                 dggrid_ids, dggs_type, resolution, split_dateline=True
             )    
-
+    
+    # Convert global_id back to input_address_type if needed
+    if input_address_type and input_address_type != "SEQNUM":
+        # Get the SEQNUM values from global_id column
+        seqnum_values = dggrid_cells['global_id'].tolist()
+        
+        # Transform back to input_address_type
+        reverse_transform = dggrid_instance.address_transform(
+            seqnum_values,
+            dggs_type=dggs_type,
+            resolution=resolution,
+            mixed_aperture_level=None,
+            input_address_type="SEQNUM",
+            output_address_type=input_address_type,
+        )
+        
+        # Replace global_id values with the original input_address_type values
+        dggrid_cells['global_id'] = reverse_transform[input_address_type].values
     
     # Rename global_id column to dggrid_{dggs_type.lower()}
     dggrid_cells = dggrid_cells.rename(columns={'global_id': f"dggrid_{dggs_type.lower()}"})
