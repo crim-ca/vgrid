@@ -20,13 +20,11 @@ if platform.system() == "Windows":
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
 from vgrid.utils.constants import ISEA3H_RES_ACCURACY_DICT, ISEA4T_RES_ACCURACY_DICT, DGGAL_TYPES
-from dggrid4py import DGGRIDv7
-from dggrid4py import tool
 
 # from vgrid.dggs.healpy_helper import _latlon2cellid
 import geopandas as gpd
 from dggrid4py.dggrid_runner import output_address_types
-from dggrid4py import tool,DGGRIDv7, dggs_types
+from dggrid4py import dggs_types
 
 from shapely import Point
 from vgrid.utils.io import  (
@@ -285,7 +283,7 @@ def latlon2isea3h_cli():
         print("ISEA3H is only supported on Windows systems")
 
 
-def latlon2dggrid(dggrid_instance,dggs_type,lat, lon, res, address_type="SEQNUM"):
+def latlon2dggrid(dggrid_instance,dggs_type,lat, lon, res, output_address_type="SEQNUM"):
     point = Point(lon, lat)
     dggs_type = validate_dggrid_type(dggs_type)
     res = validate_dggrid_resolution(dggs_type, res)       
@@ -304,9 +302,9 @@ def latlon2dggrid(dggrid_instance,dggs_type,lat, lon, res, address_type="SEQNUM"
         resolution=res,
         mixed_aperture_level=None,
         input_address_type="SEQNUM",
-        output_address_type=address_type,
+        output_address_type=output_address_type,
     )
-    dggrid_id = address_type_transform.loc[0, address_type]
+    dggrid_id = address_type_transform.loc[0, output_address_type]
     return dggrid_id
 
 def latlon2dggrid_cli():
@@ -328,7 +326,7 @@ def latlon2dggrid_cli():
     parser.add_argument("lon", type=float, help="Input Longitude")
     parser.add_argument("res", type=int, help="Resolution")
     parser.add_argument(
-        "address_type",
+        "output_address_type",
         choices=output_address_types,
         default="SEQNUM",
         nargs="?",  # This makes the argument optional
@@ -337,9 +335,9 @@ def latlon2dggrid_cli():
     args = parser.parse_args()
     dggs_type = args.dggs_type
     res = args.res
-    address_type = args.address_type
+    output_address_type = args.output_address_type
     dggrid_instance = create_dggrid_instance()
-    dggrid_cell_id = latlon2dggrid(dggrid_instance, dggs_type, args.lat, args.lon, res, address_type)
+    dggrid_cell_id = latlon2dggrid(dggrid_instance, dggs_type, args.lat, args.lon, res, output_address_type)
     print(dggrid_cell_id)
 
 

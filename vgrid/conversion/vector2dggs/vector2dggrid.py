@@ -6,8 +6,6 @@ from pyproj import Geod
 import geopandas as gpd
 import pandas as pd
 from shapely.geometry import box
-from dggrid4py import tool, DGGRIDv7, dggs_types
-from dggrid4py.dggrid_runner import output_address_types
 from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution, create_dggrid_instance
 from vgrid.conversion.latlon2dggs import latlon2dggrid
 from vgrid.conversion.dggs2geo.dggrid2geo import dggrid2geo
@@ -18,7 +16,7 @@ from vgrid.utils.io import process_input_data_vector, convert_to_output_format
 from vgrid.utils.constants import DGGRID_TYPES, OUTPUT_FORMATS, STRUCTURED_FORMATS    
 
 # Function to generate grid for Point
-def point_to_grid(dggrid_instance, dggs_type, feature, resolution,address_type="SEQNUM", predicate=None, compact=False, topology=False, include_properties=True, feature_properties=None):    
+def point_to_grid(dggrid_instance, dggs_type, feature, resolution, predicate=None, compact=False, topology=False, include_properties=True, feature_properties=None,output_address_type="SEQNUM"):    
     """
     Generate DGGRID cell(s) for a Point or MultiPoint geometry by delegating to
     latlon2dggrid for ID lookup and dggrid2geo for polygonization.
@@ -31,11 +29,11 @@ def point_to_grid(dggrid_instance, dggs_type, feature, resolution,address_type="
     # Expect a single Point; MultiPoint handled by geometry2dggrid
     lat = float(feature.y)
     lon = float(feature.x)
-    seqnum = latlon2dggrid(dggrid_instance, dggs_type, lat, lon, resolution, address_type="SEQNUM")
+    seqnum = latlon2dggrid(dggrid_instance, dggs_type, lat, lon, resolution, output_address_type)
     seqnums = [seqnum]
 
     # Build polygons from SEQNUM ids
-    gdf = dggrid2geo(dggrid_instance, dggs_type, seqnums, resolution)
+    gdf = dggrid2geo(dggrid_instance, dggs_type, seqnums, resolution, output_address_type)
     if include_properties and feature_properties:
         for key, value in feature_properties.items():
             gdf[key] = value
@@ -43,8 +41,8 @@ def point_to_grid(dggrid_instance, dggs_type, feature, resolution,address_type="
 
 
 # Function to generate grid for Polyline
-def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_type="SEQNUM", predicate=None, compact=False, topology=False, include_properties=True, feature_properties=None):
-    """
+def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, predicate=None, compact=False, topology=False, include_properties=True, feature_properties=None, output_address_type="SEQNUM "):
+    """ 
     Generate DGGRID cells intersecting with a LineString or MultiLineString geometry.
 
     Args:
@@ -79,14 +77,14 @@ def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_ty
             resolution,
             clip_geom=bounding_box,
             split_dateline=True,
-            output_address_type=address_type,
+            output_address_type=output_address_type,
         )        
 
         # Keep only grid cells that match predicate (defaults to intersects)
         dggrid_gdf = dggrid_gdf[dggrid_gdf.intersects(polyline)]
 
         try:
-            if address_type != "SEQNUM":
+            if output_address_type != "SEQNUM":
 
                 def address_transform(
                     dggrid_seqnum, dggal_type, resolution, address_type
@@ -97,15 +95,15 @@ def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_ty
                         resolution=resolution,
                         mixed_aperture_level=None,
                         input_address_type="SEQNUM",
-                        output_address_type=address_type,
+                        output_address_type=output_address_type,
                     )
                     return address_type_transform.loc[0, address_type]
 
                 dggrid_gdf["name"] = dggrid_gdf["name"].astype(str)
                 dggrid_gdf["name"] = dggrid_gdf["name"].apply(
-                    lambda val: address_transform(val, dggs_type, resolution, address_type)
+                    lambda val: address_transform(val, dggs_type, resolution, output_address_type)
                 )
-                dggrid_gdf = dggrid_gdf.rename(columns={"name": address_type.lower()})
+                dggrid_gdf = dggrid_gdf.rename(columns={"name": output_address_type.lower()})
             else:
                 dggrid_gdf = dggrid_gdf.rename(columns={"name": "seqnum"})
 
@@ -128,7 +126,7 @@ def polyline_to_grid(dggrid_instance, dggs_type, feature, resolution, address_ty
     return final_grid
 
 
-def polygon_to_grid(dggrid_instance, dggs_type, feature, resolution, address_type="SEQNUM", predicate=None, compact=False, topology=False, include_properties=True, feature_properties=None):   
+def polygon_to_grid(dggrid_instance, dggs_type, feature, resolution, predicate=None, compact=False, topology=False, include_properties=True, feature_properties=None, output_address_type="SEQNUM"):   
     """
     Generate DGGRID cells intersecting with a given polygon or multipolygon geometry.
 
@@ -164,7 +162,7 @@ def polygon_to_grid(dggrid_instance, dggs_type, feature, resolution, address_typ
             resolution,
             clip_geom=bounding_box,
             split_dateline=True,
-            output_address_type=address_type,
+            output_address_type=output_address_type,
         )
 
         # Keep only grid cells that satisfy predicate (defaults to intersects)
@@ -173,7 +171,7 @@ def polygon_to_grid(dggrid_instance, dggs_type, feature, resolution, address_typ
         else:
             dggrid_gdf = dggrid_gdf[dggrid_gdf.intersects(feature)]
         try:
-            if address_type != "SEQNUM":
+            if output_address_type != "SEQNUM":
 
                 def address_transform(
                     dggrid_seqnum, dggal_type, resolution, address_type
@@ -184,15 +182,15 @@ def polygon_to_grid(dggrid_instance, dggs_type, feature, resolution, address_typ
                         resolution=resolution,
                         mixed_aperture_level=None,
                         input_address_type="SEQNUM",
-                        output_address_type=address_type,
+                        output_address_type=output_address_type,
                     )
                     return address_type_transform.loc[0, address_type]
 
                 dggrid_gdf["name"] = dggrid_gdf["name"].astype(str)
                 dggrid_gdf["name"] = dggrid_gdf["name"].apply(
-                    lambda val: address_transform(val, dggs_type, resolution, address_type)
+                    lambda val: address_transform(val, dggs_type, resolution, output_address_type)
                 )
-                dggrid_gdf = dggrid_gdf.rename(columns={"name": address_type.lower()})
+                dggrid_gdf = dggrid_gdf.rename(columns={"name": output_address_type.lower()})
             else:
                 dggrid_gdf = dggrid_gdf.rename(columns={"name": "seqnum"})
 
@@ -221,12 +219,12 @@ def geometry2dggrid(
     dggs_type,
     geometries,
     resolution=None,
-    address_type="SEQNUM",
     properties_list=None,
     predicate=None,
     compact=False,
     topology=False,
     include_properties=True,
+    output_address_type="SEQNUM",
 ):
     """
     Convert a list of geometries to DGGRID grid cells. Mirrors geometry2isea4t pattern.
@@ -284,26 +282,26 @@ def geometry2dggrid(
 
         if geom.geom_type == "Point":
             gdf = point_to_grid(
-                dggrid_instance, dggs_type, geom, resolution, address_type, predicate, compact, topology, include_properties, props
+                dggrid_instance, dggs_type, geom, resolution, predicate, compact, topology, include_properties, props,output_address_type
             )
             if not gdf.empty:
                 all_cells.append(gdf)
         elif geom.geom_type == "MultiPoint":
             for pt in geom.geoms:
                 gdf = point_to_grid(
-                    dggrid_instance, dggs_type, pt, resolution, address_type, predicate, compact, topology, include_properties, props
+                    dggrid_instance, dggs_type, pt, resolution,  predicate, compact, topology, include_properties, props,output_address_type
                 )
                 if not gdf.empty:
                     all_cells.append(gdf)
         elif geom.geom_type in ["LineString", "MultiLineString"]:
             gdf = polyline_to_grid(
-                dggrid_instance, dggs_type, geom, resolution, address_type, predicate, compact, topology, include_properties, props
+                dggrid_instance, dggs_type, geom, resolution, predicate, compact, topology, include_properties, props,output_address_type
             )
             if not gdf.empty:
                 all_cells.append(gdf)
         elif geom.geom_type in ["Polygon", "MultiPolygon"]:
             gdf = polygon_to_grid(
-                dggrid_instance, dggs_type, geom, resolution, address_type, predicate, compact, topology, include_properties, props
+                dggrid_instance, dggs_type, geom, resolution, predicate, compact, topology, include_properties, props,output_address_type
             )
             if not gdf.empty:
                 all_cells.append(gdf)
@@ -322,11 +320,11 @@ def geodataframe2dggrid(
     dggs_type,
     gdf,
     resolution=None,                            
-    address_type="SEQNUM",
     predicate=None,
     compact=False,
     topology=False,
     include_properties=True,
+    output_address_type="SEQNUM"    
 ):
     """
     Convert a GeoDataFrame to DGGRID grid cells using geometry2dggrid.
@@ -345,12 +343,12 @@ def geodataframe2dggrid(
         dggs_type,
         geometries,
         resolution,
-        address_type,
         properties_list,
         predicate,
         compact,
         topology,
         include_properties,
+        output_address_type
     )
 
 
@@ -359,11 +357,11 @@ def dataframe2dggrid(
     dggs_type,
     df,
     resolution=None,
-    address_type="SEQNUM",
     predicate=None,
     compact=False,
     topology=False,
     include_properties=True,
+    output_address_type="SEQNUM"    
 ):
     geometries = []
     properties_list = []
@@ -382,12 +380,12 @@ def dataframe2dggrid(
         dggs_type,
         geometries,
         resolution,
-        address_type,
         properties_list,
         predicate,
         compact,
         topology,
         include_properties,
+        output_address_type
     )
 
 
@@ -396,12 +394,12 @@ def vector2dggrid(
     dggs_type,
     vector_data,           
     resolution=None,
-    address_type="SEQNUM",
     predicate=None, 
     compact=False,
     topology=False,
-    output_format="gpd",
     include_properties=True,
+    output_address_type="SEQNUM",
+    output_format="gpd",
     **kwargs,
 ):
     """
@@ -428,16 +426,16 @@ def vector2dggrid(
     
     gdf = process_input_data_vector(vector_data, **kwargs)
     result = geodataframe2dggrid(
-         dggrid_instance, dggs_type,gdf, resolution, address_type, predicate, compact, topology, include_properties
+            dggrid_instance, dggs_type,gdf, resolution, predicate, compact, topology, include_properties, output_address_type
     )                     
         
     output_name = None
     if output_format in OUTPUT_FORMATS:
         if isinstance(vector_data, str):
             base = os.path.splitext(os.path.basename(vector_data))[0]
-            output_name = f"{base}2dggrid_{dggs_type}_{resolution}_{address_type}"
+            output_name = f"{base}2dggrid_{dggs_type}_{resolution}_{output_address_type}"
         else:
-            output_name = f"dggrid_{dggs_type}_{resolution}_{address_type}"
+            output_name = f"dggrid_{dggs_type}_{resolution}_{output_address_type}"
     
     return convert_to_output_format(result, output_format, output_name)
     # return result
@@ -462,7 +460,7 @@ def vector2dggrid_cli():
     )
     parser.add_argument(
         "-a",
-        "--address_type",
+        "--output_address_type",
         type=str,
         required=True,
         help="Address type (SEQNUM, HEX, etc.)",
@@ -505,11 +503,11 @@ def vector2dggrid_cli():
             dggs_type=args.dggs_type,
             vector_data=args.input,
             resolution=args.resolution,
-            address_type=args.address_type,
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
             include_properties=args.include_properties,
+            output_address_type=args.output_address_type,       
             output_format=args.output_format,
         )
         if args.output_format in STRUCTURED_FORMATS:
