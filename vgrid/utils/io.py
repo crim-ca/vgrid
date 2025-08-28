@@ -8,6 +8,7 @@ import tarfile
 import requests
 from urllib.parse import urlparse
 from vgrid.utils.constants import DGGS_TYPES, DGGAL_TYPES, DGGRID_TYPES
+from dggrid4py import DGGRIDv7, tool
 
 # Suppress pyogrio RuntimeWarnings
 warnings.filterwarnings("ignore", message="driver ESRI Shapefile does not support open option DRIVER", category=RuntimeWarning)
@@ -361,21 +362,13 @@ def create_dggrid_instance(executable=None, **kwargs):
     Returns:
         DGGRIDv7 instance with proper configuration
     """
-    from dggrid4py import DGGRIDv7, tool
-    from vgrid.utils.constants import DGGRID_CONFIG
-    
+   
     if executable is None:
         executable = tool.get_portable_executable(".")
     
-    # Merge default config with any overrides
-    config = DGGRID_CONFIG.copy()
-    config.update(kwargs)
-    
-    return DGGRIDv7(
-        executable=executable,
-        working_dir='.',
-        **config
-    )
+    dggrid_instance = DGGRIDv7(executable=executable, working_dir='.', capture_logs=True, silent=True, 
+                            has_gdal=False, tmp_geo_out_legacy=True, debug=False)
+    return dggrid_instance
 
 
 # =============================

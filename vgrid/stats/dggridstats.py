@@ -22,7 +22,7 @@ from matplotlib.colors import TwoSlopeNorm
 from vgrid.utils.geometry import check_crossing_geom, geod
 from vgrid.utils.constants import VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD, VMIN_HEX, VMAX_HEX, VCENTER_HEX
 from vgrid.generator.dggridgen import dggridgen
-from dggrid4py import tool, DGGRIDv7, dggs_types
+from dggrid4py import dggs_types
 from pyproj import Geod
 from vgrid.utils.io import  validate_dggrid_type, create_dggrid_instance
 from vgrid.utils.constants import DGGRID_TYPES   
@@ -43,21 +43,30 @@ def dggridstats(dggrid_instance, dggs_type: str, unit: str = "km") -> pd.DataFra
 
     max_res = int(DGGRID_TYPES[dggs_type]["max_res"])
 
-    dggrid_stats_table = dggrid_instance.grid_stats_table(dggs_type, max_res)  # typically ndarray [res, cells, area_km2, cls_km]
-
+    dggrid_stats_table = dggrid_instance.grid_stats_table(dggs_type, max_res)
     # Characteristic Length Scale (CLS): the diameter of a spherical cap of the same area as a cell of the specified res
-    dggrid_stats = pd.DataFrame(dggrid_stats_table, columns=["resolution", "number_of_cells", "area_km2", "cls_km"])
-    dggrid_stats["resolution"] = dggrid_stats["resolution"].astype(int)
-    dggrid_stats["number_of_cells"] = dggrid_stats["number_of_cells"].astype("Int64")
+    if isinstance(dggrid_stats_table, pd.DataFrame):
+        rename_map = {
+            "Resolution": "resolution",
+            "Cells": "number_of_cells",
+            "Area (km^2)": "area_km2",
+            "CLS (km)": "cls_km",
+        }
+        dggrid_stats = dggrid_stats_table.rename(columns=rename_map).copy()
+    else:
+        dggrid_stats = pd.DataFrame(
+            dggrid_stats_table,
+            columns=["resolution", "number_of_cells", "area_km2", "cls_km"],
+        )
 
-    if unit == "m":
+    if unit_norm == "m":
         dggrid_stats = dggrid_stats.rename(columns={"area_km2": "area_m2", "cls_km": "cls_m"})
         dggrid_stats["area_m2"] = dggrid_stats["area_m2"] * 1_000_000.0
         dggrid_stats["cls_m"] = dggrid_stats["cls_m"] * 1_000.0
 
     return dggrid_stats
 
-def dggalstats_cli():
+def dggridstats_cli():
 	"""
 	Command-line interface for generating DGGAL DGGS statistics.
 
