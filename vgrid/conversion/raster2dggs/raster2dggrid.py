@@ -2,7 +2,7 @@ import os
 import argparse
 from tqdm import tqdm       
 from vgrid.utils.io import convert_to_output_format
-from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGRID_TYPES, MIN_CELL_AREA, OUTPUT_ADDRESS_TYPES 
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGRID_TYPES, MIN_CELL_AREA 
 import geopandas as gpd
 from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution, create_dggrid_instance       
 from vgrid.stats.dggridstats import dggridstats
