@@ -38,9 +38,7 @@ def generate_grid(dggrid_instance, dggs_type, resolution, bbox, output_address_t
                         val, dggs_type, resolution, output_address_type
                     )
                 )
-                dggrid_gdf = dggrid_gdf.rename(columns={"name": output_address_type.lower()})
-            else:
-                dggrid_gdf = dggrid_gdf.rename(columns={"name": "seqnum"})
+           
         except Exception:
             pass
 
@@ -56,11 +54,10 @@ def generate_grid(dggrid_instance, dggs_type, resolution, bbox, output_address_t
                         val, dggs_type, resolution, output_address_type
                     )
                 )
-                dggrid_gdf = dggrid_gdf.rename(columns={"name": output_address_type.lower()})
-            else:
-                dggrid_gdf = dggrid_gdf.rename(columns={"name": "seqnum"})
         except Exception:
             pass
+    
+    dggrid_gdf = dggrid_gdf.rename(columns={"name": f"dggrid_{dggs_type}"})
 
     return dggrid_gdf   
 

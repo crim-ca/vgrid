@@ -10,6 +10,7 @@ from vgrid.utils.io import validate_dggrid_type, validate_dggrid_resolution, cre
 from vgrid.conversion.latlon2dggs import latlon2dggrid
 from vgrid.conversion.dggs2geo.dggrid2geo import dggrid2geo
 from vgrid.utils.geometry import check_predicate
+from dggrid4py.dggrid_runner import output_address_types
 
 geod = Geod(ellps="WGS84")
 from vgrid.utils.io import process_input_data_vector, convert_to_output_format
@@ -457,14 +458,7 @@ def vector2dggrid_cli():
         type=int,
         required=True,
         help="Resolution (integer)",
-    )
-    parser.add_argument(
-        "-a",
-        "--output_address_type",
-        type=str,
-        required=True,
-        help="Address type (SEQNUM, HEX, etc.)",
-    )
+    )  
     parser.add_argument(
         "-p",
         "--predicate",
@@ -487,6 +481,16 @@ def vector2dggrid_cli():
         action="store_false",
         help="Do not include original feature properties.",
     )
+    
+    parser.add_argument(
+        "-a",
+        "--output_address_type",
+        choices=output_address_types,
+        default="SEQNUM",
+        nargs="?",  # This makes the argument optional
+        help="Select an output address type from the available options.",
+    )
+
     parser.add_argument(
         "-f",
         "--output_format",
