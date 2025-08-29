@@ -3,8 +3,8 @@
 import json
 import argparse
 from shapely.geometry import Polygon
-from vgrid.dggs.easedggs.constants import levels_specs
-from vgrid.dggs.easedggs.dggs.grid_addressing import grid_ids_to_geos
+from ease_dggs.constants import levels_specs
+from ease_dggs.dggs.grid_addressing import grid_ids_to_geos
 from vgrid.utils.geometry import geodesic_dggs_to_feature, get_ease_resolution
 
 

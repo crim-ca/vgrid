@@ -8,7 +8,7 @@ import argparse
 from shapely.geometry import box, MultiPoint, MultiLineString, MultiPolygon
 import geopandas as gpd
 from tqdm import tqdm
-from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
+from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS      
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries, rhealpix_cell_to_polygon
 from vgrid.conversion.dggscompact.rhealpixcompact import rhealpix_compact
 from vgrid.utils.geometry import check_predicate
@@ -379,7 +379,6 @@ def geometry2rhealpix(
         if geom.geom_type == "Point":
             rhealpix_rows.extend(
                 point2rhealpix(
-                    rhealpix_dggs,
                     geom,
                     resolution,
                     props,
@@ -394,7 +393,6 @@ def geometry2rhealpix(
             for pt in geom.geoms:
                 rhealpix_rows.extend(
                     point2rhealpix(
-                        rhealpix_dggs,
                         pt,
                         resolution,
                         props,
@@ -408,7 +406,6 @@ def geometry2rhealpix(
         elif geom.geom_type in ("LineString", "MultiLineString"):
             rhealpix_rows.extend(
                 polyline2rhealpix(
-                    rhealpix_dggs,
                     geom,
                     resolution,
                     props,
@@ -422,7 +419,6 @@ def geometry2rhealpix(
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
             rhealpix_rows.extend(
                 polygon2rhealpix(
-                    rhealpix_dggs,
                     geom,
                     resolution,
                     props,
@@ -468,7 +464,6 @@ def dataframe2rhealpix(
                 del props["geometry"]
             properties_list.append(props)
     return geometry2rhealpix(
-        rhealpix_dggs,
         geometries,
         resolution,
         properties_list,
@@ -511,7 +506,6 @@ def geodataframe2rhealpix(
                 del props["geometry"]
             properties_list.append(props)
     return geometry2rhealpix(
-        rhealpix_dggs,
         geometries,
         resolution,
         properties_list,

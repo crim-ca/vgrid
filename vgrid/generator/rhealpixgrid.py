@@ -2,8 +2,7 @@
 rHEALPix DGGS Grid Generator Module
 """
 import argparse
-import json
-from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
+from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS        
 from shapely.geometry import box, shape
 from tqdm import tqdm
 from shapely.ops import unary_union

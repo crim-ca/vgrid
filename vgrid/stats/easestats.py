@@ -6,7 +6,7 @@ import pandas as pd
 import numpy as np
 import argparse
 import geopandas as gpd
-from vgrid.dggs.easedggs.constants import levels_specs
+from ease_dggs.constants import levels_specs  
 from vgrid.utils.constants import DGGS_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
 from vgrid.generator.easegrid import easegrid
 from vgrid.utils.geometry import check_crossing_geom

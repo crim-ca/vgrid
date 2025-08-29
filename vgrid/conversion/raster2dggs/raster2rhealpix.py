@@ -28,7 +28,7 @@ from vgrid.utils.geometry import geodesic_dggs_metrics, rhealpix_cell_to_polygon
 from vgrid.utils.io import validate_rhealpix_resolution, convert_to_output_format       
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES, MIN_CELL_AREA
 from math import cos, radians
-from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
+from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS      
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 import geopandas as gpd
 from pyproj import datadir

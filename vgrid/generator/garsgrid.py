@@ -7,7 +7,7 @@ import argparse
 from tqdm import tqdm
 from shapely.geometry import Polygon, box
 import numpy as np
-from vgrid.dggs.gars.garsgrid import GARSGrid  # Ensure the correct import path
+from gars_field.garsgrid import GARSGrid     # Ensure the correct import path
 from vgrid.utils.constants import MAX_CELLS, OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import validate_gars_resolution, convert_to_output_format, gars_num_cells

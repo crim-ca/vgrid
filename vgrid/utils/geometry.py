@@ -16,7 +16,7 @@ from vgrid.utils.antimeridian import fix_polygon
 from a5.core.cell_info import get_num_cells, cell_area
 from vgrid.utils.constants import AUTHALIC_AREA
 from vgrid.utils.io import validate_dggal_resolution
-from vgrid.dggs.easedggs.constants import levels_specs
+from ease_dggs.constants import levels_specs
 import platform
 if platform.system() == "Windows":  
     from vgrid.dggs.eaggr.eaggr import Eaggr

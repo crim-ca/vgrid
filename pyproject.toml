@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "vgrid"
-version = "1.4.1"
+version = "1.4.0"
 description = "Vgrid - DGGS and Cell-based Geocoding Utilites"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -15,10 +15,14 @@ authors = [
 ]
 urls = {Homepage = "https://github.com/thangqd/vgrid"}
 dependencies = [
-    "tqdm~=4.67.1",
-    "h3~=4.1.1",
-    "pya5~=0.4.1",
+    "tqdm>=4.67.1",
+    "h3>=4.1.1",
+    "pya5>=0.4.1",
     "dggal",
+    "dggrid4py>=0.4.1",
+    # "rhealpixdggs>=0.5.12", # To avoid conflicts between dggrid4py and rhealpixdggs
+    "ease-dggs>=0.1.0",
+    "gars-field>=0.3.3",
     "geopandas",
     "fiona",
     "scipy",
@@ -29,7 +33,7 @@ dependencies = [
     "pyarrow",
     "matplotlib",
     "healpy; sys_platform == 'linux'",
-    "dggrid4py"
+    "shapely==2.0.7" # To avoid conflicts between dggrid4py and rhealpixdggs
 ]
 
 [project.scripts]

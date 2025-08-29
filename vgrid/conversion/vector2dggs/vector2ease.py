@@ -9,8 +9,8 @@ from tqdm import tqdm
 from shapely.geometry import  box, MultiPoint, MultiLineString, MultiPolygon
 import geopandas as gpd
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
-from vgrid.dggs.easedggs.constants import levels_specs, geo_crs, ease_crs
-from vgrid.dggs.easedggs.dggs.grid_addressing import  geo_polygon_to_grid_ids
+from ease_dggs.constants import levels_specs, geo_crs, ease_crs   
+from ease_dggs.dggs.grid_addressing import  geo_polygon_to_grid_ids
 from vgrid.conversion.dggscompact.easecompact import ease_compact
 from vgrid.utils.geometry import (
     check_predicate,
@@ -380,8 +380,8 @@ def geometry2ease(
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
             ease_rows.extend(
                 polygon2ease(
-                    resolution,
                     geom,
+                    resolution,
                     props,
                     predicate,
                     compact,

@@ -6,8 +6,8 @@ import json
 import geopandas as gpd
 from shapely.geometry import Polygon, box
 from tqdm import tqdm
-from vgrid.dggs.easedggs.constants import grid_spec, ease_crs, geo_crs, levels_specs
-from vgrid.dggs.easedggs.dggs.grid_addressing import (
+from ease_dggs.constants import grid_spec, ease_crs, geo_crs, levels_specs        
+from ease_dggs.dggs.grid_addressing import (
     grid_ids_to_geos,
     geo_polygon_to_grid_ids,
 )

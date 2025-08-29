@@ -6,7 +6,7 @@ from dggal import *
 app = Application(appGlobals=globals())
 pydggal_setup(app)
 
-from vgrid.dggs.gars.garsgrid import GARSGrid
+from gars_field.garsgrid import GARSGrid
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 
@@ -52,7 +52,7 @@ from vgrid.utils.io import  (
     create_dggrid_instance,
 )
 
-from vgrid.dggs.easedggs.dggs.grid_addressing import geos_to_grid_ids
+from ease_dggs.dggs.grid_addressing import geos_to_grid_ids
 
 import argparse
 

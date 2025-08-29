@@ -1,4 +1,4 @@
-from vgrid.dggs.gars import garsgrid
+from gars_field import garsgrid
 from shapely.geometry import Polygon
 import json
 import argparse
