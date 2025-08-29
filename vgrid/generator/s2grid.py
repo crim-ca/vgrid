@@ -55,7 +55,7 @@ def s2_grid(resolution, bbox):
     s2_rows = []
     num_edges = 4
 
-    for cell_id in tqdm(cell_ids, desc="Generating S2 DGGS", unit=" cells"):
+    for cell_id in tqdm(cell_ids, desc="Generating DGGS", unit=" cells"):
         # Generate a Shapely Polygon
         cell_polygon = s2_cell_to_polygon(cell_id)
         s2_token = cell_id.to_token()

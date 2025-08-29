@@ -45,7 +45,7 @@ def get_nearest_dggal_resolution (dggs_type,raster_path):
     max_res = int(DGGAL_TYPES[dggs_type]["max_res"])
     nearest_resolution = min_res
     for res in range(min_res, max_res + 1):
-        _, _, avg_area = dggal_metrics(dggs_type, res)
+        _, _, avg_area, _ = dggal_metrics(dggs_type, res)
         if avg_area < MIN_CELL_AREA:
             break
         diff = math.fabs(avg_area - cell_size)  

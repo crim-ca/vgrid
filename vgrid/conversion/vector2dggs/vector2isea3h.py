@@ -22,7 +22,7 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.enums.model import Model
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
     from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
-    from vgrid.stats.isea3hstats import isea3h_metrics
+    from vgrid.stats.isea3hstats import isea3h_metrics      
     from vgrid.utils.constants import (
         ISEA3H_RES_ACCURACY_DICT,
         ISEA3H_ACCURACY_RES_DICT,
@@ -71,7 +71,7 @@ def point2isea3h(
         shortest_distance = shortest_point_distance(all_points)
         if shortest_distance > 0:
             for res in range(min_res, max_res+1):
-                _, avg_edge_length, _ = isea3h_metrics(isea3h_dggs, res)
+                _, avg_edge_length, _, _ = isea3h_metrics(isea3h_dggs, res)
                 cell_diameter = avg_edge_length * 2
                 if cell_diameter < shortest_distance:
                     resolution = res
@@ -129,7 +129,7 @@ def polyline2isea3h(
         shortest_distance = shortest_polyline_distance(all_polylines)
         if shortest_distance > 0:
             for res in range(min_res, max_res+1):
-                _, avg_edge_length, _ = isea3h_metrics(isea3h_dggs, res)
+                _, avg_edge_length, _, _ = isea3h_metrics(isea3h_dggs, res)
                 cell_diameter = avg_edge_length * 4
                 if cell_diameter < shortest_distance:
                     resolution = res
@@ -205,7 +205,7 @@ def polygon2isea3h(
         shortest_distance = shortest_polygon_distance(all_polygons)
         if shortest_distance > 0:
             for res in range(min_res, max_res+1):
-                _, avg_edge_length, _ = isea3h_metrics(isea3h_dggs, res)
+                _, avg_edge_length, _, _ = isea3h_metrics(isea3h_dggs, res)
                 cell_diameter = avg_edge_length * 4
                 if cell_diameter < shortest_distance:
                     resolution = res

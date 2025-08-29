@@ -8,7 +8,7 @@ import argparse
 import geopandas as gpd
 from a5.core.cell_info import get_num_cells, cell_area
 from vgrid.generator.a5grid import a5grid
-from vgrid.utils.geometry import check_crossing_geom
+from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scale
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
@@ -31,21 +31,18 @@ def a5_metrics(res, unit: str = "m"):
         raise ValueError("unit must be one of {'m','km'}")
     
     num_cells = get_num_cells(res)
-    avg_cell_area_m2 = cell_area(res)  # Assuming cell_area returns area in m²
+    avg_cell_area = cell_area(res)  # cell_area returns area in m²
     
     # Calculate edge length in meters
     k = math.sqrt(5*(5+2*math.sqrt(5)))
-    avg_edge_len_m = round(math.sqrt(4*avg_cell_area_m2/k), 3)
+    avg_edge_len = round(math.sqrt(4*avg_cell_area/k), 3) # edge length in m
     
     # Convert to requested unit
     if unit == "km":
-        avg_edge_len = avg_edge_len_m / 1000.0
-        avg_cell_area = avg_cell_area_m2 / (1000.0 ** 2)
-    else:  # unit == "m"
-        avg_edge_len = avg_edge_len_m
-        avg_cell_area = avg_cell_area_m2
-    
-    return num_cells, avg_edge_len, avg_cell_area
+        avg_edge_len = avg_edge_len / 1000.0
+        avg_cell_area = avg_cell_area / (1000.0 ** 2)
+    cls = characteristic_length_scale(avg_cell_area, unit=unit)
+    return num_cells, avg_edge_len,avg_cell_area,cls
 
 
 def a5stats(unit: str = "m"):
@@ -60,6 +57,7 @@ def a5stats(unit: str = "m"):
             - Resolution: Resolution level (0-29)
             - Number_of_Cells: Number of cells at each resolution
             - Avg_Edge_Length_{unit}: Average edge length in the given unit
+            - CLS: Characteristic length scale in the given unit
             - Avg_Cell_Area_{unit}2: Average cell area in the squared unit
     """
     # normalize and validate unit
@@ -75,25 +73,28 @@ def a5stats(unit: str = "m"):
     num_cells_list = []
     avg_edge_lens = []
     avg_cell_areas = []
-    
+    cls_list = []
     for res in range(min_res, max_res + 1):
-        num_cells, avg_edge_len, avg_cell_area = a5_metrics(res, unit=unit)
+        num_cells, avg_edge_len, avg_cell_area, cls = a5_metrics(res, unit=unit)
         resolutions.append(res)
         num_cells_list.append(num_cells)
         avg_edge_lens.append(avg_edge_len)
-        avg_cell_areas.append(avg_cell_area)
-    
+        avg_cell_areas.append(avg_cell_area)            
+        cls_list.append(cls)
+
     # Create DataFrame
     # Build column labels with unit awareness
     avg_edge_len = f"avg_edge_len_{unit}"
     unit_area_label = {"m": "m2", "km": "km2"}[unit]
+    cls_label = f"cls_{unit}"
     avg_cell_area = f"avg_cell_area_{unit_area_label}"
 
     df = pd.DataFrame({
         'resolution': resolutions,
         'number_of_cells': num_cells_list,
         avg_edge_len: avg_edge_lens,
-        avg_cell_area: avg_cell_areas
+        avg_cell_area: avg_cell_areas,
+        cls_label: cls_list
     }, index=None)
     
     return df

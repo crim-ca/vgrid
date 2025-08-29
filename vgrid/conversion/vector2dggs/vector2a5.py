@@ -36,7 +36,7 @@ from vgrid.utils.io import validate_a5_resolution, process_input_data_vector, co
 from vgrid.conversion.latlon2dggs import latlon2a5
 from vgrid.conversion.dggs2geo.a52geo import a52geo
 from vgrid.conversion.dggscompact.a5compact import a5compact
-from vgrid.stats.a5stats import a5_metrics
+from vgrid.stats.a5stats import a5_metrics  
 geod = Geod(ellps="WGS84")
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
@@ -92,7 +92,7 @@ def point2a5(
         if shortest_distance > 0:
             for res in range(min_res, max_res+1):
                 # Use a5_metrics to get accurate edge length
-                _, avg_edge_length, _ = a5_metrics(res)
+                _, avg_edge_length, _, _ = a5_metrics(res)
                 # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
                 cell_diameter = avg_edge_length*1.4
                 if cell_diameter < shortest_distance:
@@ -166,7 +166,7 @@ def polyline2a5(
         if shortest_distance > 0:
             for res in range(min_res, max_res+1):
                 # Use a5_metrics to get accurate edge length
-                _, avg_edge_length, _ = a5_metrics(res)
+                _, avg_edge_length, _, _ = a5_metrics(res)
                 # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
                 cell_diameter = avg_edge_length * 1.4  # in case there are 2 cells representing the same line segment
                 if cell_diameter < shortest_distance:
@@ -314,7 +314,7 @@ def polygon2a5(
         if shortest_distance > 0:
             for res in range(min_res, max_res+1):
                 # Use a5_metrics to get accurate edge length
-                _, avg_edge_length, _ = a5_metrics(res)
+                _, avg_edge_length, _, _ = a5_metrics(res)
                 # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
                 cell_diameter = avg_edge_length * math.sqrt(2) * 2
                 if cell_diameter < shortest_distance:

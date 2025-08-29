@@ -31,7 +31,7 @@ from vgrid.utils.geometry import (
     shortest_polyline_distance,
     shortest_polygon_distance
 )
-from vgrid.stats.s2stats import s2_metrics
+from vgrid.stats.s2stats import s2_metrics  
 from vgrid.utils.io import validate_s2_resolution, process_input_data_vector, convert_to_output_format  
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.utils.io import DGGS_TYPES   
@@ -83,7 +83,7 @@ def point2s2(
         if shortest_distance > 0:
             for res in range(min_res, max_res+1):
                 # Use s2_metrics to get accurate edge length
-                _, avg_edge_length, _ = s2_metrics(res)
+                _, avg_edge_length, _, _ = s2_metrics(res)
                 # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
                 cell_diameter = avg_edge_length * math.sqrt(2) * 2
                 if cell_diameter < shortest_distance:
@@ -159,7 +159,7 @@ def polyline2hs2(
         if shortest_distance > 0:
             for res in range(min_res, max_res+1):
                 # Use s2_metrics to get accurate edge length
-                _, avg_edge_length, _ = s2_metrics(res)
+                _, avg_edge_length, _, _ = s2_metrics(res)
                 # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
                 cell_diameter = avg_edge_length * math.sqrt(2) * 2  # in case there are 2 cells representing the same line segment
                 if cell_diameter < shortest_distance:
@@ -251,7 +251,7 @@ def polygon2hs2(
         if shortest_distance > 0:
             for res in range(min_res, max_res+1):
                 # Use s2_metrics to get accurate edge length
-                _, avg_edge_length, _ = s2_metrics(res)
+                _, avg_edge_length, _, _ = s2_metrics(res)
                 # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
                 cell_diameter = avg_edge_length * math.sqrt(2) * 2
                 if cell_diameter < shortest_distance:

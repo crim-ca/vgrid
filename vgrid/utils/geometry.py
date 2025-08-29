@@ -1,6 +1,6 @@
 import re
 from vgrid.utils.constants import DGGAL_TYPES      
-from vgrid.utils.io import validate_dggal_type   
+from vgrid.utils.io import validate_dggal_type, validate_dggrid_type  
 import shapely.geometry
 import geopandas as gpd
 import shapely
@@ -13,11 +13,9 @@ from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
 from vgrid.dggs.eaggr.eaggr import Eaggr
 from vgrid.dggs.eaggr.enums.model import Model
 from vgrid.utils.antimeridian import fix_polygon
-from a5.core.cell_info import get_num_cells, cell_area
-from vgrid.utils.constants import AUTHALIC_AREA
-from vgrid.utils.io import validate_dggal_resolution
-from ease_dggs.constants import levels_specs
+from vgrid.utils.constants import AUTHALIC_RADIUS, ICOSA_EDGE_KM  
 import platform
+import math
 if platform.system() == "Windows":  
     from vgrid.dggs.eaggr.eaggr import Eaggr
     from vgrid.dggs.eaggr.enums.model import Model
@@ -634,3 +632,96 @@ def dggal_to_geo(dggs_type: str, zone_id: str, options: dict = {}):
     
     # Return None if no valid vertices found
     return None
+
+
+def characteristic_length_scale(cell_area, unit="m"):
+    """
+    Compute the Characteristic Length Scale (CLS) from the cell area.
+    
+    Parameters
+    ----------
+    cell_area : float
+        Cell area in the specified unit.
+    unit : str, optional
+        Unit for the output. Must be either "m" (meters) or "km" (kilometers).
+        Default is "m".
+    
+    Returns
+    -------
+    float
+        Characteristic length scale in the specified unit
+    
+    Raises
+    ------
+    ValueError
+        If unit is not "m" or "km".
+    """
+    # Validate unit parameter
+    if unit not in ["m", "km"]:
+        raise ValueError("unit must be 'm' or 'km', got '{}'".format(unit))
+    
+    # average cell area (always in km²)
+    # cell_area = 4 * math.pi * AUTHALIC_RADIUS**2 / (N_cells)    
+    term = math.sqrt(cell_area / math.pi) / (2.0 * AUTHALIC_RADIUS)
+    cls = 4.0 * AUTHALIC_RADIUS * math.asin(term) * (1 if unit == "km" else 1000)
+    return cls
+
+def characteristic_length_scale_from_num_cells(N_cells, unit="m"):
+    """
+    Compute the Characteristic Length Scale (CLS) from the number of cells.
+    
+    Parameters
+    ----------
+    N_cells : int
+        Number of cells at the given resolution.
+    unit : str, optional
+        Unit for the output. Must be either "m" (meters) or "km" (kilometers).
+        Default is "m".
+    
+    Returns
+    -------
+    float
+        Characteristic length scale in the specified unit
+    
+    Raises
+    ------
+    ValueError
+        If unit is not "m" or "km".
+    """
+    # Validate unit parameter
+    if unit not in ["m", "km"]:
+        raise ValueError("unit must be 'm' or 'km', got '{}'".format(unit))
+    
+    # average cell area (always in km²)
+    cell_area = 4 * math.pi * AUTHALIC_RADIUS**2 / (N_cells)    
+    term = math.sqrt(cell_area / math.pi) / (2.0 * AUTHALIC_RADIUS)
+    cls = 4.0 * AUTHALIC_RADIUS * math.asin(term) * (1 if unit == "km" else 1000)
+    return cls
+
+def dggrid_intercell_distance(dggs_type: str, resolution: int, unit="m"):
+    """
+    Compute the intercell distance for a given DGGRID type and resolution.
+    """
+    dggs_type = validate_dggrid_type(dggs_type)
+    tmp_len = ICOSA_EDGE_KM     
+    aperture = 4
+    if dggs_type in ["ISEA4T", "FULLER4T"]:
+        tmp_len /= math.sqrt(3)
+    elif dggs_type in ["ISEA3H", "FULLER3H"]:
+        aperture = 3
+    elif dggs_type in ["ISEA4T", "ISEA4D","ISEA4H", "FULLER4T", "FULLER4D","FULLER4H"]:
+        aperture = 4
+    elif dggs_type in ["ISEA7H", "FULLER7H", "IGEO7", "PLANETRISK"]:
+        aperture = 7
+    elif dggs_type in ["PLANETRISK"]: # Resolution pattern: _43334777777777777777777
+        if resolution == 1 or resolution == 5: 
+            aperture = 4
+        elif resolution >1 and resolution <5:
+            aperture = 3
+        else: aperture = 7
+        
+    else:
+        raise ValueError(f"Unsupported DGGRID type: {dggs_type}")
+    
+    tmp_len /= pow(math.sqrt(aperture), resolution)
+    return tmp_len * (1 if unit == "km" else 1000)

@@ -12,7 +12,7 @@ from vgrid.utils.geometry import (
     shortest_polyline_distance,
     shortest_polygon_distance,
 )
-from vgrid.stats.olcstats import olc_metrics
+from vgrid.stats.olcstats import olc_metrics        
 from math import sqrt
 from vgrid.utils.io import validate_olc_resolution, convert_to_output_format, process_input_data_vector 
 from vgrid.utils.constants import STRUCTURED_FORMATS, OUTPUT_FORMATS     
@@ -47,7 +47,7 @@ def point2olc(
         # This ensures disjoint points have disjoint OLC cells
         if shortest_distance > 0:
             for res in [2, 4, 6, 8, 10, 11, 12, 13, 14, 15]:  # OLC valid resolutions
-                _, avg_edge_length, _ = olc_metrics(res)
+                _, avg_edge_length, _, _ = olc_metrics(res)
                 # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
                 cell_diameter = avg_edge_length * sqrt(2)* 2
                 if cell_diameter < shortest_distance:
@@ -95,7 +95,7 @@ def polyline2olc(
         # This ensures disjoint polylines have disjoint OLC cells
         if shortest_distance > 0:
             for res in [2, 4, 6, 8, 10, 11, 12, 13, 14, 15]:  # OLC valid resolutions
-                _, avg_edge_length, _ = olc_metrics(res)
+                _, avg_edge_length, _, _ = olc_metrics(res)
                 # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
                 cell_diameter = avg_edge_length * sqrt(2) * 4  # in case there are 2 cells representing the same line segment
                 if cell_diameter < shortest_distance:
@@ -187,7 +187,7 @@ def polygon2olc(
         # This ensures disjoint polygons have disjoint OLC cells
         if shortest_distance > 0:
             for res in [2, 4, 6, 8, 10, 11, 12, 13, 14, 15]:  # OLC valid resolutions
-                _, avg_edge_length, _ = olc_metrics(res)
+                _, avg_edge_length, _, _ = olc_metrics(res)
                 # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
                 cell_diameter = avg_edge_length * sqrt(2) * 4
                 if cell_diameter < shortest_distance:

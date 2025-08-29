@@ -57,7 +57,7 @@ def get_nearest_qtm_resolution(raster_path):
     nearest_resolution = min_res
 
     for res in range(min_res, max_res + 1):
-        _, _, avg_area = qtm_metrics(res)
+        _, _, avg_area, _ = qtm_metrics(res)
         if avg_area < MIN_CELL_AREA:
             break   
         diff = abs(avg_area - cell_size)

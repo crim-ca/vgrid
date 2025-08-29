@@ -8,7 +8,6 @@ from vgrid.utils.io import validate_dggal_resolution, validate_dggal_type
 from vgrid.conversion.dggs2geo.dggal2geo import dggal2geo
 
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
-from shapely.geometry import Polygon
 from tqdm import tqdm
 
 # Import dggal library

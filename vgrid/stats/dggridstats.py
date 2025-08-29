@@ -19,7 +19,7 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 
-from vgrid.utils.geometry import check_crossing_geom, geod
+from vgrid.utils.geometry import check_crossing_geom, geod, dggrid_intercell_distance
 from vgrid.utils.constants import VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD, VMIN_HEX, VMAX_HEX, VCENTER_HEX
 from vgrid.generator.dggridgen import dggridgen
 from dggrid4py import dggs_types
@@ -58,6 +58,12 @@ def dggridstats(dggrid_instance, dggs_type: str, unit: str = "km") -> pd.DataFra
             dggrid_stats_table,
             columns=["resolution", "number_of_cells", "area_km2", "cls_km"],
         )
+
+    # Add intercell distance in requested unit
+    intercell_col = f"intercell_{unit_norm}"
+    dggrid_stats[intercell_col] = dggrid_stats["resolution"].apply(
+        lambda r: dggrid_intercell_distance(dggs_type, int(r), unit=unit_norm)
+    )
 
     if unit_norm == "m":
         dggrid_stats = dggrid_stats.rename(columns={"area_km2": "area_m2", "cls_km": "cls_m"})

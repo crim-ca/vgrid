@@ -9,7 +9,7 @@ from math import cos, radians
 from tqdm import tqdm
 from shapely.geometry import Polygon
 from vgrid.dggs import tilecode, mercantile
-from vgrid.stats.tilecodestats import tilecode_metrics
+from vgrid.stats.tilecodestats import tilecode_metrics  
 from vgrid.utils.io import validate_tilecode_resolution, convert_to_output_format
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES, MIN_CELL_AREA
 import geopandas as gpd
@@ -45,7 +45,7 @@ def get_nearest_tilecode_resolution(raster_path):
     nearest_resolution = min_res
 
     for res in range(min_res, max_res + 1):
-        _, _, avg_area = tilecode_metrics(res)  
+        _, _, avg_area, _ = tilecode_metrics(res)  
         if avg_area < MIN_CELL_AREA:    
             break   
         diff = abs(avg_area - cell_size)

@@ -11,7 +11,7 @@ from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, MIN_CELL_A
 import geopandas as gpd
 from pyproj import datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
-import rasterio
+import rasterio 
 
 
 def get_nearest_olc_resolution(raster_path):
@@ -19,7 +19,7 @@ def get_nearest_olc_resolution(raster_path):
         transform = src.transform
         crs = src.crs
         pixel_width = transform.a
-        pixel_height = -transform.e
+        pixel_height = -transform.e 
         cell_size = pixel_width * pixel_height
 
         if crs.is_geographic:
@@ -38,7 +38,7 @@ def get_nearest_olc_resolution(raster_path):
     min_diff = float("inf")
 
     for res in [2, 4, 6, 8, 10, 11, 12, 13, 14, 15]:
-        _, _, avg_area = olc_metrics(res)
+        _, _, avg_area, _ = olc_metrics(res)
         if avg_area < MIN_CELL_AREA:
             break
         diff = abs(avg_area - cell_size)

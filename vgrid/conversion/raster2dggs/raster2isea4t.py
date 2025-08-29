@@ -87,7 +87,7 @@ def get_nearest_isea4t_resolution(raster_path):
     nearest_resolution = min_res
 
     for res in range(min_res, max_res + 1):
-        _, _, avg_area = isea4t_metrics(res)
+        _, _, avg_area, _ = isea4t_metrics(res)
         if avg_area < MIN_CELL_AREA:
             break       
         diff = abs(avg_area - cell_size)

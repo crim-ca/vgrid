@@ -1,127 +1,58 @@
 """
-Cube Grid Generator Module.
-This module provides functionality to generate cube faces for polyhedral projections.
+Cube S2 Grid Generator Module.
+This module provides functionality to generate S2 cube.
+Reference:
+    https://github.com/aaliddell/s2cell,
+    https://medium.com/@claude.ducharme/selecting-a-geo-representation-81afeaf3bf01
+    https://github.com/sidewalklabs/s2
+    https://github.com/google/s2geometry/tree/master/src/python
+    https://github.com/google/s2geometry
+    https://gis.stackexchange.com/questions/293716/creating-shapefile-of-s2-cells-for-given-level
+    https://s2.readthedocs.io/en/latest/quickstart.html
 """
 
-from shapely.geometry import Polygon, MultiPolygon, mapping
-import json
-import os
-import geopandas as gpd
-from vgrid.utils.antimeridian import fix_polygon
+import argparse
+from vgrid.generator.s2grid import s2_grid
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
+from vgrid.utils.io import convert_to_output_format
 
-
-def construct_geometry(coords, is_multipolygon=False):
-    """Construct geometry from coordinates with antimeridian fixing."""
-    if is_multipolygon:
-        polygon = MultiPolygon([Polygon(poly) for poly in coords])
-    else:
-        polygon = Polygon(coords)
-
-    fixed_polygon = fix_polygon(polygon)
-    return fixed_polygon
-
-
-def cube():
+def cube(output_format="gpd"):
     """
-    Generate cube faces as GeoDataFrame.
-    
+    Generate S2 grid for pure Python usage.
+
+    Args:
+        resolution (int): S2 resolution [0..30]
+        bbox (list, optional): Bounding box [min_lon, min_lat, max_lon, max_lat]. Defaults to None (whole world).
+        output_format (str, optional): Output output_format ('geojson', 'csv', etc.). Defaults to None (list of S2 tokens).
+
     Returns:
-        geopandas.GeoDataFrame: GeoDataFrame containing cube face geometries
+        dict or list: GeoJSON FeatureCollection, list of S2 tokens, or file path depending on output_format
     """
-    # Define cube faces with coordinates and zone IDs
-    facets = [
-        {
-            "cell_id": "1",
-            "coordinates": [
-                [-45, -35.264389682754654],
-                [45, -35.264389682754654],
-                [45, 35.264389682754654],
-                [-45, 35.264389682754654],
-                [-45, -35.264389682754654],
-            ],
-        },
-        {
-            "cell_id": "3",
-            "coordinates": [
-                [45, -35.264389682754654],
-                [135, -35.264389682754654],
-                [135, 35.264389682754654],
-                [45, 35.264389682754654],
-                [45, -35.264389682754654],
-            ],
-        },
-        {
-            "cell_id": "5",
-            "coordinates": [
-                [45, 35.264389682754654],
-                [135, 35.264389682754654],
-                [-135, 35.264389682754654],
-                [-45, 35.264389682754654],
-                [45, 35.264389682754654],
-            ],
-        },
-        {
-            "cell_id": "7",
-            "coordinates": [
-                [135, 35.264389682754654],
-                [135, -35.264389682754654],
-                [-135, -35.264389682754654],
-                [-135, 35.264389682754654],
-                [135, 35.264389682754654],
-            ],
-        },
-        {
-            "cell_id": "9",
-            "coordinates": [
-                [-135, 35.264389682754654],
-                [-135, -35.264389682754654],
-                [-45, -35.264389682754654],
-                [-45, 35.264389682754654],
-                [-135, 35.264389682754654],
-            ],
-        },
-        {
-            "cell_id": "b",
-            "coordinates": [
-                [-135, -35.264389682754654],
-                [135, -35.264389682754654],
-                [45, -35.264389682754654],
-                [-45, -35.264389682754654],
-                [-135, -35.264389682754654],
-            ],
-        },
-    ]
-
-    # Create lists to store geometries and properties
-    geometries = []
-    zone_ids = []
-    
-    for facet in facets:
-        geometry = construct_geometry(facet["coordinates"])
-        geometries.append(geometry)
-        zone_ids.append(facet["cell_id"])
-
-    # Create GeoDataFrame
-    gdf = gpd.GeoDataFrame(
-        {"cell_id": zone_ids},
-        geometry=geometries,
-        crs="EPSG:4326"
-    )
-    
-    return gdf
+    bbox = [-180, -90, 180, 90]
+    gdf = s2_grid(0, bbox)
+    output_name = "cube"
+    return convert_to_output_format(gdf, output_format, output_name)
 
 
 def cube_cli():
-    """Command-line interface to generate and save cube faces as GeoJSON."""
-    gdf = cube()
-    
-    # Define the GeoJSON file path
-    geojson_path = "cube.geojson"
-    
-    # Save GeoDataFrame as GeoJSON
-    gdf.to_file(geojson_path, driver="GeoJSON")
+    """CLI interface for generating S2 cube."""
+    parser = argparse.ArgumentParser(description="Generate S2 DGGS.")
 
-    print(f"Cube saved as {geojson_path}")
+    parser.add_argument(
+        "-f",
+        "--output_format",
+        type=str,
+        choices=OUTPUT_FORMATS,
+        default="gpd",
+    )
+    args = parser.parse_args()  
+    try:
+        result = cube(resolution=0, output_format=args.output_format)
+        if args.output_format in STRUCTURED_FORMATS:
+            print(result)
+    except ValueError as e:
+        print(f"Error: {str(e)}")
+        return
 
 if __name__ == "__main__":
     cube_cli()

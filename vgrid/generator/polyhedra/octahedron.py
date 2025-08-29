@@ -4,10 +4,11 @@ This module provides functionality to generate octahedron faces for polyhedral p
 Reference: https://github.com/paulojraposo/QTM/blob/master/qtmgenerator.py
 """
 
+import argparse
 from shapely.geometry import Polygon, LinearRing
-import json
-import os
 import geopandas as gpd
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
+from vgrid.utils.io import convert_to_output_format
 
 
 def constructGeometry(facet):
@@ -23,12 +24,15 @@ def constructGeometry(facet):
     return poly
 
 
-def octahedron():
+def octahedron(output_format="gpd"):
     """
     Generate octahedron faces as GeoDataFrame.
     
+    Args:
+        output_format (str, optional): Output format ('geojson', 'csv', etc.). Defaults to "gpd".
+
     Returns:
-        geopandas.GeoDataFrame: GeoDataFrame containing octahedron face geometries
+        dict or list: GeoJSON FeatureCollection, list of tokens, or file path depending on output_format
     """
     # Define coordinate points for octahedron faces
     p90_n180, p90_n90, p90_p0, p90_p90, p90_p180 = (
@@ -81,20 +85,29 @@ def octahedron():
         crs="EPSG:4326"
     )
     
-    return gdf
+    output_name = "octahedron"
+    return convert_to_output_format(gdf, output_format, output_name)
 
 
 def octahedron_cli():
-    """Command-line interface to generate and save octahedron faces as GeoJSON."""
-    gdf = octahedron()
-    
-    # Define the GeoJSON file path
-    geojson_path = "octahedron.geojson"
-    
-    # Save GeoDataFrame as GeoJSON
-    gdf.to_file(geojson_path, driver="GeoJSON")
+    """CLI interface for generating octahedron faces."""
+    parser = argparse.ArgumentParser(description="Generate octahedron faces.")
 
-    print(f"Octahedron saved as {geojson_path}")
+    parser.add_argument(
+        "-f",
+        "--output_format",
+        type=str,
+        choices=OUTPUT_FORMATS,
+        default="gpd",
+    )
+    args = parser.parse_args()  
+    try:
+        result = octahedron(output_format=args.output_format)
+        if args.output_format in STRUCTURED_FORMATS:
+            print(result)
+    except ValueError as e:
+        print(f"Error: {str(e)}")
+        return
 
 
 if __name__ == "__main__":

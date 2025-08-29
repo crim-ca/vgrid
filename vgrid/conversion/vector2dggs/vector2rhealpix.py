@@ -12,7 +12,7 @@ from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries, rhealpix_cell_to_polygon
 from vgrid.conversion.dggscompact.rhealpixcompact import rhealpix_compact
 from vgrid.utils.geometry import check_predicate
-from vgrid.stats.rhealpixstats import rhealpix_metrics
+from vgrid.stats.rhealpixstats import rhealpix_metrics  
 from vgrid.utils.geometry import (
     shortest_point_distance,
     shortest_polyline_distance,
@@ -59,7 +59,7 @@ def point2rhealpix(
         # print(shortest_distance)
         if shortest_distance > 0:
             for res in range(min_res, max_res+1):
-                _, avg_edge_length, _ = rhealpix_metrics(res)
+                _, avg_edge_length, _, _ = rhealpix_metrics(res)
                 cell_diameter = avg_edge_length * 2
                 if cell_diameter < shortest_distance:
                     resolution = res
@@ -119,7 +119,7 @@ def polyline2rhealpix(
         shortest_distance = shortest_polyline_distance(all_polylines)
         if shortest_distance > 0:
             for res in range(min_res, max_res+1):
-                _, avg_edge_length, _ = rhealpix_metrics(res)
+                _, avg_edge_length, _, _ = rhealpix_metrics(res)
                 cell_diameter = avg_edge_length * 2
                 if cell_diameter < shortest_distance:
                     resolution = res
@@ -226,7 +226,7 @@ def polygon2rhealpix(
         shortest_distance = shortest_polygon_distance(all_polygons)
         if shortest_distance > 0:
             for res in range(min_res, max_res+1):
-                _, avg_edge_length, _ = rhealpix_metrics(res)
+                _, avg_edge_length, _, _ = rhealpix_metrics(res)
                 cell_diameter = avg_edge_length * 2
                 if cell_diameter < shortest_distance:
                     resolution = res

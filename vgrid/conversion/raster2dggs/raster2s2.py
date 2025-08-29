@@ -16,7 +16,7 @@ from pyproj import datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 
 
-def get_nearest_s2_resolution(raster_path):
+def get_nearest_s2_resolution(raster_path): 
     with rasterio.open(raster_path) as src:
         transform = src.transform
         crs = src.crs
@@ -41,7 +41,7 @@ def get_nearest_s2_resolution(raster_path):
     nearest_resolution = min_res
 
     for res in range(min_res, max_res + 1):
-        _, _, avg_area = s2_metrics(res)
+        _, _, avg_area, _ = s2_metrics(res)
         if avg_area < MIN_CELL_AREA:
             break       
         diff = abs(avg_area - cell_size)

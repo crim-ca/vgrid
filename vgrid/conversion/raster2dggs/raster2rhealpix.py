@@ -63,7 +63,7 @@ def get_nearest_rhealpix_resolution(raster_path):
     min_res, max_res = DGGS_TYPES["rhealpix"]
     nearest_resolution = min_res
     for res in range(min_res, max_res + 1):
-        _, _, avg_area = rhealpix_metrics(res)
+        _, _, avg_area, _ = rhealpix_metrics(res)
         if avg_area < MIN_CELL_AREA:
             break       
         diff = abs(avg_area - cell_size)

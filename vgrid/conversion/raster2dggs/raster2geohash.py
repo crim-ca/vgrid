@@ -24,7 +24,7 @@ import os
 import argparse
 from math import cos, radians
 from tqdm import tqdm
-from vgrid.stats.geohashstats import geohash_metrics
+from vgrid.stats.geohashstats import geohash_metrics        
 from vgrid.conversion.latlon2dggs import latlon2geohash
 from vgrid.utils.io import validate_geohash_resolution, convert_to_output_format
 from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
@@ -59,7 +59,7 @@ def get_nearest_geohash_resolution(raster_path):
     nearest_resolution = min_res
 
     for res in range(min_res, max_res + 1):
-        _, _, avg_area = geohash_metrics(res)
+        _, _, avg_area, _ = geohash_metrics(res)
         if avg_area < MIN_CELL_AREA:
             break
         diff = abs(avg_area - cell_size)

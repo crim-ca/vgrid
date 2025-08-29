@@ -18,7 +18,7 @@ from vgrid.utils.geometry import (
     shortest_polygon_distance,
     geodesic_dggs_to_geoseries,
 )
-from vgrid.stats.qtmstats import qtm_metrics
+from vgrid.stats.qtmstats import qtm_metrics    
 from vgrid.utils.io import validate_qtm_resolution, process_input_data_vector, convert_to_output_format, DGGS_TYPES
 from vgrid.utils.constants import STRUCTURED_FORMATS, OUTPUT_FORMATS    
 
@@ -86,7 +86,7 @@ def point2qtm(
         # This ensures disjoint points have disjoint QTM cells
         if shortest_distance > 0:
             for res in range(min_res, max_res+1):  # QTM resolution range is [1..24]
-                _, avg_edge_length, _ = qtm_metrics(res)
+                _, avg_edge_length, _, _ = qtm_metrics(res)
                 # Use a factor to ensure sufficient separation (triangle diameter is ~2x edge length)
                 triangle_diameter = avg_edge_length * 2
                 if triangle_diameter < shortest_distance:
@@ -151,7 +151,7 @@ def polyline2qtm(
         # This ensures disjoint polylines have disjoint QTM cells
         if shortest_distance > 0:
             for res in range(min_res, max_res+1):  # QTM resolution range is [1..24]
-                _, avg_edge_length, _ = qtm_metrics(res)
+                _, avg_edge_length, _, _ = qtm_metrics(res)
                 # Use a factor to ensure sufficient separation (triangle diameter is ~2x edge length)
                 triangle_diameter = avg_edge_length * 4  # in case there are 2 cells representing the same line segment
                 if triangle_diameter < shortest_distance:
@@ -256,7 +256,7 @@ def polygon2qtm(
         # This ensures disjoint polygons have disjoint QTM cells
         if shortest_distance > 0:
             for res in range(min_res, max_res+1):  # QTM resolution range is [1..24]
-                _, avg_edge_length, _ = qtm_metrics(res)
+                _, avg_edge_length, _, _ = qtm_metrics(res)
                 # Use a factor to ensure sufficient separation (triangle diameter is ~2x edge length)
                 triangle_diameter = avg_edge_length * 4
                 if triangle_diameter < shortest_distance:

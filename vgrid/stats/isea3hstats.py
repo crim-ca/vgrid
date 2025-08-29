@@ -11,7 +11,7 @@ from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 from vgrid.utils.constants import AUTHALIC_AREA, DGGS_TYPES, VMIN_HEX, VMAX_HEX, VCENTER_HEX
 from vgrid.generator.isea3hgrid import isea3hgrid
-from vgrid.utils.geometry import check_crossing_geom
+from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scale
 
 def isea3h_metrics(res, unit: str = "m"):
     """
@@ -31,21 +31,18 @@ def isea3h_metrics(res, unit: str = "m"):
     
     base_cells = 20 # Icosahedron faces
     num_cells = base_cells * (7**res)
-    avg_cell_area_km2 = AUTHALIC_AREA / num_cells
-    avg_edge_len_km = math.sqrt((2 * avg_cell_area_km2) / (3 * math.sqrt(3)))
-
+    avg_cell_area = AUTHALIC_AREA / num_cells # cell area in km²
+    avg_edge_len = math.sqrt((2 * avg_cell_area) / (3 * math.sqrt(3))) # edge length in km
+    cls = characteristic_length_scale(avg_cell_area, unit=unit)
     if res == 0: # icosahedron faces
-        avg_edge_len_km = math.sqrt((4 * avg_cell_area_km2) / math.sqrt(3))
+        avg_edge_len = math.sqrt((4 * avg_cell_area) / math.sqrt(3))
 
     # Convert to requested unit
     if unit == "m":
-        avg_edge_len = avg_edge_len_km * 1000
-        avg_cell_area = avg_cell_area_km2 * (10**6)
-    else:  # unit == "m"
-        avg_edge_len = avg_edge_len_km
-        avg_cell_area = avg_cell_area_km2
-
-    return num_cells, avg_edge_len, avg_cell_area 
+        avg_edge_len = avg_edge_len * 1000 # edge length in m
+        avg_cell_area = avg_cell_area * (10**6) # cell area in m²
+    
+    return num_cells, avg_edge_len, avg_cell_area, cls
 
 
 def isea3hstats(unit: str = "m"):
@@ -74,25 +71,26 @@ def isea3hstats(unit: str = "m"):
     num_cells_list = []
     avg_edge_lens = []
     avg_cell_areas = []
-    
+    cls_list = []
     for res in range(min_res, max_res + 1):
-        num_cells, avg_edge_len, avg_cell_area = isea3h_metrics(res, unit=unit)
+        num_cells, avg_edge_len, avg_cell_area, cls = isea3h_metrics(res, unit=unit)
         resolutions.append(res)
         num_cells_list.append(num_cells)
         avg_edge_lens.append(avg_edge_len)
         avg_cell_areas.append(avg_cell_area)
-    
+        cls_list.append(cls)
     # Create DataFrame
     # Build column labels with unit awareness
     avg_edge_len = f"avg_edge_len_{unit}"
     unit_area_label = {"m": "m2", "km": "km2"}[unit]
     avg_cell_area = f"avg_cell_area_{unit_area_label}"
-
+    cls_label = f"cls_{unit}"
     df = pd.DataFrame({
         'resolution': resolutions,
         'number_of_cells': num_cells_list,
         avg_edge_len: avg_edge_lens,
-        avg_cell_area: avg_cell_areas
+        avg_cell_area: avg_cell_areas,
+        cls_label: cls_list
     })
     
     return df

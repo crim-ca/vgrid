@@ -8,7 +8,7 @@ import argparse
 import geopandas as gpd
 from vgrid.utils.constants import GEOREF_RESOLUTION_DEGREES, AUTHALIC_AREA, DGGS_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
 from vgrid.generator.georefgrid import georefgrid
-from vgrid.utils.geometry import check_crossing_geom
+from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scale
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
@@ -41,18 +41,15 @@ def georef_metrics(res: int, unit: str = "m"):
     num_cells = num_lon * num_lat
 
     # Calculate area in km² first
-    avg_cell_area_km2 = AUTHALIC_AREA / num_cells
-    avg_edge_len_km = math.sqrt(avg_cell_area_km2)
-
+    avg_cell_area = AUTHALIC_AREA / num_cells
+    avg_edge_len = math.sqrt(avg_cell_area)
+    cls = characteristic_length_scale(avg_cell_area, unit=unit)
     # Convert to requested unit
     if unit == "m":
-        avg_cell_area = avg_cell_area_km2 * (10**6)  # Convert km² to m²
-        avg_edge_len = avg_edge_len_km * 1000  # Convert km to m
-    else:  # unit == "km"
-        avg_cell_area = avg_cell_area_km2
-        avg_edge_len = avg_edge_len_km
+        avg_cell_area = avg_cell_area * (10**6)  # Convert km² to m²
+        avg_edge_len = avg_edge_len * 1000  # Convert km to m
 
-    return num_cells, avg_edge_len, avg_cell_area
+    return num_cells, avg_edge_len, avg_cell_area, cls
 
 
 def georefstats(unit: str = "m"):
@@ -81,25 +78,26 @@ def georefstats(unit: str = "m"):
     num_cells_list = []
     avg_edge_lens = []
     avg_cell_areas = []
-    
+    cls_list = []
     for res in range(min_res, max_res + 1):
-        num_cells, avg_edge_len, avg_cell_area = georef_metrics(res, unit=unit)
+        num_cells, avg_edge_len, avg_cell_area, cls = georef_metrics(res, unit=unit)
         resolutions.append(res)
         num_cells_list.append(num_cells)
         avg_edge_lens.append(avg_edge_len)
         avg_cell_areas.append(avg_cell_area)
-    
+        cls_list.append(cls)
     # Create DataFrame
     # Build column labels with unit awareness (lower case)
     length_col = f"avg_edge_len_{unit}"
     unit_area_label = {"m": "m2", "km": "km2"}[unit]
     area_col = f"avg_cell_area_{unit_area_label}"
-
+    cls_label = f"cls_{unit}"
     df = pd.DataFrame({
         'resolution': resolutions,
         'number_of_cells': num_cells_list,
         length_col: avg_edge_lens,
-        area_col: avg_cell_areas
+        area_col: avg_cell_areas,
+        cls_label: cls_list
     })
     
     return df

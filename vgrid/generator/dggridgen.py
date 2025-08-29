@@ -46,7 +46,7 @@ def dggridgen(dggrid_instance, dggs_type, resolution, bbox=None, output_address_
         Delegated to convert_to_output_format
     """
     gdf = generate_grid(dggrid_instance, dggs_type, resolution, bbox, output_address_type)  
-    output_name = f"dggrid_{dggs_type}_{resolution}_{output_address_type}"
+    output_name = f"dggrid_{dggs_type}_{resolution}"
     return convert_to_output_format(gdf, output_format, output_name)
 
 

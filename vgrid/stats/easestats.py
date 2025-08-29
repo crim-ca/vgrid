@@ -1,7 +1,6 @@
 """
 This module provides functions for generating statistics for EASE-DGGS cells.
 """
-import math
 import pandas as pd
 import numpy as np
 import argparse
@@ -9,7 +8,7 @@ import geopandas as gpd
 from ease_dggs.constants import levels_specs  
 from vgrid.utils.constants import DGGS_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD
 from vgrid.generator.easegrid import easegrid
-from vgrid.utils.geometry import check_crossing_geom
+from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scale
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
@@ -34,18 +33,15 @@ def ease_metrics(res, unit: str = "m"):
     num_cells = levels_specs[res]["n_row"] * levels_specs[res]["n_col"]
     
     # Get edge lengths in meters from constants
-    edge_length_m = levels_specs[res]["x_length"]  # Assuming x_length and y_length are equal
-    cell_area_m2 = edge_length_m * levels_specs[res]["y_length"]
-    
+    avg_edge_length = levels_specs[res]["x_length"]  # Assuming x_length and y_length are equal
+    cell_area = avg_edge_length * levels_specs[res]["y_length"] # cell area in m²
+    cls = characteristic_length_scale(cell_area*10**(-6), unit=unit)  # cell_area is in m², function handles conversion       
     # Convert to requested unit
     if unit == "km":
-        edge_length = edge_length_m / 1000.0
-        cell_area = cell_area_m2 / (1000.0 ** 2)
-    else:  # unit == "m"
-        edge_length = edge_length_m
-        cell_area = cell_area_m2
+        avg_edge_length = avg_edge_length / 1000.0 # edge length in km
+        cell_area = cell_area / (1000.0 ** 2) # cell area in km²
     
-    return num_cells, edge_length, cell_area
+    return num_cells, avg_edge_length, cell_area, cls
 
 def easestats(unit: str = "m"):
     """
@@ -60,38 +56,40 @@ def easestats(unit: str = "m"):
             - Number_of_Cells: Number of cells at each resolution
             - Avg_Edge_Length_{unit}: Average edge length in the given unit
             - Avg_Cell_Area_{unit}2: Average cell area in the squared unit
+            - CLS_{unit}: Characteristic Length Scale in the given unit
     """
     # normalize and validate unit
     unit = unit.strip().lower()
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res, max_res = DGGS_TYPES["ease"]   
+    min_res, max_res = DGGS_TYPES["ease"]               
     
     # Initialize lists to store data
     resolutions = []
     num_cells_list = []
     avg_edge_lens = []
     avg_cell_areas = []
-    
+    cls_list = []
     for res in range(min_res, max_res + 1):
-        num_cells_at_res, edge_length, cell_area = ease_metrics(res, unit)            
+        num_cells_at_res, avg_edge_length, cell_area, cls = ease_metrics(res, unit)            
         resolutions.append(res)
         num_cells_list.append(num_cells_at_res)
-        avg_edge_lens.append(edge_length)
+        avg_edge_lens.append(avg_edge_length)
         avg_cell_areas.append(cell_area)
-    
+        cls_list.append(cls)    
     # Create DataFrame
     # Build column labels with unit awareness
     avg_edge_len = f"avg_edge_len_{unit}"
     unit_area_label = {"m": "m2", "km": "km2"}[unit]
     avg_cell_area = f"avg_cell_area_{unit_area_label}"
-
+    cls_label = f"cls_{unit}"           
     df = pd.DataFrame({
         'resolution': resolutions,
         'number_of_cells': num_cells_list,
         avg_edge_len: avg_edge_lens,
-        avg_cell_area: avg_cell_areas
+        avg_cell_area: avg_cell_areas,
+        cls_label: cls_list
     })
     
     return df

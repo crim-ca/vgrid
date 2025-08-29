@@ -21,7 +21,7 @@ if platform.system() == "Windows":
     from vgrid.utils.geometry import geodesic_dggs_to_geoseries 
     from vgrid.conversion.dggscompact.isea4tcompact import isea4t_compact
     from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
-    from vgrid.stats.isea4tstats import isea4t_metrics
+    from vgrid.stats.isea4tstats import isea4t_metrics  
     isea4t_dggs = Eaggr(Model.ISEA4T)
 
 
@@ -41,7 +41,7 @@ def point2isea4t(
         shortest_distance = shortest_point_distance(all_points)
         if shortest_distance > 0:
             for res in range(min_res, max_res+1):
-                _, avg_edge_length, _ = isea4t_metrics(res)
+                _, avg_edge_length, _, _ = isea4t_metrics(res)
                 cell_diameter = avg_edge_length * 2
                 if cell_diameter < shortest_distance:
                     resolution = res
@@ -81,7 +81,7 @@ def polyline2isea4t(
             # Import locally to avoid circular import
             from vgrid.stats.isea4tstats import isea4t_metrics
             for res in range(min_res, max_res+1):
-                _, avg_edge_length, _ = isea4t_metrics(res)
+                _, avg_edge_length, _, _ = isea4t_metrics(res)
                 cell_diameter = avg_edge_length * 4
                 if cell_diameter < shortest_distance:
                     resolution = res
@@ -140,7 +140,7 @@ def polygon2isea4t(
             # Import locally to avoid circular import
             from vgrid.stats.isea4tstats import isea4t_metrics
             for res in range(min_res, max_res+1):
-                _, avg_edge_length, _ = isea4t_metrics(res)
+                _, avg_edge_length, _, _ = isea4t_metrics(res)
                 cell_diameter = avg_edge_length * 4
                 if cell_diameter < shortest_distance:
                     resolution = res

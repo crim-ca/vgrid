@@ -434,9 +434,9 @@ def vector2dggrid(
     if output_format in OUTPUT_FORMATS:
         if isinstance(vector_data, str):
             base = os.path.splitext(os.path.basename(vector_data))[0]
-            output_name = f"{base}2dggrid_{dggs_type}_{resolution}_{output_address_type}"
+            output_name = f"{base}2dggrid_{dggs_type}_{resolution}"
         else:
-            output_name = f"dggrid_{dggs_type}_{resolution}_{output_address_type}"
+            output_name = f"dggrid_{dggs_type}_{resolution}"
     
     return convert_to_output_format(result, output_format, output_name)
     # return result

@@ -17,7 +17,7 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 
-from vgrid.utils.geometry import check_crossing_geom, geod
+from vgrid.utils.geometry import check_crossing_geom, geod, characteristic_length_scale	
 from vgrid.utils.constants import AUTHALIC_AREA, DGGAL_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD, VMIN_HEX, VMAX_HEX, VCENTER_HEX
 from vgrid.generator.dggalgen import dggalgrid                                  
 from pyproj import Geod
@@ -99,7 +99,7 @@ def dggalinfo_cli():
 		print(result)
 
 
-def dggal_metrics(dggs_type: str, res: int, unit: str = "m"):
+def dggal_metrics(dggs_type: str, res: int, unit: str = "m"):	
 	"""
 	Calculate metrics for DGGAL cells at a given resolution.
 	
@@ -142,23 +142,20 @@ def dggal_metrics(dggs_type: str, res: int, unit: str = "m"):
 	else:
 		num_cells = 1
 
-	avg_cell_area_km2 = AUTHALIC_AREA / num_cells
-	
+	avg_cell_area = AUTHALIC_AREA / num_cells
+	cls = characteristic_length_scale(avg_cell_area, unit=unit)
 	# Calculate average edge length based on the number of edges
 	if num_edges == 6:  # Hexagonal cells
-		avg_edge_len_km = math.sqrt((2 * avg_cell_area_km2) / (3 * math.sqrt(3)))
+		avg_edge_len = math.sqrt((2 * avg_cell_area) / (3 * math.sqrt(3)))
 	else:  # Square or other polygonal cells
-		avg_edge_len_km = math.sqrt(avg_cell_area_km2)
+		avg_edge_len = math.sqrt(avg_cell_area)
 		
 	# Convert to requested unit
 	if unit_norm == "m":
-		avg_edge_len = avg_edge_len_km * 1000
-		avg_cell_area = avg_cell_area_km2 * (10**6)
-	else:  # unit == "km"
-		avg_edge_len = avg_edge_len_km
-		avg_cell_area = avg_cell_area_km2
+		avg_edge_len = avg_edge_len * 1000
+		avg_cell_area = avg_cell_area * (10**6)
 
-	return num_cells, avg_edge_len, avg_cell_area 
+	return num_cells, avg_edge_len, avg_cell_area, cls
 
 
 def dggalstats(dggs_type: str, unit: str = "m") -> pd.DataFrame | None:
@@ -182,24 +179,25 @@ def dggalstats(dggs_type: str, unit: str = "m") -> pd.DataFrame | None:
 	num_cells_list = []
 	avg_edge_lens = []
 	avg_cell_areas = []
-	
+	cls_list = []
 	for res in range(min_res, max_res + 1):
-		num_cells, avg_edge_len, avg_cell_area = dggal_metrics(dggs_type, res, unit=unit)
+		num_cells, avg_edge_len, avg_cell_area, cls = dggal_metrics(dggs_type, res, unit=unit)
 		resolutions.append(res)
 		num_cells_list.append(num_cells)
 		avg_edge_lens.append(avg_edge_len)
 		avg_cell_areas.append(avg_cell_area)
-	
+		cls_list.append(cls)
 	# Build column labels with unit awareness
 	avg_edge_len_col = f"avg_edge_len_{unit}"
 	unit_area_label = {"m": "m2", "km": "km2"}[unit]
 	avg_cell_area_col = f"avg_cell_area_{unit_area_label}"
-
+	cls_label = f"cls_{unit}"
 	df = pd.DataFrame({
 		"resolution": resolutions,
 		"number_of_cells": num_cells_list,
 		avg_edge_len_col: avg_edge_lens,
 		avg_cell_area_col: avg_cell_areas,
+		cls_label: cls_list
 	})
 	
 	return df

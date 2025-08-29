@@ -4,6 +4,7 @@ This module provides functions for generating statistics for MGRS DGGS cells.
 import pandas as pd
 import argparse
 from vgrid.utils.constants import DGGS_TYPES
+from vgrid.utils.geometry import characteristic_length_scale
 
 def mgrs_metrics(res, unit: str = "m"):
     """
@@ -42,16 +43,15 @@ def mgrs_metrics(res, unit: str = "m"):
 
     # Total number of cells for all GZD cells
     num_cells = cells_per_gzd_cell * gzd_cells
+    avg_edge_len = cell_size_km
     
-    # Convert to requested unit
     if unit == "m":
         avg_edge_len = cell_size_km * 1000  # Convert km to m
-        avg_cell_area = avg_edge_len**2
-    else:  # unit == "km"
-        avg_edge_len = cell_size_km
-        avg_cell_area = avg_edge_len**2
+    
+    avg_cell_area = avg_edge_len**2
+    cls = characteristic_length_scale(avg_cell_area, unit=unit)
 
-    return num_cells, avg_edge_len, avg_cell_area
+    return num_cells, avg_edge_len, avg_cell_area, cls
 
 
 def mgrsstats(unit: str = "m"):
@@ -80,25 +80,26 @@ def mgrsstats(unit: str = "m"):
     num_cells_list = []
     avg_edge_lens = []
     avg_cell_areas = []
-    
+    cls_list = []
     for res in range(min_res, max_res + 1):
-        num_cells, avg_edge_len, avg_cell_area = mgrs_metrics(res, unit=unit)
+        num_cells, avg_edge_len, avg_cell_area, cls = mgrs_metrics(res, unit=unit)
         resolutions.append(res)
         num_cells_list.append(num_cells)
         avg_edge_lens.append(avg_edge_len)
         avg_cell_areas.append(avg_cell_area)
-    
+        cls_list.append(cls)
     # Create DataFrame
     # Build column labels with unit awareness (lower case)
     avg_edge_len = f"avg_edge_len_{unit}"
     unit_area_label = {"m": "m2", "km": "km2"}[unit]
     avg_cell_area = f"avg_cell_area_{unit_area_label}"
-
+    cls_label = f"cls_{unit}"
     df = pd.DataFrame({
         'resolution': resolutions,
         'number_of_cells': num_cells_list,
         avg_edge_len: avg_edge_lens,
-        avg_cell_area: avg_cell_areas
+        avg_cell_area: avg_cell_areas,
+        cls_label: cls_list
     })
     
     return df
