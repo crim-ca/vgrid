@@ -1,3 +1,14 @@
+"""
+ISEA4T Grid Binning Module
+
+Bins point data into ISEA4T triangular grid cells and computes various statistics using hierarchical triangular grid system.
+
+Key Functions:
+- isea4t_bin(): Core binning function with spatial joins and aggregation
+- isea4tbin(): Main user-facing function with multiple input/output formats
+- isea4tbin_cli(): Command-line interface for binning functionality
+"""
+
 import argparse
 import geopandas as gpd
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format, validate_isea4t_resolution		

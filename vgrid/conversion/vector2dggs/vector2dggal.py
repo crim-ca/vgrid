@@ -1,11 +1,29 @@
 """
-Vector to DGGAL conversion using the external `dgg` CLI.
+DGGAL Grid Conversion Module
 
-For each input geometry, we:
-- derive its bounding box
-- call: dgg <dggs_type> grid <resolution> [-compact] -bbox <minLon,minLat,maxLon,maxLat>
-- optionally filter returned cells by intersecting with the original geometry
+This module provides comprehensive functionality for converting vector geometries to DGGAL (Discrete Global Grid System) grid cells.
+DGGAL supports multiple DGGS types including ISEA3H, ISEA4T, ISEA7H, ISEA9H, and others, each with their own
+resolution ranges and cell characteristics. The module uses the external `dgg` CLI tool for grid generation.
 
+Key Features:
+- Convert points, lines, and polygons to DGGAL grid cells
+- Support for multiple input formats (files, URLs, DataFrames, GeoDataFrames, GeoJSON)
+- Multiple spatial predicates for polygon conversion ('intersect', 'within', 'centroid_within', 'largest_overlap')
+- DGGAL compact mode to reduce cell count for polygons and lines
+- Multiple output formats (GeoJSON, GPKG, Parquet, CSV, Shapefile)
+- Command-line interface for batch processing
+- Support for various DGGAL types (ISEA3H, ISEA4T, ISEA7H, ISEA9H, etc.)
+
+Functions:
+- point2dggal: Convert point geometries to DGGAL cells
+- polyline2dggal: Convert line geometries to DGGAL cells
+- polygon2dggal: Convert polygon geometries to DGGAL cells with spatial predicates
+- geometry2dggal: Convert list of geometries to DGGAL cells
+- vector2dggal: Main function for converting various input formats to DGGAL cells
+- vector2dggal_cli: Command-line interface for batch processing
+
+The module uses the external `dgg` CLI tool for grid generation and supports
+both individual geometry conversion and batch processing of entire datasets.
 """
 
 from __future__ import annotations

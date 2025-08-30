@@ -1,3 +1,14 @@
+"""
+Raster to S2 DGGS Conversion Module
+
+Converts raster data to S2 DGGS format with automatic resolution determination and multi-band support.
+
+Key Functions:
+- raster2s2(): Main conversion function with multiple output formats
+- get_nearest_s2_resolution(): Automatically determines optimal S2 resolution
+- raster2s2_cli(): Command-line interface for conversion process
+"""
+
 import os
 import argparse
 from tqdm import tqdm

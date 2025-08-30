@@ -1,3 +1,20 @@
+"""
+ISEA4T to Geographic Coordinate Conversion Module
+
+This module provides functionality to convert ISEA4T (Icosahedral Snyder Equal Area 
+Aperture 4 Triangle) cell IDs to geographic coordinates and various geometric 
+representations. ISEA4T is a hierarchical DGGS that uses triangular cells with 
+aperture 4 refinement.
+
+Key Functions:
+    isea4t2geo: Convert ISEA4T cell IDs to Shapely Polygons
+    isea4t2geojson: Convert ISEA4T cell IDs to GeoJSON FeatureCollection
+    isea4t2geo_cli: Command-line interface for polygon conversion
+    isea4t2geojson_cli: Command-line interface for GeoJSON conversion
+
+Note: This module is only supported on Windows systems due to OpenEaggr dependency.
+"""
+
 import json
 import argparse
 import platform

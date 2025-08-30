@@ -15,7 +15,7 @@ from matplotlib.colors import TwoSlopeNorm
 min_res = DGGS_TYPES["quadkey"]["min_res"]
 max_res = DGGS_TYPES["quadkey"]["max_res"]
 
-def quadkey_metrics(res, unit: str = "m"):     
+def quadkey_metrics(res, unit: str = "km"):              # length unit is km, area unit is km2
     """
     Calculate metrics for Quadkey DGGS cells.
     
@@ -46,7 +46,7 @@ def quadkey_metrics(res, unit: str = "m"):
     return num_cells, avg_edge_len, avg_cell_area, cls
 
 
-def quadkeystats(unit: str = "m"):
+def quadkeystats(unit: str = "km"):             # length unit is km, area unit is km2
     """
     Generate statistics for Quadkey DGGS cells.
     
@@ -72,7 +72,7 @@ def quadkeystats(unit: str = "m"):
     avg_cell_areas = []
     cls_list = []
     for res in range(min_res, max_res + 1):
-        num_cells, avg_edge_len, avg_cell_area, cls = quadkey_metrics(res, unit=unit)
+        num_cells, avg_edge_len, avg_cell_area, cls = quadkey_metrics(res, unit=unit)       # length unit is km, area unit is km2
         resolutions.append(res)
         num_cells_list.append(num_cells)
         avg_edge_lens.append(avg_edge_len)
@@ -103,7 +103,7 @@ def quadkeystats_cli():
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="km")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit

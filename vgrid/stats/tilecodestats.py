@@ -15,7 +15,7 @@ from matplotlib.colors import TwoSlopeNorm
 min_res = DGGS_TYPES["tilecode"]["min_res"]
 max_res = DGGS_TYPES["tilecode"]["max_res"]
 
-def tilecode_metrics(res, unit: str = "m"):            
+def tilecode_metrics(res, unit: str = "km"):            
     """
     Calculate metrics for Tilecode DGGS cells.
     
@@ -45,7 +45,7 @@ def tilecode_metrics(res, unit: str = "m"):
     return num_cells, avg_edge_len, avg_cell_area, cls
 
 
-def tilecodestats(unit: str = "m"):
+def tilecodestats(unit: str = "km"):
     """
     Generate statistics for Tilecode DGGS cells.
     
@@ -102,7 +102,7 @@ def tilecodestats_cli():
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="km")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit

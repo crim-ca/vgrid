@@ -1,3 +1,14 @@
+"""
+Polygon Binning Module
+
+Bins point data into custom polygon geometries and computes various statistics using pre-defined polygon features like administrative boundaries.
+
+Key Functions:
+- polygon_bin(): Core binning function with spatial joins and aggregation
+- polygonbin(): Main user-facing function with multiple input/output formats
+- polygonbin_cli(): Command-line interface for binning functionality
+"""
+
 import argparse
 import geopandas as gpd
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format

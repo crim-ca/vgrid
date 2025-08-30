@@ -1,5 +1,13 @@
 """
-GEOREF DGGS Grid Generator Module
+GEOREF Grid Generator Module
+
+Generates GEOREF DGGS grids for specified resolutions with automatic cell generation and validation using World Geographic Reference System.
+
+Key Functions:
+- georef_grid(): Main grid generation function with bounding box support
+- georef_grid_ids(): Returns list of GEOREF IDs for given bbox and resolution
+- georefgrid(): User-facing function with multiple output formats
+- georefgrid_cli(): Command-line interface for grid generation
 """
 import json
 import argparse

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "vgrid"
-version = "1.4.1"
+version = "1.4.0"
 description = "Vgrid - DGGS and Cell-based Geocoding Utilites"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -126,7 +126,6 @@ vector2qtm = "vgrid.conversion.vector2dggs.vector2qtm:vector2qtm_cli"
 
 vector2olc = "vgrid.conversion.vector2dggs.vector2olc:vector2olc_cli"
 vector2geohash = "vgrid.conversion.vector2dggs.vector2geohash:vector2geohash_cli"
-vector2mgrs = "vgrid.conversion.vector2dggs.vector2mgrs:vector2mgrs_cli"
 vector2tilecode = "vgrid.conversion.vector2dggs.vector2tilecode:vector2tilecode_cli"
 vector2quadkey = "vgrid.conversion.vector2dggs.vector2quadkey:vector2quadkey_cli"
 
@@ -227,7 +226,7 @@ easeinspect = "vgrid.stats.easestats:easeinspect_cli"
 
 dggalinspect = "vgrid.stats.dggalstats:dggalinspect_cli"
 dggridinspect = "vgrid.stats.dggridstats:dggridinspect_cli"
-dggsinspect = "vgrid.stats.dggsstats:dggsinspect_cli"
+dggsinspect = "vgrid.stats.dggsinspect:dggsinspect_cli"
 
 qtminspect = "vgrid.stats.qtmstats:qtminspect_cli"
 
@@ -238,6 +237,10 @@ tilecodeinspect = "vgrid.stats.tilecodestats:tilecodeinspect_cli"
 quadkeyinspect = "vgrid.stats.quadkeystats:quadkeyinspect_cli"
 maidenheadinspect = "vgrid.stats.maidenheadstats:maidenheadinspect_cli"
 garsinspect = "vgrid.stats.garsstats:garsinspect_cli"
+
+dggstats = "vgrid.stats.dggsinspect:dggsinspect_cli"
+dggsbox = "vgrid.stats.dggsinspect:dggsbox_cli"
+
 
 # DGGS Stats
 h3stats = "vgrid.stats.h3stats:h3stats_cli"
@@ -253,7 +256,6 @@ dggridstats = "vgrid.stats.dggridstats:dggridstats_cli"
 dggalinfo = "vgrid.stats.dggalstats:dggalinfo_cli"
 dggalstats = "vgrid.stats.dggalstats:dggalstats_cli"
 
-dggstats = "vgrid.stats.dggsstats:dggstats_cli"
 
 
 qtmstats = "vgrid.stats.qtmstats:qtmstats_cli"  

@@ -16,7 +16,7 @@ from vgrid.utils.constants import DGGS_TYPES, VMIN_PEN, VMAX_PEN, VCENTER_PEN
 min_res = DGGS_TYPES["a5"]["min_res"]
 max_res = DGGS_TYPES["a5"]["max_res"]
 
-def a5_metrics(res, unit: str = "m"):            
+def a5_metrics(res, unit: str = "km"):                         # length unit is km, area unit is km2
     """
     Calculate metrics for A5 DGGS cells at a given resolution.
     
@@ -49,7 +49,7 @@ def a5_metrics(res, unit: str = "m"):
     return num_cells,avg_edge_len,avg_cell_area,cls
 
 
-def a5stats(unit: str = "m"):       
+def a5stats(unit: str = "km"):       
     """
     Generate statistics for A5 DGGS cells.
     
@@ -78,7 +78,7 @@ def a5stats(unit: str = "m"):
     avg_cell_areas = []
     cls_list = []
     for res in range(min_res, max_res + 1):
-        num_cells, avg_edge_len, avg_cell_area, cls = a5_metrics(res, unit=unit)
+        num_cells, avg_edge_len, avg_cell_area, cls = a5_metrics(res, unit=unit)       # length unit is m, area unit is m2
         resolutions.append(res)
         num_cells_list.append(num_cells)
         avg_edge_lens.append(avg_edge_len)
@@ -111,7 +111,7 @@ def a5stats_cli():
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="km")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit

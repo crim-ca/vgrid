@@ -1,6 +1,11 @@
 """
-Dodecahedron Grid Generator Module.
-This module provides functionality to generate dodecahedron faces for polyhedral projections.
+Dodecahedron Grid Generator Module
+
+Generates Dodecahedron DGGS grids with automatic cell generation and validation for dodecahedral polyhedron representation using DGGAL library.
+
+Key Functions:
+- dodecahedron(): Main grid generation function for dodecahedral polyhedron
+- dodecahedron_cli(): Command-line interface for grid generation
 """
 
 import argparse

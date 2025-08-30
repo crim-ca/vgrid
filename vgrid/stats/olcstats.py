@@ -14,7 +14,7 @@ from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 s2_resolutions = [2, 4, 6, 8, 10, 11, 12, 13, 14, 15]
 
-def olc_metrics(res, unit: str = "m"):     
+def olc_metrics(res, unit: str = "km"):     
     """
     Calculate metrics for OLC DGGS cells.
     
@@ -52,7 +52,7 @@ def olc_metrics(res, unit: str = "m"):
     return num_cells, avg_edge_len, avg_cell_area, cls
 
 
-def olcstats(unit: str = "m"):
+def olcstats(unit: str = "km"):
     """
     Generate statistics for OLC DGGS cells.
     
@@ -112,7 +112,7 @@ def olcstats_cli():
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="km")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit

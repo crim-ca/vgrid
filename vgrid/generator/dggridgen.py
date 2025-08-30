@@ -1,3 +1,14 @@
+"""
+DGGRID Grid Generator Module
+
+Generates DGGRID grids for multiple grid types with automatic cell generation and validation using the DGGRID library.
+
+Key Functions:
+- generate_grid(): Core grid generation function with DGGRID instance
+- dggridgen(): User-facing function with multiple output formats
+- dggridgen_cli(): Command-line interface for grid generation
+"""
+
 from shapely.geometry import box
 import argparse
 

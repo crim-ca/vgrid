@@ -1,36 +1,12 @@
 """
-Raster to ISEA4T Conversion Module
+Raster to ISEA4T DGGS Conversion Module
 
-This module provides functionality to convert raster data to the ISEA4T DGGS. 
+Converts raster data to ISEA4T DGGS format with automatic resolution determination and multi-band support.
 
-Key Features:
-- Automatic resolution determination based on raster cell size
-- Support for multi-band raster data
-- Output formats: GeoJSON and CSV
-- Antimeridian handling for cells crossing the 180 meridian
-- Progress tracking with tqdm for large datasets
-
-Functions:
-- get_nearest_isea4t_resolution(): Determines optimal ISEA4T resolution based on raster cell size
-- convert_numpy_types(): Converts NumPy data types to native Python types for JSON serialization
-- raster2isea4t(): Main conversion function that transforms raster data to ISEA4T cells
-- raster2isea4t_cli(): Command-line interface for the conversion tool
-
-Requirements:
-- Raster data in geographic coordinate reference system (CRS)
-- Rasterio for raster file handling
-- Shapely for geometric operations
-
-Usage:
-    # Programmatic usage
-    result = raster2isea4("input_raster.tif", resolution=10, output_format="geojson")
-    
-    # Command-line usage
-    python raster2t.py -raster input_raster.tif -r 10 -f geojson
-
-Output:
-    - GeoJSON FeatureCollection with ISEA4T cell geometries and raster values as properties
-    - CSV file with ISEA4T cell IDs and corresponding raster band values
+Key Functions:
+- raster2isea4t(): Main conversion function with multiple output formats
+- get_nearest_isea4t_resolution(): Automatically determines optimal ISEA4T resolution
+- raster2isea4t_cli(): Command-line interface for conversion process
 """
 
 import os

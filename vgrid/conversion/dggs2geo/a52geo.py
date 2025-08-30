@@ -1,6 +1,17 @@
 """
-Convert a5 cell IDs to Shapely Polygons and GeoJSON.
+A5 to Geographic Coordinate Conversion Module
+
+This module provides functionality to convert A5 cell IDs to geographic coordinates 
+and various geometric representations. A5 is an adaptive 5-ary hierarchical grid 
+system that uses pentagonal cells for spatial indexing.
+
+Key Functions:
+    a52geo: Convert A5 cell IDs to Shapely Polygons
+    a52geojson: Convert A5 cell IDs to GeoJSON FeatureCollection
+    a52geo_cli: Command-line interface for polygon conversion
+    a52geojson_cli: Command-line interface for GeoJSON conversion
 """
+
 import json
 import argparse
 import a5

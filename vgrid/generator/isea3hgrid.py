@@ -1,5 +1,13 @@
 """
-ISEA3H DGGS Grid Generator Module
+ISEA3H Grid Generator Module
+
+Generates ISEA3H DGGS grids for specified resolutions with automatic cell generation and validation using hierarchical hexagonal grid system.
+
+Key Functions:
+- isea3h_grid(): Main grid generation function for whole world
+- isea3h_grid_within_bbox(): Grid generation within bounding box
+- isea3hgrid(): User-facing function with multiple output formats
+- isea3hgrid_cli(): Command-line interface for grid generation
 """
 
 import argparse

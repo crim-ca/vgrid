@@ -1,3 +1,14 @@
+"""
+Raster to DGGRID DGGS Conversion Module
+
+Converts raster data to DGGRID DGGS format with automatic resolution determination and multi-band support.
+
+Key Functions:
+- raster2dggrid(): Main conversion function with multiple output formats
+- get_nearest_dggrid_resolution(): Automatically determines optimal DGGRID resolution
+- raster2dggrid_cli(): Command-line interface for conversion process
+"""
+
 import os
 import argparse
 from tqdm import tqdm       

@@ -1,7 +1,11 @@
 """
-Octahedron Grid Generator Module.
-This module provides functionality to generate octahedron faces for polyhedral projections.
-Reference: https://github.com/paulojraposo/QTM/blob/master/qtmgenerator.py
+Octahedron Grid Generator Module
+
+Generates Octahedron DGGS grids with automatic cell generation and validation for octahedral polyhedron representation.
+
+Key Functions:
+- octahedron(): Main grid generation function for octahedral polyhedron
+- octahedron_cli(): Command-line interface for grid generation
 """
 
 import argparse

@@ -1,3 +1,14 @@
+"""
+A5 Grid Binning Module
+
+Bins point data into A5 (Adaptive 5) grid cells and computes various statistics using hierarchical geospatial indexing.
+
+Key Functions:
+- a5_bin(): Core binning function with spatial joins and aggregation
+- a5bin(): Main user-facing function with multiple input/output formats
+- a5bin_cli(): Command-line interface for binning functionality
+"""
+
 import os
 import argparse
 import geopandas as gpd
@@ -143,8 +154,8 @@ def a5bin(
         data: Input data in one of the following formats:
             - File path (str): Path to vector file (shapefile, GeoJSON, etc.)
             - URL (str): URL to vector data
-            - pandas.DataFrame: DataFrame with geometry column
-            - geopandas.GeoDataFrame: GeoDataFrame
+            - pandas.DataFrame: DataFrame with lat/lon columns
+            - geopandas.GeoDataFrame: GeoDataFrame with point geometries
             - dict: GeoJSON dictionary
             - list: List of GeoJSON feature dictionaries
         resolution (int): A5 resolution level [0..29] (0=coarsest, 29=finest)
@@ -161,32 +172,47 @@ def a5bin(
             - 'minority': Least frequent value
             - 'majority': Most frequent value
             - 'variety': Number of unique values
-        category (str, optional): Category field for grouping statistics
+        category (str, optional): Category field for grouping statistics. When provided,
+            statistics are computed separately for each category value.
         numeric_field (str, optional): Numeric field to compute statistics (required if stats != 'count')
-        output_format (str, optional): Output output_format ('geojson', 'gpkg', 'parquet', 'csv', 'shapefile')
-        output_path (str, optional): Output file path. If None, uses default naming
-        **kwargs: Additional arguments passed to geopandas read functions
+        output_format (str, optional): Output format. Options include:
+            - 'gpd', 'geopandas', 'gdf', 'geodataframe': Return GeoDataFrame
+            - 'geojson_dict', 'json_dict': Return GeoJSON dictionary
+            - 'geojson', 'json': Save as GeoJSON file or return string
+            - 'csv': Save as CSV file or return string
+            - 'shp', 'shapefile': Save as shapefile
+            - 'gpkg', 'geopackage': Save as GeoPackage
+            - 'parquet', 'geoparquet': Save as Parquet file
+            - None: Return list of dictionaries
+        **kwargs: Additional arguments passed to geopandas read functions (e.g., lat_col, lon_col)
 
     Returns:
-        dict or str: Output in the specified output_format. Returns file path if output_path is specified,
-        otherwise returns the data directly.
+        Various types depending on output_format:
+        - GeoDataFrame: When output_format is 'gpd', 'geopandas', 'gdf', 'geodataframe'
+        - dict: When output_format is 'geojson_dict', 'json_dict', or None
+        - str: When output_format is 'geojson', 'json', or 'csv' (returns data as string)
+        - str: File path when output_format is a file-based format (geojson, csv, shp, gpkg, parquet)
 
     Raises:
-        ValueError: If input data type is not supported or conversion fails
+        ValueError: If input data type is not supported, conversion fails, or required parameters are missing
         TypeError: If resolution is not an integer
 
     Example:
-        >>> # Bin from file
+        >>> # Bin from file with count statistics
         >>> result = a5bin("cities.shp", 10, "count")
         
-        >>> # Bin from GeoDataFrame
+        >>> # Bin from GeoDataFrame with mean statistics
         >>> import geopandas as gpd
         >>> gdf = gpd.read_file("cities.shp")
         >>> result = a5bin(gdf, 10, "mean", numeric_field="population")
         
-        >>> # Bin from GeoJSON dict
+        >>> # Bin from GeoJSON dict with category grouping
         >>> geojson = {"type": "FeatureCollection", "features": [...]}
-        >>> result = a5bin(geojson, 10, "sum", numeric_field="value")
+        >>> result = a5bin(geojson, 10, "sum", numeric_field="value", category="type")
+        
+        >>> # Save output as GeoJSON file
+        >>> result = a5bin("points.csv", 8, "count", output_format="geojson")
+        >>> print(f"Output saved to: {result}")
     """
 
     if stats != "count" and not numeric_field:

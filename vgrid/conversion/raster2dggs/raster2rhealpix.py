@@ -1,23 +1,12 @@
 """
 Raster to rHEALPix DGGS Conversion Module
 
-This module provides functionality to convert raster data to rHEALPix (Rectified Hierarchical
-Equal Area isoLatitude Pixelization) Discrete Global Grid System (DGGS) output_format.
-
-The module supports:
-- Automatic resolution determination based on raster cell size
-- Multi-band raster processing
-- Output in both GeoJSON and CSV formats
-- Command-line interface for batch processing
+Converts raster data to rHEALPix (Rectified Hierarchical Equal Area isoLatitude Pixelization) DGGS format with automatic resolution determination and multi-band support.
 
 Key Functions:
-- raster2rhealpix: Main conversion function
-- get_nearest_rhealpix_resolution: Determines optimal rHEALPix resolution
-- raster2rhealpix_cli: Command-line interface
-
-The rHEALPix DGGS provides equal-area hierarchical tessellations of the sphere,
-making it suitable for global raster data analysis and visualization.
-
+- raster2rhealpix(): Main conversion function with multiple output formats
+- get_nearest_rhealpix_resolution(): Automatically determines optimal rHEALPix resolution
+- raster2rhealpix_cli(): Command-line interface for conversion process
 """
 
 import os

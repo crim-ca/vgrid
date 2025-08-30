@@ -86,15 +86,15 @@ DGGRID_TYPES = {
    "ISEA4H": {"min_res": 0, "max_res": 30, "default_res": 21}, 
    "ISEA4T": {"min_res": 0, "max_res": 29, "default_res": 20}, 
    "ISEA4D": {"min_res": 0, "max_res": 30, "default_res": 21},      
-   "ISEA43H": {"min_res": 0, "max_res": 35, "default_res":0},
-   "ISEA7H": {"min_res": 0, "max_res": 21, "default_res": 0},
-   "IGEO7": {"min_res": 0, "max_res": 20, "default_res": 0}, # error when calling dggrid_instance.grid_stats_table
-   "FULLER3H": {"min_res": 0, "max_res": 35, "default_res":0 },
-   "FULLER4H": {"min_res": 0, "max_res": 30, "default_res": 0},
-   "FULLER4T": {"min_res": 0, "max_res": 29, "default_res": 0},
-   "FULLER4D": {"min_res": 0, "max_res": 30, "default_res": 0},
-   "FULLER43H": {"min_res": 0, "max_res": 35, "default_res":0},
-   "FULLER7H": {"min_res": 0, "max_res": 21, "default_res": 0}
+   "ISEA43H": {"min_res": 0, "max_res": 35, "default_res":27},
+   "ISEA7H": {"min_res": 0, "max_res": 21, "default_res": 15},
+   "IGEO7": {"min_res": 0, "max_res": 20, "default_res": 15}, # error when calling dggrid_instance.grid_stats_table
+   "FULLER3H": {"min_res": 0, "max_res": 35, "default_res":27 },
+   "FULLER4H": {"min_res": 0, "max_res": 30, "default_res": 21},
+   "FULLER4T": {"min_res": 0, "max_res": 29, "default_res": 20},
+   "FULLER4D": {"min_res": 0, "max_res": 30, "default_res": 21},
+   "FULLER43H": {"min_res": 0, "max_res": 35, "default_res":27},
+   "FULLER7H": {"min_res": 0, "max_res": 21, "default_res": 15}
 }
 
 DGGS_TYPES = {
@@ -116,6 +116,23 @@ DGGS_TYPES = {
     "maidenhead": {"min_res": 1, "max_res": 4, "default_res": 4},
     "gars": {"min_res": 1, "max_res": 4, "default_res": 4}    
 }
+
+DGGS_INSPECT = {
+    "h3": {"min_res": 2, "max_res": 4,},
+    "s2": {"min_res": 2, "max_res": 8,},
+    "a5": {"min_res": 2, "max_res": 7,},   
+    "isea4t": {"min_res": 2, "max_res": 7},
+    "rhealpix": {"min_res": 2, "max_res": 5},
+    "dggrid_isea7h": {"min_res": 2, "max_res": 5},
+    "dggrid_fuller7h": {"min_res": 2, "max_res": 5},
+    "dggrid_isea4d": {"min_res": 2, "max_res": 7},
+    "dggrid_fuller4d": {"min_res": 2, "max_res": 7},
+    "dggrid_isea4t": {"min_res": 2, "max_res": 7},
+    "dggrid_fuller4t": {"min_res": 2, "max_res": 7},
+    "dggal_isea3h": {"min_res": 2, "max_res": 7},
+    "dggal_isea9r": {"min_res": 2, "max_res": 5}
+    }
+
 
 # ISEA4T Resolution to Accuracy mapping
 ISEA4T_RES_ACCURACY_DICT = {

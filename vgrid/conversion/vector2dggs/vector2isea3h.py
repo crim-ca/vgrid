@@ -8,11 +8,23 @@ varying resolutions, from 0 (coarsest) to 32 (finest).
 Key Features:
 - Convert points, lines, and polygons to ISEA3H grid cells
 - Support for multiple input formats (files, URLs, DataFrames, GeoDataFrames, GeoJSON)
-- Multiple spatial predicates for polygon conversion
+- Multiple spatial predicates for polygon conversion ('intersect', 'within', 'centroid_within', 'largest_overlap')
 - Topology preservation mode to ensure disjoint features have disjoint ISEA3H cells
 - ISEA3H compact mode to reduce cell count for polygons
 - Multiple output formats (GeoJSON, GPKG, Parquet, CSV, Shapefile)
 - Command-line interface for batch processing
+- Automatic resolution calculation for topology preservation mode
+
+Functions:
+- point2isea3h: Convert point geometries to ISEA3H cells
+- polyline2isea3h: Convert line geometries to ISEA3H cells
+- polygon2isea3h: Convert polygon geometries to ISEA3H cells with spatial predicates
+- geodataframe2isea3h: Convert GeoDataFrame to ISEA3H cells with topology support
+- vector2isea3h: Main function for converting various input formats to ISEA3H cells
+- vector2isea3h_cli: Command-line interface for batch processing
+
+The module uses the EAGGR library for ISEA3H hierarchical geospatial indexing and supports
+both individual geometry conversion and batch processing of entire datasets.
 """
 
 import sys
@@ -52,8 +64,7 @@ from vgrid.conversion.dggscompact.isea3hcompact import isea3h_compact
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries, isea3h_cell_to_polygon
 
 min_res = DGGS_TYPES["isea3h"]["min_res"]
-max_res = DGGS_TYPES["isea3h"]["max_res"]
-default_res = DGGS_TYPES["isea3h"]["default_res"]
+max_res = DGGS_TYPES["isea3h"]["max_res"]   
 
 def point2isea3h(
     feature,
@@ -283,15 +294,9 @@ def geodataframe2isea3h(
         >>> len(result) > 0
         True
     """
-    # Validate resolution parameter
-    if not topology and resolution is None:
-        raise ValueError("resolution parameter is required when topology=False")
-    
-    if resolution is not None:
-        resolution = validate_isea3h_resolution(resolution)    
-    
     # Process topology for points and multipoints if enabled
-    if topology and resolution is None:
+    if topology:    
+        estimated_resolution = resolution
         # Collect all points for topology preservation
         points_list = []
         for _, row in gdf.iterrows():
@@ -317,12 +322,13 @@ def geodataframe2isea3h(
                     # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
                     cell_diameter = avg_edge_length * 2
                     if cell_diameter < shortest_distance:
-                        resolution = res
+                        estimated_resolution = res
                         break
                     
-        if resolution is None:
-            resolution = default_res
+        resolution = estimated_resolution
     
+    resolution = validate_isea3h_resolution(resolution)
+        
     isea3h_rows = []
     
     for _, row in tqdm(gdf.iterrows(), desc="Processing features", total=len(gdf)):
@@ -379,10 +385,6 @@ def geodataframe2isea3h(
     else:
         gdf = gpd.GeoDataFrame(columns=["geometry"], crs="EPSG:4326")
     return gdf
-
-
-
-
 
 def vector2isea3h(
     vector_data,    

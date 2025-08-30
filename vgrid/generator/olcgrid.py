@@ -1,3 +1,15 @@
+"""
+OLC Grid Generator Module
+
+Generates OLC (Open Location Code) DGGS grids for specified resolutions with automatic cell generation and validation using human-readable location codes.
+
+Key Functions:
+- olc_grid(): Main grid generation function for whole world
+- olc_grid_within_bbox(): Grid generation within bounding box
+- olcgrid(): User-facing function with multiple output formats
+- olcgrid_cli(): Command-line interface for grid generation
+"""
+
 import json
 import argparse
 import geopandas as gpd

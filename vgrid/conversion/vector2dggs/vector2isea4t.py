@@ -28,7 +28,6 @@ from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 min_res = DGGS_TYPES["isea4t"]["min_res"]
 max_res = DGGS_TYPES["isea4t"]["max_res"]
-default_res = DGGS_TYPES["isea4t"]["default_res"]           
 
 if platform.system() == "Windows":
     from vgrid.dggs.eaggr.eaggr import Eaggr
@@ -268,15 +267,10 @@ def geodataframe2isea4t(
         >>> len(result) > 0
         True
     """
-    # Validate resolution parameter
-    if not topology and resolution is None:
-        raise ValueError("resolution parameter is required when topology=False")
-    
-    if resolution is not None:
-        resolution = validate_isea4t_resolution(resolution)    
-    
+      
     # Process topology for points and multipoints if enabled
-    if topology and resolution is None:
+    if topology:
+        estimated_resolution = resolution
         # Collect all points for topology preservation
         points_list = []
         for _, row in gdf.iterrows():
@@ -302,12 +296,13 @@ def geodataframe2isea4t(
                     # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
                     cell_diameter = avg_edge_length * 4
                     if cell_diameter < shortest_distance:
-                        resolution = res
+                        estimated_resolution = res
                         break                    
                     
-        if resolution is None:
-            resolution = default_res
+        resolution = estimated_resolution
     
+    resolution = validate_isea4t_resolution(resolution)
+        
     isea4t_rows = []
     
     for _, row in tqdm(gdf.iterrows(), desc="Processing features", total=len(gdf)):

@@ -1,6 +1,17 @@
 """
-Convert H3 cell IDs to Shapely Polygons and GeoJSON.
+H3 to Geographic Coordinate Conversion Module
+
+This module provides functionality to convert H3 cell IDs to geographic coordinates 
+and various geometric representations. H3 is Uber's hexagonal hierarchical spatial 
+index that divides the Earth's surface into hexagonal cells of different resolutions.
+
+Key Functions:
+    h32geo: Convert H3 cell IDs to Shapely Polygons
+    h32geojson: Convert H3 cell IDs to GeoJSON FeatureCollection
+    h32geo_cli: Command-line interface for polygon conversion
+    h32geojson_cli: Command-line interface for GeoJSON conversion
 """
+
 import json
 import argparse
 import h3

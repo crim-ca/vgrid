@@ -1,3 +1,14 @@
+"""
+Raster to Quadkey DGGS Conversion Module
+
+Converts raster data to Quadkey DGGS format with automatic resolution determination and multi-band support.
+
+Key Functions:
+- raster2quadkey(): Main conversion function with multiple output formats
+- get_nearest_quadkey_resolution(): Automatically determines optimal Quadkey resolution
+- raster2quadkey_cli(): Command-line interface for conversion process
+"""
+
 import os
 import argparse
 from tqdm import tqdm

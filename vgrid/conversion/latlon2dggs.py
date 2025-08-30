@@ -1,3 +1,57 @@
+"""
+Latitude/Longitude to DGGS Conversion Module
+
+This module provides functions to convert latitude and longitude coordinates to various
+Discrete Global Grid System (DGGS) cell identifiers. It supports multiple DGGS types
+including H3, S2, A5, RHEALPix, ISEA4T, ISEA3H, DGGRID, EASE, QTM, OLC, Geohash,
+GEOREF, MGRS, Tilecode, Quadkey, Maidenhead, GARS, and DGGAL.
+
+Each DGGS type has its own resolution range and addressing scheme. The module includes
+both programmatic functions and command-line interfaces (CLI) for each conversion type.
+
+Supported DGGS Types:
+- H3: Uber's hexagonal grid system (res: 0-15)
+- S2: Google's spherical geometry library (res: 0-30)
+- A5: Adaptive 5-ary hierarchical grid (res: 0-29)
+- RHEALPix: Recursive Hierarchical Equal Area isoLatitude Pixelization (res: 0-15)
+- ISEA4T: Icosahedral Snyder Equal Area Aperture 4 Triangle (res: 0-39, Windows only)
+- ISEA3H: Icosahedral Snyder Equal Area Aperture 3 Hexagon (res: 0-40, Windows only)
+- DGGRID: Various DGGS types via DGGRID library
+- EASE: Equal-Area Scalable Earth Grid (res: 0-6)
+- QTM: Quaternary Triangular Mesh (res: 1-24)
+- OLC: Open Location Code/Google Plus Code (res: 2,4,6,8,10-15)
+- Geohash: Base32 encoded geocoding system (res: 1-10)
+- GEOREF: World Geographic Reference System (res: 0-10)
+- MGRS: Military Grid Reference System (res: 0-5)
+- Tilecode: Tile-based addressing system (res: 0-29)
+- Quadkey: Quadkey addressing system (res: 0-29)
+- Maidenhead: Amateur radio grid system (res: 1-4)
+- GARS: Global Area Reference System (res: 1-4)
+- DGGAL: Various DGGS types via DGGAL library
+
+Each function follows the pattern: latlon2<dggs_type>(lat, lon, res=<default_res>)
+and returns the corresponding cell identifier as a string or appropriate data type.
+
+CLI Usage Examples:
+    latlon2h3 10.775275567242561 106.70679737574993 13
+    latlon2s2 10.775275567242561 106.70679737574993 21
+    latlon2dggrid ISEA7H 10.775275567242561 106.70679737574993 13
+    latlon2dggal gnosis 10.775275567242561 106.70679737574993 8
+
+Dependencies:
+- h3: For H3 conversions
+- a5: For A5 conversions
+- dggal: For DGGAL conversions
+- gars_field: For GARS conversions
+- vgrid.dggs: For various DGGS implementations
+- geopandas: For spatial operations
+- dggrid4py: For DGGRID conversions
+- ease_dggs: For EASE conversions
+- shapely: For geometric operations
+
+Author: VGrid Team
+License: See LICENSE file
+"""
 
 from vgrid.dggs import s2, olc, geohash, georef, mgrs, maidenhead, tilecode, qtm
 import h3

@@ -1,3 +1,18 @@
+"""
+GEOREF to Geographic Coordinate Conversion Module
+
+This module provides functionality to convert GEOREF (World Geographic Reference 
+System) codes to geographic coordinates and various geometric representations. 
+GEOREF is a standardized system for identifying locations on the Earth's surface 
+using a grid-based coordinate system.
+
+Key Functions:
+    georef2geo: Convert GEOREF codes to Shapely Polygons
+    georef2geojson: Convert GEOREF codes to GeoJSON FeatureCollection
+    georef2geo_cli: Command-line interface for polygon conversion
+    georef2geojson_cli: Command-line interface for GeoJSON conversion
+"""
+
 from vgrid.dggs import georef
 from shapely.geometry import Polygon
 import json

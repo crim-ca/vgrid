@@ -1,5 +1,12 @@
 """
-Raster to Tilecode DGGS Grid Conversion Module
+Raster to Tilecode DGGS Conversion Module
+
+Converts raster data to Tilecode DGGS format with automatic resolution determination and multi-band support.
+
+Key Functions:
+- raster2tilecode(): Main conversion function with multiple output formats
+- get_nearest_tilecode_resolution(): Automatically determines optimal Tilecode resolution
+- raster2tilecode_cli(): Command-line interface for conversion process
 """
 
 import os

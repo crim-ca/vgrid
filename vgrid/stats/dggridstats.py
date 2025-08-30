@@ -28,7 +28,7 @@ from vgrid.utils.io import  validate_dggrid_type, create_dggrid_instance
 from vgrid.utils.constants import DGGRID_TYPES   
 geod = Geod(ellps="WGS84")
 
-def dggridstats(dggrid_instance, dggs_type: str, unit: str = "m") -> pd.DataFrame: 
+def dggridstats(dggrid_instance, dggs_type: str, unit: str = "km") -> pd.DataFrame:      # length unit is km, area unit is km2
     """
     Return a DataFrame of DGGRID stats per resolution.
 
@@ -62,7 +62,7 @@ def dggridstats(dggrid_instance, dggs_type: str, unit: str = "m") -> pd.DataFram
     # Add intercell distance in requested unit
     intercell_col = f"intercell_{unit_norm}"
     dggrid_stats[intercell_col] = dggrid_stats["resolution"].apply(
-        lambda r: dggrid_intercell_distance(dggs_type, int(r), unit=unit_norm)
+        lambda r: dggrid_intercell_distance(dggs_type, int(r), unit=unit_norm)          
     )
 
     if unit_norm == "m":
@@ -83,7 +83,7 @@ def dggridstats_cli():
 	"""
 	parser = argparse.ArgumentParser(add_help=False)
 	parser.add_argument("-dggs", "--dggs_type", dest="dggs_type", choices=DGGRID_TYPES.keys())
-	parser.add_argument("-unit", "--unit", dest="unit", choices=["m", "km"], default="m")
+	parser.add_argument("-unit", "--unit", dest="unit", choices=["m", "km"], default="km")
 	args = parser.parse_args()
 
 	dggs_type = args.dggs_type

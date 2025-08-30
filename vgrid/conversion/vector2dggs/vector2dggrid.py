@@ -1,3 +1,33 @@
+"""
+DGGRID Grid Conversion Module
+
+This module provides comprehensive functionality for converting vector geometries to DGGRID grid cells.
+DGGRID supports multiple DGGS types including ISEA4H, FULLER, and others, each with their own
+resolution ranges and cell characteristics. The module uses the DGGRIDv7 library for grid operations.
+
+Key Features:
+- Convert points, lines, and polygons to DGGRID grid cells
+- Support for multiple input formats (files, URLs, DataFrames, GeoDataFrames, GeoJSON)
+- Multiple spatial predicates for polygon conversion ('intersect', 'within', 'centroid_within', 'largest_overlap')
+- Multiple output address types (SEQNUM, Q2DI, Q2DD, etc.)
+- Multiple output formats (GeoJSON, GPKG, Parquet, CSV, Shapefile)
+- Command-line interface for batch processing
+- Support for various DGGRID types (ISEA4H, FULLER, etc.)
+
+Functions:
+- point_to_grid: Convert point geometries to DGGRID cells
+- polyline_to_grid: Convert line geometries to DGGRID cells
+- polygon_to_grid: Convert polygon geometries to DGGRID cells with spatial predicates
+- geometry2dggrid: Convert list of geometries to DGGRID cells
+- geodataframe2dggrid: Convert GeoDataFrame to DGGRID cells
+- dataframe2dggrid: Convert DataFrame with geometry column to DGGRID cells
+- vector2dggrid: Main function for converting various input formats to DGGRID cells
+- vector2dggrid_cli: Command-line interface for batch processing
+
+The module uses the DGGRIDv7 library for grid operations and supports
+both individual geometry conversion and batch processing of entire datasets.
+"""
+
 import argparse
 import sys
 import os

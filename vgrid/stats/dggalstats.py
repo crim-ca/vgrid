@@ -99,7 +99,7 @@ def dggalinfo_cli():
 		print(result)
 
 
-def dggal_metrics(dggs_type: str, res: int, unit: str = "m"):		
+def dggal_metrics(dggs_type: str, res: int, unit: str = "km"):					# length unit is km, area unit is km2
 	"""
 	Calculate metrics for DGGAL cells at a given resolution.
 	
@@ -158,7 +158,7 @@ def dggal_metrics(dggs_type: str, res: int, unit: str = "m"):
 	return num_cells, avg_edge_len, avg_cell_area, cls
 
 
-def dggalstats(dggs_type: str, unit: str = "m") -> pd.DataFrame | None:
+def dggalstats(dggs_type: str, unit: str = "km") -> pd.DataFrame | None:			# length unit is km, area unit is km2
 	"""	
 	Compute and return a DataFrame of DGGAL metrics per resolution for the given type.
 
@@ -181,7 +181,7 @@ def dggalstats(dggs_type: str, unit: str = "m") -> pd.DataFrame | None:
 	avg_cell_areas = []
 	cls_list = []
 	for res in range(min_res, max_res + 1):
-		num_cells, avg_edge_len, avg_cell_area, cls = dggal_metrics(dggs_type, res, unit=unit)
+		num_cells, avg_edge_len, avg_cell_area, cls = dggal_metrics(dggs_type, res, unit=unit)       # length unit is km, area unit is km2
 		resolutions.append(res)
 		num_cells_list.append(num_cells)
 		avg_edge_lens.append(avg_edge_len)
@@ -213,7 +213,7 @@ def dggalstats_cli():
 	"""
 	parser = argparse.ArgumentParser(add_help=False)
 	parser.add_argument("-dggs", "--dggs_type", dest="dggs_type", choices=DGGAL_TYPES.keys())
-	parser.add_argument("-unit", "--unit", dest="unit", choices=["m", "km"], default="m")
+	parser.add_argument("-unit", "--unit", dest="unit", choices=["m", "km"], default="km")
 	args = parser.parse_args()
 
 	dggs_type = args.dggs_type

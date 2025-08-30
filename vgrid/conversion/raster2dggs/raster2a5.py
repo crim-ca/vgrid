@@ -1,3 +1,14 @@
+"""
+Raster to A5 DGGS Conversion Module
+
+Converts raster data to A5 (Adaptive 5) DGGS format with automatic resolution determination and multi-band support.
+
+Key Functions:
+- raster2a5(): Main conversion function with multiple output formats
+- get_nearest_a5_resolution(): Automatically determines optimal A5 resolution
+- raster2a5_cli(): Command-line interface for conversion process
+"""
+
 import os
 import argparse
 from tqdm import tqdm

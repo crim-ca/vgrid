@@ -1,39 +1,12 @@
 """
 Raster to H3 DGGS Conversion Module
 
-This module provides functionality to convert raster data to H3 (Hierarchical Hexagonal Grid) 
-Discrete Global Grid System (DGGS) format. It supports automatic resolution determination 
-based on raster cell size and multiple output formats including GeoJSON, CSV, Parquet, 
-Shapefile, and GeoPackage.
-
-The module handles:
-- Automatic H3 resolution selection based on raster pixel size
-- Multi-band raster data processing
-- Antimeridian crossing cell correction
-- Various output formats for different use cases
-- Command-line interface for batch processing
+Converts raster data to H3 (Hierarchical Hexagonal Grid) DGGS format with automatic resolution determination and multi-band support.
 
 Key Functions:
-    raster2h3: Main conversion function with multiple output format options
-    get_nearest_h3_resolution: Automatically determines optimal H3 resolution
-    raster2h3_cli: Command-line interface for the conversion process
-
-Supported Output Formats:
-    - None: Returns GeoPandas GeoDataFrame (default)
-    - "gpd": Returns GeoPandas GeoDataFrame
-    - "csv": Saves as CSV file
-    - "geojson": Saves as GeoJSON file
-    - "parquet": Saves as Parquet file
-    - "shapefile"/"shp": Saves as Shapefile
-    - "gpkg"/"geopackage": Saves as GeoPackage
-
-Dependencies:
-    - rasterio: For raster data reading
-    - h3: For H3 grid operations
-    - numpy: For numerical operations
-    - shapely: For geometry operations
-    - geopandas: For advanced geospatial data handling (optional)
-    - tqdm: For progress bars
+- raster2h3(): Main conversion function with multiple output formats
+- get_nearest_h3_resolution(): Automatically determines optimal H3 resolution
+- raster2h3_cli(): Command-line interface for conversion process
 """
 
 import os

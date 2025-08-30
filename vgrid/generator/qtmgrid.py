@@ -1,3 +1,15 @@
+"""
+QTM Grid Generator Module
+
+Generates QTM (Quaternary Triangular Mesh) DGGS grids for specified resolutions with automatic cell generation and validation using hierarchical triangular grid system.
+
+Key Functions:
+- qtm_grid(): Main grid generation function for whole world
+- qtm_grid_within_bbox(): Grid generation within bounding box
+- qtmgrid(): User-facing function with multiple output formats
+- qtmgrid_cli(): Command-line interface for grid generation
+"""
+
 from shapely.geometry import shape, Polygon
 import argparse
 import geopandas as gpd

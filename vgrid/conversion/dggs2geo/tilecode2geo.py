@@ -10,9 +10,6 @@ Functions:
     tilecode2geojson: Convert Tilecode IDs to GeoJSON FeatureCollection
     tilecode2geo_cli: Command-line interface for tilecode2eo
     tilecode2geojson_cli: Command-line interface for tilecode2geojson
-
-The module uses the mercantile library to convert tile coordinates to geographic
-bounds and creates appropriate geometric representations for spatial analysis.
 """
 
 import json

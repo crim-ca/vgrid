@@ -1,14 +1,13 @@
 """
-ISEA4T DGGS Grid Generator Module
+ISEA4T Grid Generator Module
 
-This module provides functionality for generating ISEA4T DGGS at various resolutions.
+Generates ISEA4T DGGS grids for specified resolutions with automatic cell generation and validation using hierarchical triangular grid system.
 
-Key Features:
-- Generate complete global ISEA4T grids at specified resolutions (0-39)
-- Generate ISEA4T grids within specified bounding boxes
-- Generate ISEA4T grids that intersect with provided geometries (resampling)
-- Export grids in multiple formats (GeoJSON, CSV, Shapefile, GeoPackage, Parquet)
-- Handle antimeridian crossing cells appropriately
+Key Functions:
+- isea4t_grid(): Main grid generation function for whole world
+- isea4t_grid_within_bbox(): Grid generation within bounding box
+- isea4tgrid(): User-facing function with multiple output formats
+- isea4tgrid_cli(): Command-line interface for grid generation
 """
 
 import argparse

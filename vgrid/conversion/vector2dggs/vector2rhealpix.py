@@ -35,9 +35,8 @@ from vgrid.utils.io import DGGS_TYPES
 
 min_res = DGGS_TYPES["rhealpix"]["min_res"]
 max_res = DGGS_TYPES["rhealpix"]["max_res"]
-default_res = DGGS_TYPES["rhealpix"]["default_res"]
-rhealpix_dggs = RHEALPixDGGS()
-
+rhealpix_dggs = RHEALPixDGGS()      
+    
 def point2rhealpix(
     feature,
     resolution,
@@ -68,7 +67,7 @@ def point2rhealpix(
         >>> cells = point2rhealpix(point, 10, {"name": "SF"})
         >>> len(cells)
         1
-    """
+    """     
     rhealpix_rows = []
     if feature.geom_type in ("Point"):
         points = [feature]
@@ -325,16 +324,10 @@ def geodataframe2rhealpix(
         >>> result = geodataframe2rhealpix(gdf, 10)
         >>> len(result) > 0
         True
-    """
-    # Validate resolution parameter
-    if not topology and resolution is None:
-        raise ValueError("resolution parameter is required when topology=False")
-    
-    if resolution is not None:
-        resolution = validate_rhealpix_resolution(resolution)    
-    
+    """  
     # Process topology for points and multipoints if enabled
-    if topology:
+    if topology:    
+        estimated_resolution = resolution
         # Collect all points for topology preservation
         points_list = []
         for _, row in gdf.iterrows():
@@ -360,9 +353,13 @@ def geodataframe2rhealpix(
                     # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
                     cell_diameter = avg_edge_length * 2
                     if cell_diameter < shortest_distance:
-                        resolution = res
+                        estimated_resolution = res
                         break     
-    
+                        
+        resolution = estimated_resolution
+
+    resolution = validate_rhealpix_resolution(resolution)
+        
     rhealpix_rows = []
     
     for _, row in tqdm(gdf.iterrows(), desc="Processing features", total=len(gdf)):

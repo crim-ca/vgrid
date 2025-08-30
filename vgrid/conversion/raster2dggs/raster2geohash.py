@@ -2,22 +2,12 @@
 """
 Raster to Geohash DGGS Conversion Module
 
-This module provides functionality to convert raster data in geographic coordinate systems
-to Geohash Discrete Global Grid System (DGGS) output_format. It supports automatic resolution
-determination based on raster cell size and can output results in both GeoJSON and CSV formats.
+Converts raster data to Geohash DGGS format with automatic resolution determination and multi-band support.
 
-Key Features:
-- Automatic geohash resolution selection based on raster cell size
-- Support for multi-band raster data
-- Output in GeoJSON or CSV output_format
-- Command-line interface for batch processing
-- Efficient resampling using geohash cell centroids
-
-Functions:
-    get_nearest_geohash_resolution: Determines optimal geohash resolution based on raster cell size
-    convert_numpy_types: Converts NumPy types to native Python types for JSON serialization
-    raster2geohash: Main conversion function from raster to geohash DGGS
-    raster2geohash_cli: Command-line interface for the conversion process
+Key Functions:
+- raster2geohash(): Main conversion function with multiple output formats
+- get_nearest_geohash_resolution(): Automatically determines optimal Geohash resolution
+- raster2geohash_cli(): Command-line interface for conversion process
 """
 
 import os

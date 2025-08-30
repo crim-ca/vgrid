@@ -1,3 +1,14 @@
+"""
+DGGAL Grid Generator Module
+
+Generates DGGAL (Discrete Global Grids with Adaptive Localization) grids for multiple grid types with automatic cell generation and validation.
+
+Key Functions:
+- dggalgrid(): Main grid generation function with multiple DGGAL types
+- dggalgen(): User-facing function with multiple output formats
+- dggalgen_cli(): Command-line interface for grid generation
+"""
+
 import argparse
 import sys
 import geopandas as gpd

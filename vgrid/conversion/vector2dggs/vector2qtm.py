@@ -1,5 +1,30 @@
 """
-Vector to QTM DGGS Grid Conversion Module
+QTM Grid Conversion Module
+
+This module provides comprehensive functionality for converting vector geometries to QTM (Quaternary Triangular Mesh) grid cells.
+QTM is a hierarchical geospatial indexing system that divides the Earth's surface into triangular cells of
+varying resolutions, from 1 (coarsest) to 24 (finest).
+
+Key Features:
+- Convert points, lines, and polygons to QTM grid cells
+- Support for multiple input formats (files, URLs, DataFrames, GeoDataFrames, GeoJSON)
+- Multiple spatial predicates for polygon conversion ('intersect', 'within', 'centroid_within', 'largest_overlap')
+- Topology preservation mode to ensure disjoint features have disjoint QTM cells
+- QTM compact mode to reduce cell count for polygons
+- Multiple output formats (GeoJSON, GPKG, Parquet, CSV, Shapefile)
+- Command-line interface for batch processing
+- Automatic resolution calculation for topology preservation mode
+
+Functions:
+- point2qtm: Convert point geometries to QTM cells
+- polyline2qtm: Convert line geometries to QTM cells
+- polygon2qtm: Convert polygon geometries to QTM cells with spatial predicates
+- geodataframe2qtm: Convert GeoDataFrame to QTM cells with topology support
+- vector2qtm: Main function for converting various input formats to QTM cells
+- vector2qtm_cli: Command-line interface for batch processing
+
+The module uses the QTM library for hierarchical triangular geospatial indexing and supports
+both individual geometry conversion and batch processing of entire datasets.
 """
 
 import sys
@@ -22,7 +47,6 @@ from vgrid.utils.constants import STRUCTURED_FORMATS, OUTPUT_FORMATS
 
 min_res = DGGS_TYPES["qtm"]["min_res"]
 max_res = DGGS_TYPES["qtm"]["max_res"]
-default_res = DGGS_TYPES["qtm"]["default_res"]
 
 # QTM facet points
 p90_n180, p90_n90, p90_p0, p90_p90, p90_p180 = (
@@ -286,15 +310,10 @@ def geodataframe2qtm(
     Returns:
         geopandas.GeoDataFrame: GeoDataFrame with QTM grid cells
     """
-    # Validate resolution parameter
-    if not topology and resolution is None:
-        raise ValueError("resolution parameter is required when topology=False")
-    
-    if resolution is not None:
-        resolution = validate_qtm_resolution(resolution)    
     
     # Process topology for points and multipoints if enabled
-    if topology and resolution is None:
+    if topology:
+        resolution = None
         # Collect all points for topology preservation
         points_list = []
         for _, row in gdf.iterrows():
@@ -320,12 +339,13 @@ def geodataframe2qtm(
                     # Use a factor to ensure sufficient separation (triangle diameter is ~2x edge length)
                     triangle_diameter = avg_edge_length * 2
                     if triangle_diameter < shortest_distance:
-                        resolution = res
+                        estimated_resolution = res
                         break     
         
-        if resolution is None:
-            resolution = default_res
-   
+        resolution = estimated_resolution
+    
+    resolution = validate_qtm_resolution(resolution)
+        
     qtm_rows = []
     
     for _, row in tqdm(gdf.iterrows(), desc="Processing features", total=len(gdf)):

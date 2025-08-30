@@ -16,7 +16,7 @@ from matplotlib.colors import TwoSlopeNorm
 min_res = DGGS_TYPES["geohash"]["min_res"]
 max_res = DGGS_TYPES["geohash"]["max_res"]
 
-def geohash_metrics(res, unit: str = "m"):  
+def geohash_metrics(res, unit: str = "km"):  
     """
     Calculate metrics for Geohash DGGS cells.
     
@@ -46,7 +46,7 @@ def geohash_metrics(res, unit: str = "m"):
     return num_cells, avg_edge_len, avg_cell_area, cls
 
 
-def geohashstats(unit: str = "m"):
+def geohashstats(unit: str = "km"):
     """
     Generate statistics for Geohash DGGS cells.
     
@@ -104,7 +104,7 @@ def geohashstats_cli():
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="km")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit

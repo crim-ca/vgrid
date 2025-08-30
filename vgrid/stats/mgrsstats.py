@@ -8,7 +8,7 @@ from vgrid.utils.geometry import characteristic_length_scale
 min_res = DGGS_TYPES["mgrs"]["min_res"]
 max_res = DGGS_TYPES["mgrs"]["max_res"]
 
-def mgrs_metrics(res, unit: str = "m"):
+def mgrs_metrics(res, unit: str = "km"):    
     """
     Calculate metrics for MGRS DGGS cells.
     
@@ -56,7 +56,7 @@ def mgrs_metrics(res, unit: str = "m"):
     return num_cells, avg_edge_len, avg_cell_area, cls
 
 
-def mgrsstats(unit: str = "m"):
+def mgrsstats(unit: str = "km"):
     """
     Generate statistics for MGRS DGGS cells.
     
@@ -114,7 +114,7 @@ def mgrsstats_cli():
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="km")                  
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit

@@ -8,11 +8,23 @@ varying resolutions, from 0 (coarsest) to 28 (finest).
 Key Features:
 - Convert points, lines, and polygons to A5 grid cells
 - Support for multiple input formats (files, URLs, DataFrames, GeoDataFrames, GeoJSON)
-- Multiple spatial predicates for polygon conversion
+- Multiple spatial predicates for polygon conversion ('intersect', 'within', 'centroid_within', 'largest_overlap')
 - Topology preservation mode to ensure disjoint features have disjoint A5 cells
 - A5 compact mode to reduce cell count for polygons
 - Multiple output formats (GeoJSON, GPKG, Parquet, CSV, Shapefile)
 - Command-line interface for batch processing
+- Automatic resolution calculation for topology preservation mode
+
+Functions:
+- point2a5: Convert point geometries to A5 cells
+- polyline2a5: Convert line geometries to A5 cells
+- polygon2a5: Convert polygon geometries to A5 cells with spatial predicates
+- geodataframe2a5: Convert GeoDataFrame to A5 cells with topology support
+- vector2a5: Main function for converting various input formats to A5 cells
+- vector2a5_cli: Command-line interface for batch processing
+
+The module uses the A5 library for hierarchical geospatial indexing and supports
+both individual geometry conversion and batch processing of entire datasets.
 """
 
 import sys
@@ -39,7 +51,6 @@ from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 min_res= DGGS_TYPES["a5"]["min_res"]
 max_res = DGGS_TYPES["a5"]["max_res"]   
-default_res = DGGS_TYPES["a5"]["default_res"]
 
 def point2a5(
     feature,
@@ -379,16 +390,10 @@ def geodataframe2a5(
         >>> result = geodataframe2a5(gdf, 10)
         >>> len(result) > 0
         True
-    """
-    # Validate resolution parameter
-    if not topology and resolution is None:
-        raise ValueError("resolution parameter is required when topology=False")
-    
-    if resolution is not None:
-        resolution = validate_a5_resolution(resolution)    
-    
+    """   
     # Process topology for points and multipoints if enabled
-    if topology and resolution is None:
+    if topology:
+        estimated_resolution = resolution
         # Collect all points for topology preservation
         points_list = []
         for _, row in gdf.iterrows():
@@ -414,12 +419,13 @@ def geodataframe2a5(
                     # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
                     cell_diameter = avg_edge_length*1.4
                     if cell_diameter < shortest_distance:
-                        resolution = res
+                        estimated_resolution = res
                         break
 
-        if resolution is None:
-            resolution = default_res
-
+        resolution = estimated_resolution
+   
+    resolution = validate_a5_resolution(resolution)
+        
     a5_rows = []
     
     for _, row in tqdm(gdf.iterrows(), desc="Processing features", total=len(gdf)):

@@ -8,11 +8,23 @@ varying resolutions, from 0 (coarsest) to 15 (finest).
 Key Features:
 - Convert points, lines, and polygons to H3 grid cells
 - Support for multiple input formats (files, URLs, DataFrames, GeoDataFrames, GeoJSON)
-- Multiple spatial predicates for polygon conversion
+- Multiple spatial predicates for polygon conversion ('intersect', 'within', 'centroid_within', 'largest_overlap')
 - Topology preservation mode to ensure disjoint features have disjoint H3 cells
 - H3 compact mode to reduce cell count for polygons
 - Multiple output formats (GeoJSON, GPKG, Parquet, CSV, Shapefile)
 - Command-line interface for batch processing
+- Automatic resolution calculation for topology preservation mode
+
+Functions:
+- point2h3: Convert point geometries to H3 cells
+- polyline2h3: Convert line geometries to H3 cells
+- polygon2h3: Convert polygon geometries to H3 cells with spatial predicates
+- geodataframe2h3: Convert GeoDataFrame to H3 cells with topology support
+- vector2h3: Main function for converting various input formats to H3 cells
+- vector2h3_cli: Command-line interface for batch processing
+
+The module uses the H3 library for hierarchical hexagonal geospatial indexing and supports
+both individual geometry conversion and batch processing of entire datasets.
 """
 
 import sys
@@ -20,13 +32,13 @@ import os
 import argparse        
 from tqdm import tqdm
 import geopandas as gpd
-from shapely.geometry import box,MultiPoint
+from shapely.geometry import box, MultiPoint
 from vgrid.conversion.dggs2geo.h32geo import h32geo
 import h3
 from vgrid.utils.geometry import (
     geodesic_buffer,
     check_predicate,
-    shortest_point_distance,    
+    shortest_point_distance,
     geodesic_dggs_to_geoseries    
 )
 from vgrid.utils.io import process_input_data_vector, convert_to_output_format, DGGS_TYPES
@@ -34,7 +46,6 @@ from vgrid.utils.io import validate_h3_resolution
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 min_res= DGGS_TYPES["h3"]["min_res"]
 max_res = DGGS_TYPES["h3"]["max_res"]   
-default_res = DGGS_TYPES["h3"]["default_res"]   
 
 # Function to generate grid for Point
 # --- Replace geojson feature output with geoseries dict output ---
@@ -53,14 +64,14 @@ def point2h3(
     Args:
         feature (shapely.geometry.Point or shapely.geometry.MultiPoint): Point geometry to convert
         resolution (int): H3 resolution [0..15]
-        feature_properties (dict, optional): Properties to add to the H3 features
+        feature_properties (dict, optional): Properties to include in output features
         predicate (str, optional): Spatial predicate to apply (not used for points)
         compact (bool, optional): Enable H3 compact mode (not used for points)
-        topology (bool, optional): Enable H3 topology preserving mode (handled by geodataframe2h3)
-        include_properties (bool, optional): If False, do not include original feature properties
+        topology (bool, optional): Enable topology preserving mode (handled by geodataframe2h3)
+        include_properties (bool, optional): Whether to include properties in output
 
     Returns:
-        list: List of dictionaries representing H3 grid cells containing the point(s)
+        list: List of dictionaries representing H3 cells containing the point(s)
 
     Example:
         >>> from shapely.geometry import Point
@@ -69,11 +80,10 @@ def point2h3(
         >>> len(cells)
         1
     """
-    # If topology preservation is enabled, calculate appropriate resolution
    
     h3_rows = []
     if feature.geom_type in ("Point"):
-        points = [feature]
+        points = [feature]          
     elif feature.geom_type in ("MultiPoint"):
         points = list(feature.geoms)
     else:
@@ -105,7 +115,6 @@ def polyline2h3(
     compact=False,
     topology=False,
     include_properties=True,
-    all_polylines=None,  # New parameter for topology preservation
 ):
     """
     Convert a polyline geometry to H3 grid cells.
@@ -113,15 +122,14 @@ def polyline2h3(
     Args:
         feature (shapely.geometry.LineString or shapely.geometry.MultiLineString): Polyline geometry to convert
         resolution (int): H3 resolution [0..15]
-        feature_properties (dict, optional): Properties to add to the H3 features
+        feature_properties (dict, optional): Properties to include in output features
         predicate (str, optional): Spatial predicate to apply (not used for polylines)
         compact (bool, optional): Enable H3 compact mode (not used for polylines)
-        topology (bool, optional): Enable H3 topology preserving mode (handled by geodataframe2h3)
-        include_properties (bool, optional): If False, do not include original feature properties
-        all_polylines (list, optional): List of all polylines for topology preservation (not used in this function)
+        topology (bool, optional): Enable topology preserving mode (handled by geodataframe2h3)
+        include_properties (bool, optional): Whether to include properties in output
 
     Returns:
-        list: List of dictionaries representing H3 grid cells intersecting the polyline
+        list: List of dictionaries representing H3 cells intersecting the polyline
 
     Example:
         >>> from shapely.geometry import LineString
@@ -173,7 +181,6 @@ def polygon2h3(
     compact=False,
     topology=False,
     include_properties=True,
-    all_polygons=None,  # New parameter for topology preservation
 ):
     """
     Convert a polygon geometry to H3 grid cells.
@@ -181,15 +188,14 @@ def polygon2h3(
     Args:
         feature (shapely.geometry.Polygon or shapely.geometry.MultiPolygon): Polygon geometry to convert
         resolution (int): H3 resolution [0..15]
-        feature_properties (dict, optional): Properties to add to the H3 features
+        feature_properties (dict, optional): Properties to include in output features
         predicate (str, optional): Spatial predicate to apply ('intersect', 'within', 'centroid_within', 'largest_overlap')
         compact (bool, optional): Enable H3 compact mode to reduce cell count
-        topology (bool, optional): Enable H3 topology preserving mode (handled by geodataframe2h3)
-        include_properties (bool, optional): If False, do not include original feature properties
-        all_polygons (list, optional): List of all polygons for topology preservation (not used in this function)
+        topology (bool, optional): Enable topology preserving mode (handled by geodataframe2h3)
+        include_properties (bool, optional): Whether to include properties in output
 
     Returns:
-        list: List of dictionaries representing H3 grid cells based on predicate
+        list: List of dictionaries representing H3 cells based on predicate
 
     Example:
         >>> from shapely.geometry import Polygon
@@ -251,7 +257,7 @@ def geodataframe2h3(
         predicate (str, optional): Spatial predicate to apply for polygons ('intersect', 'within', 'centroid_within', 'largest_overlap')
         compact (bool, optional): Enable H3 compact mode for polygons
         topology (bool, optional): Enable topology preserving mode to ensure disjoint features have disjoint H3 cells
-        include_properties (bool, optional): If False, do not include original feature properties
+        include_properties (bool, optional): Whether to include properties in output
 
     Returns:
         geopandas.GeoDataFrame: GeoDataFrame with H3 grid cells
@@ -266,16 +272,10 @@ def geodataframe2h3(
         >>> result = geodataframe2h3(gdf, 10)
         >>> len(result) > 0
         True
-    """
-    # Validate resolution parameter
-    if not topology and resolution is None:
-        raise ValueError("resolution parameter is required when topology=False")
-    
-    if resolution is not None:
-        resolution = validate_h3_resolution(resolution)    
-    
+    """   
     # Process topology for points and multipoints if enabled
-    if topology and resolution is None:
+    if topology:
+        estimated_resolution = resolution
         # Collect all points for topology preservation
         points_list = []
         for _, row in gdf.iterrows():
@@ -293,20 +293,21 @@ def geodataframe2h3(
             # Calculate the shortest distance between all points
             shortest_distance = shortest_point_distance(all_points)
             
-            # Find resolution where h3 cell size is smaller than shortest distance
-            # This ensures disjoint points have disjoint h3 cells
+            # Find resolution where H3 cell size is smaller than shortest distance
+            # This ensures disjoint points have disjoint H3 cells
             if shortest_distance > 0:
                 for res in range(min_res, max_res+1):
-                    avg_edge_length = h3.average_hexagon_edge_length(res=res, unit="m")
+                    avg_edge_length = h3.average_hexagon_edge_length(res, unit="m")
                     # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
                     cell_diameter = avg_edge_length * 2
                     if cell_diameter < shortest_distance:
-                        resolution = res
-                        break 
+                        estimated_resolution = res
+                        break
+
+        resolution = estimated_resolution
+   
+    resolution = validate_h3_resolution(resolution)
         
-        if resolution is None:
-            resolution = default_res
-    
     h3_rows = []
     
     for _, row in tqdm(gdf.iterrows(), desc="Processing features", total=len(gdf)):
@@ -380,7 +381,7 @@ def vector2h3(
         compact (bool, optional): Enable H3 compact mode for polygons
         topology (bool, optional): Enable topology preserving mode to ensure disjoint features have disjoint H3 cells
         output_format (str, optional): Output format ('gpd', 'geojson', 'csv', 'shapefile', 'gpkg', 'parquet', 'geoparquet')
-        include_properties (bool, optional): If False, do not include original feature properties
+        include_properties (bool, optional): Whether to include properties in output
         **kwargs: Additional arguments passed to process_input_data_vector
 
     Returns:
@@ -403,15 +404,14 @@ def vector2h3(
     gdf = process_input_data_vector(vector_data, **kwargs)
     result = geodataframe2h3(
         gdf, resolution, predicate, compact, topology, include_properties
-    )
-    
+    )        
     output_name = None
     if output_format in OUTPUT_FORMATS:
-        if isinstance(vector_data, str):
+        if isinstance(vector_data, str):    
             base = os.path.splitext(os.path.basename(vector_data))[0]
-            output_name = f"{base}2h3"
+            output_name = f"{base}2h3"           
         else:
-            output_name = f"h3"
+            output_name = f"h3"           
     return convert_to_output_format(result, output_format, output_name)
 
 
@@ -429,12 +429,13 @@ def vector2h3_cli():
     """
     parser = argparse.ArgumentParser(description="Convert vector data to H3 grid cells")
     parser.add_argument("-i", "--input", help="Input file path, URL")
+
     parser.add_argument(
         "-r",
         "--resolution",
         type=int,
         choices=range(min_res, max_res+1),
-        help=f"H3 resolution [{min_res}..{max_res}] (0=coarsest, {max_res}=finest)",    
+        help=f"H3 resolution [{min_res}..{max_res}]. Required when topology=False, auto-calculated when topology=True",
     )
     parser.add_argument(
         "-p",
@@ -449,8 +450,7 @@ def vector2h3_cli():
         help="Enable H3 compact mode for polygons",
     )
     parser.add_argument(
-        "-t", "--topology", action="store_true", 
-        help="Enable topology preserving mode ensuring disjoint features have disjoint H3 cells by automatically calculating appropriate resolution."
+        "-t", "--topology", action="store_true", help="Enable topology preserving mode"
     )
     parser.add_argument(
         "-np",
@@ -463,17 +463,12 @@ def vector2h3_cli():
         "-f",
         "--output_format",
         type=str,
-        choices=OUTPUT_FORMATS,           
-        help="Output format (default: gpd).",       
+        choices=OUTPUT_FORMATS,
         default="gpd",
+        help="Output format (default: gpd).",       
     )
-    # No custom output path; files are saved in current directory with predefined names
-
     args = parser.parse_args()
-
-    # Validate resolution if provided
-    args.resolution = validate_h3_resolution(args.resolution)   
-
+    
     try:
         result = vector2h3(
             vector_data=args.input,
@@ -484,10 +479,9 @@ def vector2h3_cli():
             output_format=args.output_format,
             include_properties=args.include_properties,
         )
-
         if args.output_format in STRUCTURED_FORMATS:
             print(result)
-
+        # For file outputs, the utility prints the saved path
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)
         sys.exit(1)

@@ -6,11 +6,6 @@ This module provides functionality to convert DGGRID cell IDs to geographic coor
 and various geometric representations. DGGRID is a Discrete Global Grid System
 implementation that supports multiple DGGS types.
 
-The module includes functions to:
-- Convert DGGRID cell IDs to Shapely Polygon objects
-- Convert DGGRID cell IDs to GeoJSON FeatureCollection format
-- Provide command-line interfaces for both conversion types
-
 Key Functions:
     dggrid2geo: Convert DGGRID cell IDs to Shapely Polygons
     dggrid2geojson: Convert DGGRID cell IDs to GeoJSON FeatureCollection

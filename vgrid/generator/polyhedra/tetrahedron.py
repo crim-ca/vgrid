@@ -1,6 +1,11 @@
 """
-Tetrahedron Grid Generator Module.
-This module provides functionality to generate tetrahedron faces for polyhedral projections.
+Tetrahedron Grid Generator Module
+
+Generates Tetrahedron DGGS grids with automatic cell generation and validation for tetrahedral polyhedron representation.
+
+Key Functions:
+- tetrahedron(): Main grid generation function for tetrahedral polyhedron
+- tetrahedron_cli(): Command-line interface for grid generation
 """
 
 import argparse

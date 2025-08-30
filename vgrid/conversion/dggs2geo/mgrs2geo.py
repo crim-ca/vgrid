@@ -5,7 +5,7 @@ This module provides functions to convert MGRS (Military Grid Reference System)
 cell IDs to Shapely geometry objects and GeoJSON features. MGRS is a grid system
 used by the military for geographic coordinate reference.
 
-Functions:
+Key Functions:
     mgrs2geo: Convert MGRS IDs to Shapely Polygon objects
     mgrs2geojson: Convert MGRS IDs to GeoJSON FeatureCollection
     mgrs2geo_cli: Command-line interface for mgrs2geo

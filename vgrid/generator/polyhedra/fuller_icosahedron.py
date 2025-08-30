@@ -1,6 +1,11 @@
 """
-Fuller Icosahedron Grid Generator Module.
-This module provides functionality to generate Fuller icosahedron faces for polyhedral projections.
+Fuller Icosahedron Grid Generator Module
+
+Generates Fuller Icosahedron DGGS grids with automatic cell generation and validation for fuller icosahedral polyhedron representation.
+
+Key Functions:
+- fuller_icosahedron(): Main grid generation function for fuller icosahedral polyhedron
+- fuller_icosahedron_cli(): Command-line interface for grid generation
 """
 
 import argparse

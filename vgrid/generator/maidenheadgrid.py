@@ -1,9 +1,19 @@
 """
-Maidenhead DGGS Grid Generator Module
+Maidenhead Grid Generator Module
+
+Generates Maidenhead DGGS grids for specified resolutions with automatic cell generation and validation using amateur radio grid square system.
+
+Key Functions:
+- maidenhead_grid(): Main grid generation function for whole world
+- maidenhead_grid_within_bbox(): Grid generation within bounding box
+- maidenheadgrid(): User-facing function with multiple output formats
+- maidenheadgrid_cli(): Command-line interface for grid generation
+
 Reference:
     https://github.com/ha8tks/Leaflet.Maidenhead
     https://ha8tks.github.io/Leaflet.Maidenhead/examples/
     https://www.sotamaps.org/
+
 """
 
 import json

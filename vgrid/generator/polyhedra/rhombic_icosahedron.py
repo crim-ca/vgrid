@@ -1,6 +1,11 @@
 """
-Rhombic Icosahedron Grid Generator Module.
-This module provides functionality to generate rhombic icosahedron faces for polyhedral projections.
+Rhombic Icosahedron Grid Generator Module
+
+Generates Rhombic Icosahedron DGGS grids with automatic cell generation and validation for rhombic icosahedral polyhedron representation using DGGAL library.
+
+Key Functions:
+- rhombic_icosahedron(): Main grid generation function for rhombic icosahedral polyhedron
+- rhombic_icosahedron_cli(): Command-line interface for grid generation
 """
 
 import argparse

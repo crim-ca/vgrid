@@ -1,3 +1,14 @@
+"""
+Raster to DGGAL DGGS Conversion Module
+
+Converts raster data to DGGAL (Discrete Global Grids with Adaptive Localization) DGGS format with automatic resolution determination and multi-band support.
+
+Key Functions:
+- raster2dggal(): Main conversion function with multiple output formats
+- get_nearest_dggal_resolution(): Automatically determines optimal DGGAL resolution
+- raster2dggal_cli(): Command-line interface for conversion process
+"""
+
 import os
 import argparse
 from tqdm import tqdm       

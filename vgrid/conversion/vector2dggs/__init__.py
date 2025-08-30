@@ -14,7 +14,6 @@ from .vector2ease import vector2ease
 from .vector2qtm import vector2qtm
 from .vector2olc import vector2olc
 from .vector2geohash import vector2geohash
-from .vector2mgrs import vector2mgrs
 from .vector2tilecode import vector2tilecode
 from .vector2quadkey import vector2quadkey
 from .vector2dggal import vector2dggal
@@ -23,6 +22,6 @@ from .vector2dggrid import vector2dggrid
 __all__ = [
     'vector2h3', 'vector2s2', 'vector2rhealpix', 'vector2isea4t', 'vector2isea3h',
     'vector2ease', 'vector2qtm', 'vector2olc', 'vector2geohash',
-    'vector2mgrs', 'vector2tilecode', 'vector2quadkey',
+    'vector2tilecode', 'vector2quadkey',
     'vector2dggal', 'vector2dggrid'
 ]

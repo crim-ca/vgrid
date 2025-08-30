@@ -1,3 +1,14 @@
+"""
+rHEALPix Grid Binning Module
+
+Bins point data into rHEALPix grid cells and computes various statistics using hierarchical equal-area grid system for consistent spatial analysis.
+
+Key Functions:
+- rhealpix_bin(): Core binning function with spatial joins and aggregation
+- rhealpixbin(): Main user-facing function with multiple input/output formats
+- rhealpixbin_cli(): Command-line interface for binning functionality
+"""
+
 import argparse
 import geopandas as gpd
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format

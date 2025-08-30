@@ -14,7 +14,8 @@ from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 min_res = DGGS_TYPES["georef"]["min_res"]
 max_res = DGGS_TYPES["georef"]["max_res"]
-def georef_metrics(res: int, unit: str = "m"):
+
+def georef_metrics(res: int, unit: str = "km"):
     """
     Calculate metrics for GEOREF DGGS cells.
     
@@ -28,10 +29,7 @@ def georef_metrics(res: int, unit: str = "m"):
     # normalize and validate unit
     unit = unit.strip().lower()
     if unit not in {"m", "km"}:
-        raise ValueError("unit must be one of {'m','km'}")
-    
-    if res < 0:
-        raise ValueError("Resolution must be >= 0")
+        raise ValueError("unit must be one of {'m','km'}")  
 
     # Compute grid size in degrees per your formula
     grid_size_deg = GEOREF_RESOLUTION_DEGREES.get(res)
@@ -53,7 +51,7 @@ def georef_metrics(res: int, unit: str = "m"):
     return num_cells, avg_edge_len, avg_cell_area, cls
 
 
-def georefstats(unit: str = "m"):
+def georefstats(unit: str = "km"):
     """
     Generate statistics for GEOREF DGGS cells.
     
@@ -102,7 +100,7 @@ def georefstats(unit: str = "m"):
     return df
 
 
-def georefstats_cli(unit: str = "m"):
+def georefstats_cli(unit: str = "km"):
     """
     Command-line interface for generating GEOREF DGGS statistics.
 
@@ -110,7 +108,7 @@ def georefstats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="km")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit

@@ -15,7 +15,7 @@ from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scal
 min_res = DGGS_TYPES["isea3h"]["min_res"]
 max_res = DGGS_TYPES["isea3h"]["max_res"]
 
-def isea3h_metrics(res, unit: str = "m"):         
+def isea3h_metrics(res, unit: str = "km"):                   # length unit is km, area unit is km2
     """
     Calculate metrics for ISEA3H DGGS cells at a given resolution.
     
@@ -47,7 +47,7 @@ def isea3h_metrics(res, unit: str = "m"):
     return num_cells, avg_edge_len, avg_cell_area, cls
 
 
-def isea3hstats(unit: str = "m"):
+def isea3hstats(unit: str = "km"):                   # length unit is km, area unit is km2
     """
     Generate statistics for ISEA3H DGGS cells.
     
@@ -73,7 +73,7 @@ def isea3hstats(unit: str = "m"):
     avg_cell_areas = []
     cls_list = []
     for res in range(min_res, max_res + 1):
-        num_cells, avg_edge_len, avg_cell_area, cls = isea3h_metrics(res, unit=unit)
+        num_cells, avg_edge_len, avg_cell_area, cls = isea3h_metrics(res, unit=unit)       # length unit is km, area unit is km2
         resolutions.append(res)
         num_cells_list.append(num_cells)
         avg_edge_lens.append(avg_edge_len)
@@ -104,7 +104,7 @@ def isea3hstats_cli():
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="km")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit

@@ -1,5 +1,30 @@
 """
-Vector to EASE DGGS Grid Conversion Module
+EASE Grid Conversion Module
+
+This module provides comprehensive functionality for converting vector geometries to EASE (Equal-Area Scalable Earth) grid cells.
+EASE is a hierarchical geospatial indexing system that divides the Earth's surface into equal-area cells of
+varying resolutions, from 0 (coarsest) to 6 (finest).
+
+Key Features:
+- Convert points, lines, and polygons to EASE grid cells
+- Support for multiple input formats (files, URLs, DataFrames, GeoDataFrames, GeoJSON)
+- Multiple spatial predicates for polygon conversion ('intersect', 'within', 'centroid_within', 'largest_overlap')
+- Topology preservation mode to ensure disjoint features have disjoint EASE cells
+- EASE compact mode to reduce cell count for polygons
+- Multiple output formats (GeoJSON, GPKG, Parquet, CSV, Shapefile)
+- Command-line interface for batch processing
+- Automatic resolution calculation for topology preservation mode
+
+Functions:
+- point2ease: Convert point geometries to EASE cells
+- polyline2ease: Convert line geometries to EASE cells
+- polygon2ease: Convert polygon geometries to EASE cells with spatial predicates
+- geodataframe2ease: Convert GeoDataFrame to EASE cells with topology support
+- vector2ease: Main function for converting various input formats to EASE cells
+- vector2ease_cli: Command-line interface for batch processing
+
+The module uses the EASE-DGGS library for hierarchical equal-area geospatial indexing and supports
+both individual geometry conversion and batch processing of entire datasets.
 """
 
 import sys
@@ -23,7 +48,6 @@ from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 
 min_res = DGGS_TYPES["ease"]["min_res"]         
 max_res = DGGS_TYPES["ease"]["max_res"]     
-default_res = DGGS_TYPES["ease"]["default_res"] 
 
 def point2ease(
     feature,
@@ -216,15 +240,10 @@ def geodataframe2ease(
     Returns:
         geopandas.GeoDataFrame: GeoDataFrame with EASE grid cells
     """
-    # Validate resolution parameter
-    if not topology and resolution is None:
-        raise ValueError("resolution parameter is required when topology=False")
-    
-    if resolution is not None:
-        resolution = validate_ease_resolution(resolution)    
-    
+  
     # Process topology for points and multipoints if enabled
-    if topology and resolution is None:
+    if topology:
+        estimated_resolution = resolution
         # Collect all points for topology preservation
         points_list = []
         for _, row in gdf.iterrows():
@@ -251,12 +270,13 @@ def geodataframe2ease(
                         # Use a factor to ensure sufficient separation (cell diagonal is ~1.4x cell width)
                         cell_diagonal = cell_width * 1.4
                         if cell_diagonal < shortest_distance:
-                            resolution = res
+                            estimated_resolution = res
                             break
                         
-        if resolution is None:
-                resolution = default_res
-    
+        resolution = estimated_resolution
+        
+    resolution = validate_ease_resolution(resolution)
+        
     ease_rows = []
     
     for _, row in tqdm(gdf.iterrows(), desc="Processing features", total=len(gdf)):

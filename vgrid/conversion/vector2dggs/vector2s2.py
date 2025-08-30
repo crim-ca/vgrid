@@ -21,22 +21,20 @@ import argparse
 import math
 from tqdm import tqdm
 import geopandas as gpd
-from shapely.geometry import MultiPoint, MultiLineString, MultiPolygon
+from shapely.geometry import MultiPoint
 from vgrid.dggs import s2
 from vgrid.utils.geometry import s2_cell_to_polygon
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
 from vgrid.utils.geometry import (
     check_predicate,
-    shortest_point_distance,
-    shortest_polyline_distance,
-    shortest_polygon_distance
+    shortest_point_distance
 )
 from vgrid.stats.s2stats import s2_metrics  
 from vgrid.utils.io import validate_s2_resolution, process_input_data_vector, convert_to_output_format  
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.utils.io import DGGS_TYPES   
 min_res= DGGS_TYPES["s2"]["min_res"]
-max_res = DGGS_TYPES["s2"]["max_res"]   
+max_res = DGGS_TYPES["s2"]["max_res"]           
 
 def point2s2(
     feature,
@@ -272,16 +270,10 @@ def geodataframe2s2(
         >>> result = geodataframe2s2(gdf, 10)
         >>> len(result) > 0
         True
-    """
-    # Validate resolution parameter
-    if not topology and resolution is None:
-        raise ValueError("resolution parameter is required when topology=False")
-    
-    if resolution is not None:
-        resolution = validate_s2_resolution(resolution)    
-    
+    """   
     # Process topology for points and multipoints if enabled
     if topology:
+        estimated_resolution = resolution
         # Collect all points for topology preservation
         points_list = []
         for _, row in gdf.iterrows():
@@ -307,9 +299,13 @@ def geodataframe2s2(
                     # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
                     cell_diameter = avg_edge_length * math.sqrt(2) * 2
                     if cell_diameter < shortest_distance:
-                        resolution = res
+                        estimated_resolution = res
                         break     
+                        
+        resolution = estimated_resolution
     
+    resolution = validate_s2_resolution(resolution)
+        
     s2_rows = []
     
     for _, row in tqdm(gdf.iterrows(), desc="Processing features", total=len(gdf)):

@@ -1,4 +1,17 @@
+"""
+EASE-DGGS to Geographic Coordinate Conversion Module
 
+This module provides functionality to convert EASE-DGGS (Equal-Area Scalable Earth 
+Grid) cell IDs to geographic coordinates and various geometric representations. 
+EASE-DGGS is a hierarchical grid system designed for equal-area projections.
+
+Key Functions:
+    ease2geo: Convert EASE-DGGS cell IDs to Shapely Polygons
+    ease2geojson: Convert EASE-DGGS cell IDs to GeoJSON FeatureCollection
+    ease2geo_cli: Command-line interface for polygon conversion
+    ease2geojson_cli: Command-line interface for GeoJSON conversion
+
+"""
 
 import json
 import argparse

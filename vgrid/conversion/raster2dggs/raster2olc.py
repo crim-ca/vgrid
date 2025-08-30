@@ -1,3 +1,14 @@
+"""
+Raster to OLC DGGS Conversion Module
+
+Converts raster data to OLC (Open Location Code) DGGS format with automatic resolution determination and multi-band support.
+
+Key Functions:
+- raster2olc(): Main conversion function with multiple output formats
+- get_nearest_olc_resolution(): Automatically determines optimal OLC resolution
+- raster2olc_cli(): Command-line interface for conversion process
+"""
+
 import os
 import argparse
 from tqdm import tqdm

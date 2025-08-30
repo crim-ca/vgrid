@@ -1,5 +1,13 @@
 """
-EASE DGGS Grid Generator Module
+EASE Grid Generator Module
+
+Generates EASE (Equal-Area Scalable Earth) DGGS grids for specified resolutions with automatic cell generation and validation using equal-area projection system.
+
+Key Functions:
+- ease_grid(): Main grid generation function for whole world
+- ease_grid_within_bbox(): Grid generation within bounding box
+- easegrid(): User-facing function with multiple output formats
+- easegrid_cli(): Command-line interface for grid generation
 """
 import argparse
 import json

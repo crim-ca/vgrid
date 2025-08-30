@@ -1,21 +1,12 @@
 """
-Raster to QTM DGGS conversion module.
+Raster to QTM DGGS Conversion Module
 
-This module provides functionality to convert raster data to QTM (Quaternary Triangular Mesh)
-DGGS. It includes automatic resolution detection based on
-raster cell size and supports both GeoJSON and CSV output formats.
+Converts raster data to QTM (Quaternary Triangular Mesh) DGGS format with automatic resolution determination and multi-band support.
 
-The module can:
-- Automatically determine the optimal QTM resolution based on raster cell size
-- Convert raster data to QTM hexagons with band values preserved
-- Output results in GeoJSON or CSV output_format
-- Handle multi-band raster data
-- Provide both programmatic API and command-line interface
-
-Functions:
-    get_nearest_qtm_resolution: Determine optimal QTM resolution for a raster
-    raster2qtm: Convert raster data to QTM DGGS output_format
-    raster2qtm_cli: Command-line interface for raster conversion
+Key Functions:
+- raster2qtm(): Main conversion function with multiple output formats
+- get_nearest_qtm_resolution(): Automatically determines optimal QTM resolution
+- raster2qtm_cli(): Command-line interface for conversion process
 """
 
 import os

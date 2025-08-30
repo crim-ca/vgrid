@@ -1,3 +1,14 @@
+"""
+QTM Grid Binning Module
+
+Bins point data into QTM (Quaternary Triangular Mesh) grid cells and computes various statistics using hierarchical triangular grid system.
+
+Key Functions:
+- qtm_bin(): Core binning function with spatial joins and aggregation
+- qtmbin(): Main user-facing function with multiple input/output formats
+- qtmbin_cli(): Command-line interface for binning functionality
+"""
+
 import argparse
 import geopandas as gpd
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format, validate_qtm_resolution

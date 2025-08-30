@@ -1,3 +1,14 @@
+"""
+DGGAL Grid Binning Module
+
+Bins point data into DGGAL (Discrete Global Grids with Adaptive Localization) cells and computes various statistics for multiple grid types including ISEA3H, ISEA9R, IVEA3H, IVEA9R, RTEA3H, RTEA9R, and rHEALPix.
+
+Key Functions:
+- dggal_bin(): Core binning function with spatial joins and aggregation
+- dggalbin(): Main user-facing function with multiple input/output formats
+- dggalbin_cli(): Command-line interface for binning functionality
+"""
+
 import os
 import argparse
 import geopandas as gpd

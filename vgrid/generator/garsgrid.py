@@ -1,5 +1,13 @@
 """
-GARS DGGS Grid Generator Module
+GARS Grid Generator Module
+
+Generates GARS (Global Area Reference System) DGGS grids for specified resolutions with automatic cell generation and validation using military grid reference system.
+
+Key Functions:
+- gars_grid(): Main grid generation function for whole world
+- gars_grid_within_bbox(): Grid generation within bounding box
+- garsgrid(): User-facing function with multiple output formats
+- garsgrid_cli(): Command-line interface for grid generation
 """
 
 import json

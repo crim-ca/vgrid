@@ -17,7 +17,7 @@ from vgrid.generator.h3grid import h3grid
 min_res = DGGS_TYPES["h3"]["min_res"]
 max_res = DGGS_TYPES["h3"]["max_res"]           
 
-def h3_metrics(res, unit: str = "m"):           
+def h3_metrics(res, unit: str = "km"):                  
     """
     Return comprehensive metrics for a resolution including number of cells, 
     average edge length, average area, and area extrema analysis.
@@ -80,7 +80,7 @@ def h3_metrics(res, unit: str = "m"):
         'cls': cls
     }
 
-def h3stats(unit: str = "m"):
+def h3stats(unit: str = "km"):      
     """
     Generate comprehensive statistics for H3 DGGS cells.
     
@@ -117,7 +117,7 @@ def h3stats(unit: str = "m"):
     cls_list = []
     for res in range(min_res, max_res + 1):
         # Get comprehensive metrics
-        metrics_data = h3_metrics(res, unit=unit)
+        metrics_data = h3_metrics(res, unit=unit)       # length unit is km, area unit is km2
         
         resolutions.append(res)
         num_cells_list.append(metrics_data['number_of_cells'])
@@ -156,7 +156,7 @@ def h3stats_cli():
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="km")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
