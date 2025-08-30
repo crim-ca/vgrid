@@ -12,7 +12,8 @@ from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scal
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
-
+min_res = DGGS_TYPES["georef"]["min_res"]
+max_res = DGGS_TYPES["georef"]["max_res"]
 def georef_metrics(res: int, unit: str = "m"):
     """
     Calculate metrics for GEOREF DGGS cells.
@@ -71,9 +72,7 @@ def georefstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
     
-    min_res, max_res = DGGS_TYPES["georef"]  
-    
-    # Initialize lists to store data
+   # Initialize lists to store data
     resolutions = []
     num_cells_list = []
     avg_edge_lens = []
@@ -111,7 +110,7 @@ def georefstats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
@@ -120,7 +119,7 @@ def georefstats_cli(unit: str = "m"):
     df = georefstats(unit=unit)
     
     # Display the DataFrame
-    print(df.to_string(index=False))
+    print(df)    
 
 
 def georefinspect(res):

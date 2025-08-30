@@ -50,6 +50,8 @@ import os
 from pyproj import datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
+min_res = DGGS_TYPES["h3"]["min_res"]
+max_res = DGGS_TYPES["h3"]["max_res"]
 
 def get_nearest_h3_resolution(raster_path):
     with rasterio.open(raster_path) as src:
@@ -72,7 +74,6 @@ def get_nearest_h3_resolution(raster_path):
    
     min_diff = float("inf")
     # Check resolutions from 0 to 15
-    min_res, max_res = DGGS_TYPES['h3']
     nearest_resolution = min_res
 
     for res in range(min_res, max_res + 1):
@@ -174,7 +175,7 @@ def raster2h3_cli():
         type=int,
         required=False,
         default=None,
-        help="Resolution [0..15]",
+        help=f"H3 resolution [{min_res}..{max_res}]",
     )
 
     parser.add_argument(

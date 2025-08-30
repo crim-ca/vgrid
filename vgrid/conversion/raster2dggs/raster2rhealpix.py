@@ -36,6 +36,8 @@ os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
 E = WGS84_ELLIPSOID
 rhealpix_dggs = RHEALPixDGGS(ellipsoid=E, north_square=1, south_square=3, N_side=3)
+min_res = DGGS_TYPES["rhealpix"]["min_res"]
+max_res = DGGS_TYPES["rhealpix"]["max_res"]
 
 def get_nearest_rhealpix_resolution(raster_path):
     """
@@ -60,8 +62,8 @@ def get_nearest_rhealpix_resolution(raster_path):
             cell_size = pixel_width_m * pixel_height_m
 
     min_diff = float("inf")
-    min_res, max_res = DGGS_TYPES["rhealpix"]
     nearest_resolution = min_res
+    
     for res in range(min_res, max_res + 1):
         _, _, avg_area, _ = rhealpix_metrics(res)
         if avg_area < MIN_CELL_AREA:
@@ -84,7 +86,8 @@ def raster2rhealpix(raster_path, resolution=None, output_format="gpd"):
         print(f"Cell size: {cell_size} m2")
         print(f"Nearest rHEALPix resolution determined: {resolution}")
     else:
-        resolution = validate_rhealpix_resolution(resolution)   
+        resolution = validate_rhealpix_resolution(resolution)
+     
     # Open the raster file to get metadata and data
     with rasterio.open(raster_path) as src:
         raster_data = src.read()  # Read all bands
@@ -154,7 +157,7 @@ def raster2rhealpix_cli():
         type=int,
         required=False,
         default=None,
-        help="Resolution [0..15]",
+        help=f"rHEALPix resolution [{min_res}..{max_res}]. Required when topology=False, auto-calculated when topology=True",
     )
     parser.add_argument(
         "-f",

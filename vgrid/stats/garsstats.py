@@ -13,7 +13,8 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 from vgrid.utils.io import gars_num_cells   
-
+min_res = DGGS_TYPES["gars"]["min_res"]
+max_res = DGGS_TYPES["gars"]["max_res"]
 
 def gars_metrics(res, unit: str = "m"):
     """
@@ -65,8 +66,6 @@ def garsstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
     
-    min_res, max_res = DGGS_TYPES["gars"]  
-    
     # Initialize lists to store data
     resolutions = []
     num_cells_list = []
@@ -97,7 +96,7 @@ def garsstats(unit: str = "m"):
     return df
 
 
-def garsstats_cli(unit: str = "m"):
+def garsstats_cli():
     """
     Command-line interface for generating GARS DGGS statistics.
 
@@ -105,7 +104,7 @@ def garsstats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")          
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
@@ -114,7 +113,7 @@ def garsstats_cli(unit: str = "m"):
     df = garsstats(unit=unit)
     
     # Display the DataFrame
-    print(df.to_string(index=False))
+    print(df)    
 
 
 def garsinspect(res):

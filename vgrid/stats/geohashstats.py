@@ -8,10 +8,13 @@ import argparse
 import geopandas as gpd
 from vgrid.utils.constants import AUTHALIC_AREA, DGGS_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD 
 from vgrid.generator.geohashgrid import geohashgrid
-from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scale       
+from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scale           
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
+
+min_res = DGGS_TYPES["geohash"]["min_res"]
+max_res = DGGS_TYPES["geohash"]["max_res"]
 
 def geohash_metrics(res, unit: str = "m"):  
     """
@@ -62,8 +65,7 @@ def geohashstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
     
-    min_res, max_res = DGGS_TYPES["geohash"]  
-    
+   
     # Initialize lists to store data
     resolutions = []
     num_cells_list = []
@@ -94,7 +96,7 @@ def geohashstats(unit: str = "m"):
     return df
 
 
-def geohashstats_cli(unit: str = "m"):
+def geohashstats_cli():
     """
     Command-line interface for generating Geohash DGGS statistics.
 
@@ -102,7 +104,7 @@ def geohashstats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
@@ -111,7 +113,7 @@ def geohashstats_cli(unit: str = "m"):
     df = geohashstats(unit=unit)
     
     # Display the DataFrame
-    print(df.to_string(index=False))
+    print(df)    
 
 
 def geohashinspect(res):

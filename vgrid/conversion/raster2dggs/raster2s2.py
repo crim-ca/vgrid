@@ -14,7 +14,8 @@ from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES
 import geopandas as gpd
 from pyproj import datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
-
+min_res = DGGS_TYPES["s2"]["min_res"]
+max_res = DGGS_TYPES["s2"]["max_res"]
 
 def get_nearest_s2_resolution(raster_path): 
     with rasterio.open(raster_path) as src:
@@ -37,7 +38,6 @@ def get_nearest_s2_resolution(raster_path):
 
     min_diff = float("inf")
     # Check resolutions from 0 to 15
-    min_res, max_res = DGGS_TYPES['s2']
     nearest_resolution = min_res
 
     for res in range(min_res, max_res + 1):
@@ -133,7 +133,7 @@ def raster2s2_cli():
         type=int,
         required=False,
         default=None,
-        help="Resolution [0..24]",
+        help=f"S2 resolution [{min_res}..{max_res}]",
     )
 
     parser.add_argument(

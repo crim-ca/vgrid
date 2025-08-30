@@ -13,8 +13,10 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 from vgrid.utils.constants import DGGS_TYPES, VMIN_PEN, VMAX_PEN, VCENTER_PEN
+min_res = DGGS_TYPES["a5"]["min_res"]
+max_res = DGGS_TYPES["a5"]["max_res"]
 
-def a5_metrics(res, unit: str = "m"):
+def a5_metrics(res, unit: str = "m"):            
     """
     Calculate metrics for A5 DGGS cells at a given resolution.
     
@@ -41,11 +43,13 @@ def a5_metrics(res, unit: str = "m"):
     if unit == "km":
         avg_edge_len = avg_edge_len / 1000.0
         avg_cell_area = avg_cell_area / (1000.0 ** 2)
+    
     cls = characteristic_length_scale(avg_cell_area, unit=unit)
-    return num_cells, avg_edge_len,avg_cell_area,cls
+    
+    return num_cells,avg_edge_len,avg_cell_area,cls
 
 
-def a5stats(unit: str = "m"):
+def a5stats(unit: str = "m"):       
     """
     Generate statistics for A5 DGGS cells.
     
@@ -66,7 +70,6 @@ def a5stats(unit: str = "m"):
         raise ValueError("unit must be one of {'m','km'}")
 
     # Derive bounds from central constants registry
-    min_res, max_res = DGGS_TYPES["a5"]
     
     # Initialize lists to store data
     resolutions = []
@@ -100,7 +103,7 @@ def a5stats(unit: str = "m"):
     return df
 
 
-def a5stats_cli(unit: str = "m"):
+def a5stats_cli():
     """
     Command-line interface for generating A5 DGGS statistics.
 
@@ -108,7 +111,7 @@ def a5stats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit

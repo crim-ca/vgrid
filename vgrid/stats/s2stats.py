@@ -10,9 +10,10 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 from vgrid.utils.constants import AUTHALIC_AREA, DGGS_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD 
-from vgrid.generator.s2grid import s2grid
+from vgrid.generator.s2grid import s2grid   
 from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scale
-    
+min_res = DGGS_TYPES["s2"]["min_res"]
+max_res = DGGS_TYPES["s2"]["max_res"]
 
 def s2_metrics(res, unit: str = "m"):
     """
@@ -62,7 +63,6 @@ def s2stats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res, max_res = DGGS_TYPES["s2"]   
     
     # Initialize lists to store data
     resolutions = []
@@ -94,7 +94,7 @@ def s2stats(unit: str = "m"):
     return df
 
 
-def s2stats_cli(unit: str = "m"):
+def s2stats_cli():
     """
     Command-line interface for generating S2 DGGS statistics.
 
@@ -102,7 +102,7 @@ def s2stats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
@@ -111,7 +111,7 @@ def s2stats_cli(unit: str = "m"):
     df = s2stats(unit=unit)
     
     # Display the DataFrame
-    print(df.to_string(index=False))
+    print(df)
 
 
 def s2inspect(res):

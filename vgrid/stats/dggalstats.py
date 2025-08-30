@@ -99,7 +99,7 @@ def dggalinfo_cli():
 		print(result)
 
 
-def dggal_metrics(dggs_type: str, res: int, unit: str = "m"):	
+def dggal_metrics(dggs_type: str, res: int, unit: str = "m"):		
 	"""
 	Calculate metrics for DGGAL cells at a given resolution.
 	
@@ -159,7 +159,7 @@ def dggal_metrics(dggs_type: str, res: int, unit: str = "m"):
 
 
 def dggalstats(dggs_type: str, unit: str = "m") -> pd.DataFrame | None:
-	"""
+	"""	
 	Compute and return a DataFrame of DGGAL metrics per resolution for the given type.
 
 	Args:

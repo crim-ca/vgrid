@@ -12,8 +12,9 @@ from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scal
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
+s2_resolutions = [2, 4, 6, 8, 10, 11, 12, 13, 14, 15]
 
-def olc_metrics(res, unit: str = "m"):
+def olc_metrics(res, unit: str = "m"):     
     """
     Calculate metrics for OLC DGGS cells.
     
@@ -71,7 +72,7 @@ def olcstats(unit: str = "m"):
         raise ValueError("unit must be one of {'m','km'}")
     
     # Only specific resolutions are supported
-    resolutions_to_process = [2, 4, 6, 8, 10, 11, 12, 13, 14, 15]
+    
     
     # Initialize lists to store data
     resolutions = []
@@ -79,7 +80,7 @@ def olcstats(unit: str = "m"):
     avg_edge_lens = []
     avg_cell_areas = []
     cls_list = []
-    for res in resolutions_to_process:
+    for res in s2_resolutions:
         num_cells, avg_edge_len, avg_cell_area, cls = olc_metrics(res, unit=unit)
         resolutions.append(res)
         num_cells_list.append(num_cells)
@@ -103,7 +104,7 @@ def olcstats(unit: str = "m"):
     return df
 
 
-def olcstats_cli(unit: str = "m"):
+def olcstats_cli():
     """
     Command-line interface for generating OLC DGGS statistics.
 
@@ -111,7 +112,7 @@ def olcstats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
@@ -120,7 +121,7 @@ def olcstats_cli(unit: str = "m"):
     df = olcstats(unit=unit)
     
     # Display the DataFrame
-    print(df.to_string(index=False))
+    print(df)
 
 
 def olcinspect(res):

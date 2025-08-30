@@ -11,7 +11,8 @@ import geopandas as gpd
 from pyproj import datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
-
+min_res = DGGS_TYPES["quadkey"]["min_res"]
+max_res = DGGS_TYPES["quadkey"]["max_res"]
 
 def get_nearest_quadkey_resolution(raster_path):
     with rasterio.open(raster_path) as src:
@@ -33,7 +34,6 @@ def get_nearest_quadkey_resolution(raster_path):
             cell_size = pixel_width_m * pixel_height_m
 
     min_diff = float("inf")
-    min_res, max_res = DGGS_TYPES["quadkey"]
     nearest_resolution = min_res
 
     for res in range(min_res, max_res + 1):
@@ -127,7 +127,7 @@ def raster2quadkey_cli():
         type=int,
         required=False,
         default=None,
-        help="Resolution [0..29]",
+        help=f"Quadkey resolution [{min_res}..{max_res}]",
     )
 
     parser.add_argument(

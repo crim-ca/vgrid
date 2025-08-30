@@ -12,8 +12,10 @@ from matplotlib.colors import TwoSlopeNorm
 from vgrid.utils.constants import AUTHALIC_AREA, DGGS_TYPES, VMIN_TRI, VMAX_TRI, VCENTER_TRI
 from vgrid.generator.qtmgrid import qtm_grid
 from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scale
+min_res = DGGS_TYPES["qtm"]["min_res"]
+max_res = DGGS_TYPES["qtm"]["max_res"]
 
-def qtm_metrics(res, unit: str = "m"):
+def qtm_metrics(res, unit: str = "km"):  
     """
     Calculate metrics for QTM DGGS cells.
 
@@ -44,7 +46,7 @@ def qtm_metrics(res, unit: str = "m"):
     return num_cells, avg_edge_len, avg_cell_area, cls
 
 
-def qtmstats(unit: str = "m"):
+def qtmstats(unit: str = "km"):
     """
     Generate statistics for QTM DGGS cells.
     
@@ -63,7 +65,6 @@ def qtmstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
     
-    min_res, max_res = DGGS_TYPES["qtm"]   
     
     # Initialize lists to store data
     resolutions = []
@@ -95,7 +96,7 @@ def qtmstats(unit: str = "m"):
     return df
 
 
-def qtmstats_cli(unit: str = "m"):
+def qtmstats_cli():
     """
     Command-line interface for generating QTM DGGS statistics.
 
@@ -103,7 +104,7 @@ def qtmstats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="km")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
@@ -112,7 +113,7 @@ def qtmstats_cli(unit: str = "m"):
     df = qtmstats(unit=unit)
     
     # Display the DataFrame
-    print(df.to_string(index=False))
+    print(df)
 
 
 def qtminspect(res):

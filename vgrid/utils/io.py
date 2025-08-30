@@ -397,7 +397,9 @@ def validate_dggs_resolution(dggs_type: str, resolution: int) -> int:
         TypeError: If inputs are of incorrect types
     """        
     dggs_type = validate_dggs_type(dggs_type)
-    min_res, max_res = DGGS_TYPES[dggs_type]
+    min_res = int(DGGS_TYPES[dggs_type]["min_res"])
+    max_res = int(DGGS_TYPES[dggs_type]["max_res"])
+    
     if resolution < min_res or resolution > max_res:
         raise ValueError(
             f"Resolution for '{dggs_type}' must be in range [{min_res}..{max_res}], got {resolution}"

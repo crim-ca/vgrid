@@ -663,7 +663,16 @@ def characteristic_length_scale(cell_area, unit="m"):
     # average cell area (always in km²)
     # cell_area = 4 * math.pi * AUTHALIC_RADIUS**2 / (N_cells)    
     term = math.sqrt(cell_area / math.pi) / (2.0 * AUTHALIC_RADIUS)
-    cls = 4.0 * AUTHALIC_RADIUS * math.asin(term) * (1 if unit == "km" else 1000)
+    
+    # Handle case where term > 1 (can happen with very small cell areas)
+    # This indicates the cell is smaller than what can be represented on the sphere
+    if term > 1:
+        # Return a very small value as the characteristic length scale
+        # This is the maximum possible CLS (half the circumference of the Earth)
+        cls = 2.0 * math.pi * AUTHALIC_RADIUS * (1 if unit == "km" else 1000)
+    else:
+        cls = 4.0 * AUTHALIC_RADIUS * math.asin(term) * (1 if unit == "km" else 1000)
+    
     return cls
 
 def characteristic_length_scale_from_num_cells(N_cells, unit="m"):
@@ -695,7 +704,16 @@ def characteristic_length_scale_from_num_cells(N_cells, unit="m"):
     # average cell area (always in km²)
     cell_area = 4 * math.pi * AUTHALIC_RADIUS**2 / (N_cells)    
     term = math.sqrt(cell_area / math.pi) / (2.0 * AUTHALIC_RADIUS)
-    cls = 4.0 * AUTHALIC_RADIUS * math.asin(term) * (1 if unit == "km" else 1000)
+    
+    # Handle case where term > 1 (can happen with very large numbers of cells)
+    # This indicates the cell is smaller than what can be represented on the sphere
+    if term > 1:
+        # Return a very small value as the characteristic length scale
+        # This is the maximum possible CLS (half the circumference of the Earth)
+        cls = 2.0 * math.pi * AUTHALIC_RADIUS * (1 if unit == "km" else 1000)
+    else:
+        cls = 4.0 * AUTHALIC_RADIUS * math.asin(term) * (1 if unit == "km" else 1000)
+    
     return cls
 
 def dggrid_intercell_distance(dggs_type: str, resolution: int, unit="m"):
@@ -718,10 +736,9 @@ def dggrid_intercell_distance(dggs_type: str, resolution: int, unit="m"):
             aperture = 4
         elif resolution >1 and resolution <5:
             aperture = 3
-        else: aperture = 7
-        
+        else: aperture = 7        
     else:
-        raise ValueError(f"Unsupported DGGRID type: {dggs_type}")
+        return None
     
     tmp_len /= pow(math.sqrt(aperture), resolution)
     return tmp_len * (1 if unit == "km" else 1000)

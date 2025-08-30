@@ -12,9 +12,10 @@ from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scal
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
+min_res = DGGS_TYPES["ease"]["min_res"]
+max_res = DGGS_TYPES["ease"]["max_res"]
 
-
-def ease_metrics(res, unit: str = "m"):
+def ease_metrics(res, unit: str = "km"):    
     """
     Calculate metrics for EASE-DGGS cells at a given resolution.
     
@@ -43,7 +44,7 @@ def ease_metrics(res, unit: str = "m"):
     
     return num_cells, avg_edge_length, cell_area, cls
 
-def easestats(unit: str = "m"):
+def easestats(unit: str = "km"):    
     """
     Generate statistics for EASE-DGGS cells.
     
@@ -63,8 +64,7 @@ def easestats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res, max_res = DGGS_TYPES["ease"]               
-    
+   
     # Initialize lists to store data
     resolutions = []
     num_cells_list = []
@@ -95,7 +95,7 @@ def easestats(unit: str = "m"):
     return df
 
 
-def easestats_cli(unit: str = "m"):
+def easestats_cli():    
     """
     Command-line interface for generating EASE-DGGS statistics.
 
@@ -103,7 +103,7 @@ def easestats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="km")
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
@@ -112,7 +112,7 @@ def easestats_cli(unit: str = "m"):
     df = easestats(unit=unit)
     
     # Display the DataFrame
-    print(df.to_string(index=False))
+    print(df)    
 
 
 def easeinspect(res):
@@ -148,7 +148,7 @@ def easeinspect(res):
     ease_gpd['zsc'] = np.sqrt(4*np.pi*ease_gpd['cell_area'] - np.power(ease_gpd['cell_area'],2)/np.power(6378137,2))/ease_gpd['cell_perimeter']
     return ease_gpd
 
-def ease_norm_area(ease_gpd):
+def ease_norm_area(ease_gpd):           
     """
     Plot normalized area map for EASE cells.
     

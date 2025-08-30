@@ -12,8 +12,10 @@ from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scal
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm  
+min_res = DGGS_TYPES["rhealpix"]["min_res"]
+max_res = DGGS_TYPES["rhealpix"]["max_res"]
 
-def rhealpix_metrics(res, unit: str = "m"):
+def rhealpix_metrics(res, unit: str = "m"):     
     """
     Calculate metrics for rHEALPix DGGS cells at a given resolution.
     
@@ -62,8 +64,7 @@ def rhealpixstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res, max_res = DGGS_TYPES["rhealpix"]   
-    
+  
     # Initialize lists to store data
     resolutions = []
     num_cells_list = []
@@ -94,7 +95,7 @@ def rhealpixstats(unit: str = "m"):
     return df
 
 
-def rhealpixstats_cli(unit: str = "m"):
+def rhealpixstats_cli():
     """
     Command-line interface for generating rHEALPix DGGS statistics.
 
@@ -102,7 +103,7 @@ def rhealpixstats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
@@ -111,7 +112,7 @@ def rhealpixstats_cli(unit: str = "m"):
     df = rhealpixstats(unit=unit)
     
     # Display the DataFrame
-    print(df.to_string(index=False))
+    print(df)
 
 
 def rhealpixinspect(res):

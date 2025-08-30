@@ -28,7 +28,7 @@ from vgrid.utils.io import  validate_dggrid_type, create_dggrid_instance
 from vgrid.utils.constants import DGGRID_TYPES   
 geod = Geod(ellps="WGS84")
 
-def dggridstats(dggrid_instance, dggs_type: str, unit: str = "km") -> pd.DataFrame:
+def dggridstats(dggrid_instance, dggs_type: str, unit: str = "m") -> pd.DataFrame: 
     """
     Return a DataFrame of DGGRID stats per resolution.
 

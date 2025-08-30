@@ -5,11 +5,6 @@ This module provides functions for generating comprehensive statistics across mu
 import pandas as pd
 import numpy as np
 import geopandas as gpd
-from typing import List, Optional
-import shutil
-import subprocess
-import sys
-import re
 
 # Import all the individual inspect functions
 from vgrid.stats.h3stats import h3inspect
@@ -17,7 +12,7 @@ from vgrid.stats.s2stats import s2inspect
 from vgrid.stats.a5stats import a5inspect
 from vgrid.stats.rhealpixstats import rhealpixinspect
 from vgrid.stats.isea4tstats import isea4tinspect
-from vgrid.utils.constants import DGGAL_TYPES
+
 
 
 def dggsinspect(minres: int, maxres: int) -> gpd.GeoDataFrame:

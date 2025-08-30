@@ -8,10 +8,12 @@ import geopandas as gpd
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
-from vgrid.utils.constants import AUTHALIC_AREA, VMIN_TRI, VMAX_TRI, VCENTER_TRI
+from vgrid.utils.constants import AUTHALIC_AREA, VMIN_TRI, VMAX_TRI, VCENTER_TRI, DGGS_TYPES
 from vgrid.generator.isea4tgrid import isea4tgrid
 from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scale
 import math
+min_res = DGGS_TYPES["isea4t"]["min_res"]
+max_res = DGGS_TYPES["isea4t"]["max_res"]
 
 def isea4t_metrics(res, unit: str = "m"):
     """
@@ -60,8 +62,7 @@ def isea4tstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res = 0
-    max_res = 39
+  
     
     # Initialize lists to store data
     resolutions = []
@@ -93,7 +94,7 @@ def isea4tstats(unit: str = "m"):
     return df
 
 
-def isea4tstats_cli(unit: str = "m"):
+def isea4tstats_cli():
     """
     Command-line interface for generating ISEA4T DGGS statistics.
 
@@ -101,7 +102,7 @@ def isea4tstats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
@@ -110,7 +111,7 @@ def isea4tstats_cli(unit: str = "m"):
     df = isea4tstats(unit=unit)
     
     # Display the DataFrame
-    print(df.to_string(index=False))
+    print(df)    
 
 
 def isea4tinspect(res):

@@ -12,8 +12,10 @@ from matplotlib.colors import TwoSlopeNorm
 from vgrid.utils.constants import AUTHALIC_AREA, DGGS_TYPES, VMIN_HEX, VMAX_HEX, VCENTER_HEX
 from vgrid.generator.isea3hgrid import isea3hgrid
 from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scale
+min_res = DGGS_TYPES["isea3h"]["min_res"]
+max_res = DGGS_TYPES["isea3h"]["max_res"]
 
-def isea3h_metrics(res, unit: str = "m"):
+def isea3h_metrics(res, unit: str = "m"):         
     """
     Calculate metrics for ISEA3H DGGS cells at a given resolution.
     
@@ -64,8 +66,6 @@ def isea3hstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res, max_res = DGGS_TYPES["isea3h"]   
-    
     # Initialize lists to store data
     resolutions = []
     num_cells_list = []
@@ -96,7 +96,7 @@ def isea3hstats(unit: str = "m"):
     return df
 
 
-def isea3hstats_cli(unit: str = "m"):
+def isea3hstats_cli():
     """
     Command-line interface for generating ISEA3H DGGS statistics.
 
@@ -104,7 +104,7 @@ def isea3hstats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
@@ -113,7 +113,7 @@ def isea3hstats_cli(unit: str = "m"):
     df = isea3hstats(unit=unit)
     
     # Display the DataFrame
-    print(df.to_string(index=False))
+    print(df)    
 
 
 def isea3hinspect(res):

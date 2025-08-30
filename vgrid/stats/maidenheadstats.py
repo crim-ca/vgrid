@@ -13,8 +13,10 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 from vgrid.dggs import maidenhead       
+min_res = DGGS_TYPES["maidenhead"]["min_res"]
+max_res = DGGS_TYPES["maidenhead"]["max_res"]
 
-def maidenhead_metrics(res, unit: str = "m"):
+def maidenhead_metrics(res, unit: str = "m"):   
     """
     Calculate metrics for Maidenhead DGGS cells.
     
@@ -64,10 +66,8 @@ def maidenheadstats(unit: str = "m"):
     # normalize and validate unit
     unit = unit.strip().lower()
     if unit not in {"m", "km"}:
-        raise ValueError("unit must be one of {'m','km'}")
-    
-    min_res, max_res = DGGS_TYPES["maidenhead"]   
-    
+        raise ValueError("unit must be one of {'m','km'}")    
+        
     # Initialize lists to store data
     resolutions = []
     num_cells_list = []
@@ -98,7 +98,7 @@ def maidenheadstats(unit: str = "m"):
     return df
 
 
-def maidenheadstats_cli(unit: str = "m"):
+def maidenheadstats_cli():
     """
     Command-line interface for generating Maidenhead DGGS statistics.
 
@@ -106,7 +106,7 @@ def maidenheadstats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default= "m")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
@@ -115,7 +115,7 @@ def maidenheadstats_cli(unit: str = "m"):
     df = maidenheadstats(unit=unit)
     
     # Display the DataFrame
-    print(df.to_string(index=False))
+    print(df)    
 
 
 def maidenheadinspect(res):

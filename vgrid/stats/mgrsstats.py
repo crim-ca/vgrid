@@ -5,6 +5,8 @@ import pandas as pd
 import argparse
 from vgrid.utils.constants import DGGS_TYPES
 from vgrid.utils.geometry import characteristic_length_scale
+min_res = DGGS_TYPES["mgrs"]["min_res"]
+max_res = DGGS_TYPES["mgrs"]["max_res"]
 
 def mgrs_metrics(res, unit: str = "m"):
     """
@@ -73,8 +75,7 @@ def mgrsstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
     
-    min_res, max_res = DGGS_TYPES["mgrs"]   
-    
+   
     # Initialize lists to store data
     resolutions = []
     num_cells_list = []
@@ -105,7 +106,7 @@ def mgrsstats(unit: str = "m"):
     return df
 
 
-def mgrsstats_cli(unit: str = "m"):
+def mgrsstats_cli():
     """
     Command-line interface for generating MGRS DGGS statistics.
 
@@ -113,7 +114,7 @@ def mgrsstats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
@@ -126,7 +127,7 @@ def mgrsstats_cli(unit: str = "m"):
     df = mgrsstats(unit=unit)
     
     # Display the DataFrame
-    print(df.to_string(index=False))
+    print(df)
 
 
 if __name__ == "__main__":

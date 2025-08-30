@@ -14,8 +14,10 @@ from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 from vgrid.utils.constants import DGGS_TYPES, VMIN_HEX, VMAX_HEX, VCENTER_HEX
 from vgrid.generator.h3grid import h3grid
+min_res = DGGS_TYPES["h3"]["min_res"]
+max_res = DGGS_TYPES["h3"]["max_res"]           
 
-def h3_metrics(res, unit: str = "m"):   
+def h3_metrics(res, unit: str = "m"):           
     """
     Return comprehensive metrics for a resolution including number of cells, 
     average edge length, average area, and area extrema analysis.
@@ -37,7 +39,7 @@ def h3_metrics(res, unit: str = "m"):
     num_cells = h3.get_num_cells(res)
     avg_edge_len = h3.average_hexagon_edge_length(res, unit=length_unit)
     avg_area = h3.average_hexagon_area(res, unit=area_unit)
-    cls = characteristic_length_scale(avg_area, unit=unit)
+    cls = characteristic_length_scale(avg_area, unit=unit)                  
     # Area extrema analysis
     # Precompute base (resolution 0) hex cells (exclude pentagons)
     base_hex_cells = [idx for idx in h3.get_res0_cells() if not h3.is_pentagon(idx)]
@@ -103,8 +105,7 @@ def h3stats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res, max_res = DGGS_TYPES["h3"]   
-    
+       
     # Initialize lists to store data
     resolutions = []
     num_cells_list = []
@@ -147,7 +148,7 @@ def h3stats(unit: str = "m"):
     
     return df
 
-def h3stats_cli(unit: str = "m"):
+def h3stats_cli():
     """
     Command-line interface for generating H3 DGGS statistics.
 
@@ -155,14 +156,14 @@ def h3stats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="m")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
 
     df = h3stats(unit=unit)    
     df['number_of_cells'] = df['number_of_cells'].apply(lambda x: '{:,.0f}'.format(x))    
-    print(df.to_string(index=False))
+    print(df)    
 
 
 def h3inspect(res):
