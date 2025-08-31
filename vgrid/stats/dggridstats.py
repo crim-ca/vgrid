@@ -120,7 +120,7 @@ def dggridinspect(dggrid_instance, dggs_type: str, resolution: int, crs: str | N
     dggrid_gdf = dggridgen(dggrid_instance, dggs_type, resolution, output_format="gpd")
 
     # Add dggs_type column
-    dggrid_gdf["dggs_type"] = dggs_type
+    dggrid_gdf["dggs_type"] = f"dggrid_{dggs_type.lower()}"
     
     # Rename global_id to cell_id
     if 'global_id' in dggrid_gdf.columns:
