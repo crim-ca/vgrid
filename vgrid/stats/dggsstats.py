@@ -362,12 +362,12 @@ def dggs_dggridinspect() -> gpd.GeoDataFrame:
     
     # Define DGGS type configurations with their inspect functions and parameter mappings
     dggs_configs = {       
-        'dggrid_isea7h': {
-            'inspect_func': dggridinspect,
-            'param_name': 'resolution',
-            'cell_id_col': 'global_id',
-            'dggs_type': 'ISEA7H'
-        },
+        # 'dggrid_isea7h': {
+        #     'inspect_func': dggridinspect,
+        #     'param_name': 'resolution',
+        #     'cell_id_col': 'global_id',
+        #     'dggs_type': 'ISEA7H'
+        # },
         'dggrid_fuller7h': {
             'inspect_func': dggridinspect,
             'param_name': 'resolution',
