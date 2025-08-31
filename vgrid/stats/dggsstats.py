@@ -336,16 +336,19 @@ def dggsboxplot_cli():
         return None
 
 
-def dggs_dggridinspect() -> gpd.GeoDataFrame:
+def dggs_dggridinspect(dggs_type: str = None) -> gpd.GeoDataFrame:
     """
-    Generate comprehensive inspection data for multiple DGGS types using DGGS_INSPECT configuration.
+    Generate comprehensive inspection data for DGGS types using DGGS_INSPECT configuration.
     
-    This function calls dggridinspect directly for all DGGS types defined in DGGS_INSPECT
+    This function calls dggridinspect directly for specified DGGS type(s) defined in DGGS_INSPECT
     and combines them into a single unique GeoDataFrame with a dggs_type column
     to distinguish between different DGGS implementations.
     
+    Args:
+        dggs_type (str, optional): Specific DGGS type to process. If None, processes all DGGS types.
+    
     Returns:
-        geopandas.GeoDataFrame: Combined DataFrame containing inspection data from all DGGS types
+        geopandas.GeoDataFrame: Combined DataFrame containing inspection data from DGGS type(s)
             with columns:
             - dggs_type: Type of DGGS (dggrid_isea7h, dggrid_fuller7h, etc.)
             - resolution: Resolution level
@@ -372,21 +375,27 @@ def dggs_dggridinspect() -> gpd.GeoDataFrame:
         'dggrid_fuller7h': 'FULLER7H'
     }
     
+    # Filter dggs_types if specific type is requested
+    if dggs_type is not None:
+        if dggs_type not in dggs_types:
+            raise ValueError(f"Invalid dggs_type: {dggs_type}. Valid types: {list(dggs_types.keys())}")
+        dggs_types = {dggs_type: dggs_types[dggs_type]}
+    
     all_gdfs = []
     
     # Create dggrid instance once for all dggrid operations
     dggrid_instance = create_dggrid_instance()
     
-    for dggs_type, dggrid_type in dggs_types.items():
-        if dggs_type not in DGGS_INSPECT:
-            print(f"Warning: {dggs_type} not found in DGGS_INSPECT configuration")
+    for dggs_type_key, dggrid_type in dggs_types.items():
+        if dggs_type_key not in DGGS_INSPECT:
+            print(f"Warning: {dggs_type_key} not found in DGGS_INSPECT configuration")
             continue
             
-        inspect_config = DGGS_INSPECT[dggs_type]
+        inspect_config = DGGS_INSPECT[dggs_type_key]
         min_res = inspect_config['min_res']
         max_res = inspect_config['max_res']
         
-        print(f"Processing {dggs_type} for resolutions {min_res}-{max_res}")
+        print(f"Processing {dggs_type_key} for resolutions {min_res}-{max_res}")
         
         for res in range(min_res, max_res + 1):
             try:
@@ -395,11 +404,11 @@ def dggs_dggridinspect() -> gpd.GeoDataFrame:
                 
                 # Check if the result is empty or has issues
                 if gdf is None or len(gdf) == 0:
-                    print(f"Warning: dggridinspect returned empty result for {dggs_type} at resolution {res}")
+                    print(f"Warning: dggridinspect returned empty result for {dggs_type_key} at resolution {res}")
                     continue
                     
                 # Add dggs_type column
-                gdf['dggs_type'] = dggs_type
+                gdf['dggs_type'] = dggs_type_key
                 
                 # Rename the cell ID column to a generic name
                 if 'global_id' in gdf.columns:
@@ -427,10 +436,10 @@ def dggs_dggridinspect() -> gpd.GeoDataFrame:
                 all_gdfs.append(gdf)
                 
                 # Notify completion for this specific resolution
-                print(f"✓ Completed dggridinspect for {dggs_type} at resolution {res}")
+                print(f"✓ Completed dggridinspect for {dggs_type_key} at resolution {res}")
                 
             except Exception as e:
-                print(f"Error processing {dggs_type} at resolution {res}: {e}")
+                print(f"Error processing {dggs_type_key} at resolution {res}: {e}")
                 continue
     
     if not all_gdfs:
@@ -452,17 +461,25 @@ def dggs_dggridinspect_cli():
     """
     
     parser = argparse.ArgumentParser(description="Multi-DGGS inspection tool using DGGS_INSPECT configuration")
+    parser.add_argument('-dggs', '--dggs_type', dest='dggs_type', type=str, default=None,
+                       help='Specific DGGS type to process. If not provided, processes all DGGS types.')
     
     args = parser.parse_args()
     
     try:
-        result = dggs_dggridinspect()
-        print(f"Generated inspection data for {len(result)} cells across multiple DGGS types")
-        print(f"DGGS types included: {result['dggs_type'].unique()}")
+        result = dggs_dggridinspect(dggs_type=args.dggs_type)
+        
+        if args.dggs_type:
+            print(f"Generated inspection data for {len(result)} cells for DGGS type: {args.dggs_type}")
+            output_file = f"dggs_dggrid_inspect_{args.dggs_type}.parquet"
+        else:
+            print(f"Generated inspection data for {len(result)} cells across multiple DGGS types")
+            print(f"DGGS types included: {result['dggs_type'].unique()}")
+            output_file = "dggs_dggrid_inspect.parquet"
+            
         print(f"Resolution range: {result['resolution'].min()}-{result['resolution'].max()}")
         
         # Save to current directory with predefined filename
-        output_file = "dggs_dggrid_inspect.parquet"
         print(f"Saving GeoDataFrame to: {output_file}")
         result.to_parquet(output_file, index=False)
         print(f"Successfully saved {len(result)} records to {output_file}")
@@ -473,66 +490,86 @@ def dggs_dggridinspect_cli():
         return None
 
 
-def merge_parquet(parquet1: str, parquet2: str) -> pd.DataFrame:
+def merge_parquet(folder_path: str = ".") -> pd.DataFrame:
     """
-    Merge two parquet files with the same column structure.
+    Merge all parquet files in a folder with the same column structure.
     
-    This function reads two parquet files, validates that they have the same column structure,
-    and merges them into a single DataFrame. The function handles both regular DataFrames
-    and GeoDataFrames automatically. The merged data is saved to the current directory
-    with a predefined filename.
+    This function reads all parquet files in the specified folder, validates that they have 
+    the same column structure, and merges them into a single DataFrame. The function handles 
+    both regular DataFrames and GeoDataFrames automatically. The merged data is saved to 
+    the current directory with a predefined filename.
     
     Args:
-        parquet1 (str): Path to the first parquet file
-        parquet2 (str): Path to the second parquet file
+        folder_path (str): Path to the folder containing parquet files. Defaults to current directory.
     
     Returns:
-        pd.DataFrame or gpd.GeoDataFrame: Merged DataFrame containing data from both input files
+        pd.DataFrame or gpd.GeoDataFrame: Merged DataFrame containing data from all input files
     
     Raises:
-        FileNotFoundError: If either input parquet file doesn't exist
+        FileNotFoundError: If the folder doesn't exist or no parquet files are found
         ValueError: If the parquet files have different column structures
         Exception: For other file reading or merging errors
     """
     
+    import os
+    import glob
+    
     try:
-        # Read the first parquet file
-        print(f"Reading first parquet file: {parquet1}")
-        try:
-            df1 = gpd.read_parquet(parquet1)
-        except:
-            df1 = pd.read_parquet(parquet1)
+        # Find all parquet files in the folder
+        parquet_pattern = os.path.join(folder_path, "*.parquet")
+        parquet_files = glob.glob(parquet_pattern)
         
-        # Read the second parquet file
-        print(f"Reading second parquet file: {parquet2}")
-        try:
-            df2 = gpd.read_parquet(parquet2)
-        except:
-            df2 = pd.read_parquet(parquet2)
+        if not parquet_files:
+            raise FileNotFoundError(f"No parquet files found in {folder_path}")
         
-        # Check if both are GeoDataFrames
-        is_geodf1 = isinstance(df1, gpd.GeoDataFrame)
-        is_geodf2 = isinstance(df2, gpd.GeoDataFrame)
+        print(f"Found {len(parquet_files)} parquet files in {folder_path}")
         
-        print(f"File 1: {len(df1)} rows, {len(df1.columns)} columns, {'GeoDataFrame' if is_geodf1 else 'DataFrame'}")
-        print(f"File 2: {len(df2)} rows, {len(df2.columns)} columns, {'GeoDataFrame' if is_geodf2 else 'DataFrame'}")
+        all_dataframes = []
+        reference_columns = None
+        is_geodf_list = []
         
-        # Validate column structure
-        if set(df1.columns) != set(df2.columns):
-            missing_in_2 = set(df1.columns) - set(df2.columns)
-            missing_in_1 = set(df2.columns) - set(df1.columns)
-            raise ValueError(f"Column structure mismatch:\n"
-                           f"Columns in file 1 but not in file 2: {missing_in_2}\n"
-                           f"Columns in file 2 but not in file 1: {missing_in_1}")
+        # Read all parquet files
+        for i, parquet_file in enumerate(parquet_files):
+            print(f"Reading parquet file {i+1}/{len(parquet_files)}: {os.path.basename(parquet_file)}")
+            
+            try:
+                df = gpd.read_parquet(parquet_file)
+                is_geodf = True
+            except:
+                df = pd.read_parquet(parquet_file)
+                is_geodf = False
+            
+            is_geodf_list.append(is_geodf)
+            
+            print(f"  File: {len(df)} rows, {len(df.columns)} columns, {'GeoDataFrame' if is_geodf else 'DataFrame'}")
+            
+            # Set reference columns from first file
+            if reference_columns is None:
+                reference_columns = set(df.columns)
+            else:
+                # Validate column structure
+                if set(df.columns) != reference_columns:
+                    missing_in_current = reference_columns - set(df.columns)
+                    extra_in_current = set(df.columns) - reference_columns
+                    raise ValueError(f"Column structure mismatch in {os.path.basename(parquet_file)}:\n"
+                                   f"Missing columns: {missing_in_current}\n"
+                                   f"Extra columns: {extra_in_current}")
+            
+            # Ensure column order matches the first file
+            if all_dataframes:
+                df = df[all_dataframes[0].columns]
+            
+            all_dataframes.append(df)
         
-        # Ensure column order is the same
-        df2 = df2[df1.columns]
-        
-        # Merge the DataFrames
-        print("Merging DataFrames...")
-        merged_df = pd.concat([df1, df2], ignore_index=True)
+        # Merge all DataFrames
+        print("Merging all DataFrames...")
+        merged_df = pd.concat(all_dataframes, ignore_index=True)
         
         print(f"Merged DataFrame: {len(merged_df)} rows, {len(merged_df.columns)} columns")
+        
+        # Ensure it's a GeoDataFrame if any input was a GeoDataFrame
+        if any(is_geodf_list) and not isinstance(merged_df, gpd.GeoDataFrame):
+            merged_df = gpd.GeoDataFrame(merged_df, geometry='geometry')
         
         # Save to current directory with predefined filename
         output_file = "merged_parquet.parquet"
@@ -555,26 +592,20 @@ def merge_parquet(parquet1: str, parquet2: str) -> pd.DataFrame:
 
 def merge_parquet_cli():
     """
-    Command-line interface for merging two parquet files with the same column structure.
+    Command-line interface for merging all parquet files in a folder with the same column structure.
     
     CLI options:
-      --parquet1: First parquet file path (required)
-      --parquet2: Second parquet file path (required)
+      --folder: Folder path containing parquet files (optional, defaults to current directory)
     """
     
-    parser = argparse.ArgumentParser(description="Merge two parquet files with the same column structure")
-    parser.add_argument('-parquet1','--parquet1', type=str, required=True,
-                       help='Path to the first parquet file')
-    parser.add_argument('-parquet2','--parquet2', type=str, required=True,
-                       help='Path to the second parquet file')
+    parser = argparse.ArgumentParser(description="Merge all parquet files in a folder with the same column structure")
+    parser.add_argument('-folder','--folder', type=str, default=".",
+                       help='Path to the folder containing parquet files (default: current directory)')
     
     args = parser.parse_args()
     
     try:
-        result = merge_parquet(
-            parquet1=args.parquet1,
-            parquet2=args.parquet2
-        )
+        result = merge_parquet(folder_path=args.folder)
         
         print(f"Total rows: {len(result)}")
         print(f"Columns: {list(result.columns)}")
