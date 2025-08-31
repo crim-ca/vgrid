@@ -392,6 +392,11 @@ def dggs_dggridinspect() -> gpd.GeoDataFrame:
             try:
                 # Call dggridinspect directly
                 gdf = dggridinspect(dggrid_instance, dggrid_type, res)
+                
+                # Check if the result is empty or has issues
+                if gdf is None or len(gdf) == 0:
+                    print(f"Warning: dggridinspect returned empty result for {dggs_type} at resolution {res}")
+                    continue
                     
                 # Add dggs_type column
                 gdf['dggs_type'] = dggs_type
@@ -401,6 +406,9 @@ def dggs_dggridinspect() -> gpd.GeoDataFrame:
                     gdf = gdf.rename(columns={'global_id': 'cell_id'})
                 elif 'name' in gdf.columns:
                     gdf = gdf.rename(columns={'name': 'cell_id'})
+                else:
+                    # If neither column exists, create a cell_id column with None values
+                    gdf['cell_id'] = None
                 
                 # Ensure all expected columns exist, add NaN for missing ones
                 expected_columns = [
