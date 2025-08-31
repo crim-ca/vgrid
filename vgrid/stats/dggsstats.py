@@ -364,12 +364,12 @@ def dggs_dggridinspect() -> gpd.GeoDataFrame:
     
     # Define DGGS types and their corresponding DGGRID types
     dggs_types = {
-        'dggrid_isea7h': 'ISEA7H',
-        'dggrid_fuller7h': 'FULLER7H',
+        'dggrid_isea4t': 'ISEA4T',
+        'dggrid_fuller4t': 'FULLER4T',
         'dggrid_isea4d': 'ISEA4D',
         'dggrid_fuller4d': 'FULLER4D',
-        'dggrid_isea4t': 'ISEA4T',
-        'dggrid_fuller4t': 'FULLER4T'
+        'dggrid_isea7h': 'ISEA7H',
+        'dggrid_fuller7h': 'FULLER7H'
     }
     
     all_gdfs = []

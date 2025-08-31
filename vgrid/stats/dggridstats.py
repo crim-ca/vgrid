@@ -123,7 +123,8 @@ def dggridinspect(dggrid_instance, dggs_type: str, resolution: int, crs: str | N
     if dggrid_gdf.crs.is_geographic:
         dggrid_gdf["cell_area"] = dggrid_gdf.geometry.apply(lambda g: abs(geod.geometry_area_perimeter(g)[0]))
         dggrid_gdf["cell_perimeter"] = dggrid_gdf.geometry.apply(lambda g: abs(geod.geometry_area_perimeter(g)[1]))
-        dggrid_gdf["crossed"] = dggrid_gdf.geometry.apply(check_crossing_geom)
+        # dggrid_gdf["crossed"] = dggrid_gdf.geometry.apply(check_crossing_geom)
+        dggrid_gdf["crossed"] = False # no need to check crossing geom
     else:
         dggrid_gdf["cell_area"] = dggrid_gdf.geometry.area
         dggrid_gdf["cell_perimeter"] = dggrid_gdf.geometry.length
