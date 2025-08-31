@@ -19,6 +19,8 @@ from vgrid.stats.dggridstats import dggridinspect
 # Import utilities
 from vgrid.utils.constants import DGGS_INSPECT
 from vgrid.utils.io import create_dggrid_instance
+import warnings
+warnings.filterwarnings("ignore", message="driver ESRI Shapefile does not support open option DRIVER", category=RuntimeWarning)
 
 
 def dggsinspect() -> gpd.GeoDataFrame:
