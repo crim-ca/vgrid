@@ -550,38 +550,40 @@ def check_crossing_geom(geom):
         bool: True if any part of the geometry crosses the antimeridian, False otherwise
     """
     crossed = False
-    
-    # Handle None or empty geometries
-    if geom is None or geom.is_empty:
-        return False
-    
-    # Handle multi-geometries
-    if hasattr(geom, 'geoms'):
-        # MultiPolygon
-        for sub_geom in geom.geoms:
-            if check_crossing_geom(sub_geom):
-                crossed = True
-                break
-        return crossed
-    
-    # Handle single Polygon
-    if geom.geom_type == 'Polygon':
-        # Check if exterior has coordinates
-        if geom.exterior is None or len(geom.exterior.coords) == 0:
+    try:
+        # Handle None or empty geometries
+        if geom is None or geom.is_empty:
             return False
         
-        # Check exterior ring only
-        p_init = geom.exterior.coords[0]
-        for p in range(1, len(geom.exterior.coords)):
-            px = geom.exterior.coords[p]
-            try:
-                if check_crossing(p_init[0], px[0]):
+        # Handle multi-geometries
+        if hasattr(geom, 'geoms'):
+            # MultiPolygon
+            for sub_geom in geom.geoms:
+                if check_crossing_geom(sub_geom):
                     crossed = True
                     break
-            except ValueError:
-                crossed = True
-                break
-            p_init = px
+            return crossed
+        
+        # Handle single Polygon
+        if geom.geom_type == 'Polygon':
+            # Check if exterior has coordinates
+            if geom.exterior is None or len(geom.exterior.coords) == 0:
+                return False
+            
+            # Check exterior ring only
+            p_init = geom.exterior.coords[0]
+            for p in range(1, len(geom.exterior.coords)):
+                px = geom.exterior.coords[p]
+                try:
+                    if check_crossing(p_init[0], px[0]):
+                        crossed = True
+                        break
+                except ValueError:
+                    crossed = True
+                    break
+                p_init = px
+    except Exception as e:
+        return False
     
     return crossed
 
