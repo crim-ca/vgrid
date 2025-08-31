@@ -123,13 +123,13 @@ DGGS_INSPECT = {
     "a5": {"min_res": 2, "max_res": 7,},   
     "isea4t": {"min_res": 2, "max_res": 7},
     "rhealpix": {"min_res": 2, "max_res": 5},
-    "dggrid_isea4t": {"min_res": 2, "max_res": 7},
-    "dggrid_fuller4t": {"min_res": 2, "max_res": 7},
-    "dggrid_isea4d": {"min_res": 2, "max_res": 7},
-    "dggrid_fuller4d": {"min_res": 2, "max_res": 7},
-    "dggrid_isea7h": {"min_res": 2, "max_res": 5},
-    "dggrid_fuller7h": {"min_res": 2, "max_res": 5},
-    "dggal_isea3h": {"min_res": 2, "max_res": 7},
+    "dggrid_isea4t": {"min_res": 2, "max_res": 5}, # 6,7 beinng created seperaetaly due to large size
+    "dggrid_fuller4t": {"min_res": 2, "max_res": 5}, # 6,7 beinng created seperaetaly due to large size
+    "dggrid_isea4d": {"min_res": 2, "max_res": 5}, # 6,7 beinng created seperaetaly due to large size
+    "dggrid_fuller4d": {"min_res": 2, "max_res": 5}, # 6,7 beinng created seperaetaly due to large size
+    "dggrid_isea7h": {"min_res": 2, "max_res": 4}, # 5 beinng created seperaetaly due to large size
+    "dggrid_fuller7h": {"min_res": 2, "max_res": 4}, # 5 beinng created seperaetaly due to large size
+    "dggal_isea3h": {"min_res": 2, "max_res": 7}, 
     "dggal_isea9r": {"min_res": 2, "max_res": 5}
     }
 
