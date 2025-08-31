@@ -204,6 +204,99 @@ def isea4t_compactness(isea4t_gpd):
     ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
     plt.tight_layout()
 
+def isea4t_norm_area_hist(isea4t_gpd):
+    """
+    Plot histogram of normalized area for ISEA4T cells.
+    
+    This function creates a histogram visualization showing the distribution
+    of normalized areas for ISEA4T cells, helping to understand area variations
+    and identify patterns in area distortion.
+    
+    Args:
+        isea4t_gpd: GeoDataFrame from isea4tinspect function
+    """
+    # Filter out cells that cross the dateline
+    isea4t_gpd_filtered = isea4t_gpd[~isea4t_gpd['crossed']]
+    
+    # Create the histogram with color ramp
+    fig, ax = plt.subplots(figsize=(10, 6))
+    
+    # Get histogram data
+    counts, bins, patches = ax.hist(isea4t_gpd_filtered['norm_area'], bins=50, alpha=0.7, edgecolor='black')
+    
+    # Create color ramp using the same normalization as the map function
+    vmin, vmax, vcenter = isea4t_gpd_filtered['norm_area'].min(), isea4t_gpd_filtered['norm_area'].max(), 1
+    norm = TwoSlopeNorm(vmin=vmin, vcenter=vcenter, vmax=vmax)
+    
+    # Apply colors to histogram bars using the same color mapping as the map
+    for i, patch in enumerate(patches):
+        # Use the center of each bin for color mapping
+        bin_center = (bins[i] + bins[i+1]) / 2
+        color = plt.cm.RdYlBu_r(norm(bin_center))
+        patch.set_facecolor(color)
+    
+    # Add reference line at mean area (norm_area = 1)
+    ax.axvline(x=1, color='red', linestyle='--', linewidth=2, label='Mean Area (norm_area = 1)')
+    
+    # Add statistics text box
+    stats_text = f'Mean: {isea4t_gpd_filtered["norm_area"].mean():.3f}\nStd: {isea4t_gpd_filtered["norm_area"].std():.3f}\nMin: {isea4t_gpd_filtered["norm_area"].min():.3f}\nMax: {isea4t_gpd_filtered["norm_area"].max():.3f}'
+    ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=12, verticalalignment='top', 
+             bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+    
+    # Customize the plot
+    ax.set_xlabel('ISEA4T normalized area', fontsize=14)
+    ax.set_ylabel('Number of cells', fontsize=14)
+    ax.legend(fontsize=12)
+    ax.grid(True, alpha=0.3)
+    
+    plt.tight_layout()
+
+def isea4t_compactness_hist(isea4t_gpd):
+    """
+    Plot histogram of IPQ compactness for ISEA4T cells.
+    
+    This function creates a histogram visualization showing the distribution
+    of Isoperimetric Quotient (IPQ) compactness values for ISEA4T cells, helping
+    to understand how close cells are to being regular triangles.
+    
+    Args:
+        isea4t_gpd: GeoDataFrame from isea4tinspect function
+    """
+    # Filter out cells that cross the dateline
+    isea4t_gpd_filtered = isea4t_gpd[~isea4t_gpd['crossed']]
+    
+    # Create the histogram with color ramp
+    fig, ax = plt.subplots(figsize=(10, 6))
+    
+    # Get histogram data
+    counts, bins, patches = ax.hist(isea4t_gpd_filtered['ipq'], bins=50, alpha=0.7, edgecolor='black')
+    
+    # Create color ramp using the same normalization as the map function
+    norm = TwoSlopeNorm(vmin=VMIN_TRI, vcenter=VCENTER_TRI, vmax=VMAX_TRI)
+    
+    # Apply colors to histogram bars using the same color mapping as the map
+    for i, patch in enumerate(patches):
+        # Use the center of each bin for color mapping
+        bin_center = (bins[i] + bins[i+1]) / 2
+        color = plt.cm.viridis(norm(bin_center))
+        patch.set_facecolor(color)
+    
+    # Add reference line at ideal triangle IPQ value (0.604)
+    ax.axvline(x=0.604, color='red', linestyle='--', linewidth=2, label='Ideal Triangle (IPQ = 0.604)')
+    
+    # Add statistics text box
+    stats_text = f'Mean: {isea4t_gpd_filtered["ipq"].mean():.3f}\nStd: {isea4t_gpd_filtered["ipq"].std():.3f}\nMin: {isea4t_gpd_filtered["ipq"].min():.3f}\nMax: {isea4t_gpd_filtered["ipq"].max():.3f}'
+    ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=12, verticalalignment='top', 
+             bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+    
+    # Customize the plot
+    ax.set_xlabel('ISEA4T IPQ Compactness', fontsize=14)
+    ax.set_ylabel('Number of cells', fontsize=14)
+    ax.legend(fontsize=12)
+    ax.grid(True, alpha=0.3)
+    
+    plt.tight_layout()
+
 def isea4tinspect_cli():
     """
     Command-line interface for ISEA4T cell inspection.

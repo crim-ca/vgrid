@@ -204,7 +204,114 @@ def dggrid_compactness(gdf: gpd.GeoDataFrame, dggs_type: str = "DGGRID", crs: st
     cb_ax.set_xlabel(xlabel=f"{dggs_type.upper()} IPQ Compactness", fontsize=14)
     ax.margins(0)
     ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
-    plt.tight_layout()
+    	plt.tight_layout()
+
+
+def dggrid_norm_area_hist(gdf, dggs_type="DGGRID"):
+	"""
+	Plot histogram of normalized area for DGGRID cells.
+	
+	This function creates a histogram visualization showing the distribution
+	of normalized areas for DGGRID cells, helping to understand area variations
+	and identify patterns in area distortion.
+	
+	Args:
+		gdf: GeoDataFrame from dggridinspect function
+		dggs_type: DGGS type name for labeling
+	"""
+	# Filter out cells that cross the dateline
+	gdf_filtered = gdf[~gdf['crossed']]
+	
+	# Create the histogram with color ramp
+	fig, ax = plt.subplots(figsize=(10, 6))
+	
+	# Get histogram data
+	counts, bins, patches = ax.hist(gdf_filtered['norm_area'], bins=50, alpha=0.7, edgecolor='black')
+	
+	# Create color ramp using the same normalization as the map function
+	vmin, vmax, vcenter = gdf_filtered['norm_area'].min(), gdf_filtered['norm_area'].max(), 1
+	norm = TwoSlopeNorm(vmin=vmin, vcenter=vcenter, vmax=vmax)
+	
+	# Apply colors to histogram bars using the same color mapping as the map
+	for i, patch in enumerate(patches):
+		# Use the center of each bin for color mapping
+		bin_center = (bins[i] + bins[i+1]) / 2
+		color = plt.cm.RdYlBu_r(norm(bin_center))
+		patch.set_facecolor(color)
+	
+	# Add reference line at mean area (norm_area = 1)
+	ax.axvline(x=1, color='red', linestyle='--', linewidth=2, label='Mean Area (norm_area = 1)')
+	
+	# Add statistics text box
+	stats_text = f'Mean: {gdf_filtered["norm_area"].mean():.3f}\nStd: {gdf_filtered["norm_area"].std():.3f}\nMin: {gdf_filtered["norm_area"].min():.3f}\nMax: {gdf_filtered["norm_area"].max():.3f}'
+	ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=12, verticalalignment='top', 
+			 bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+	
+	# Customize the plot
+	ax.set_xlabel(f'{dggs_type.upper()} normalized area', fontsize=14)
+	ax.set_ylabel('Number of cells', fontsize=14)
+	ax.legend(fontsize=12)
+	ax.grid(True, alpha=0.3)
+	
+	plt.tight_layout()
+
+
+def dggrid_compactness_hist(gdf, dggs_type="DGGRID"):
+	"""
+	Plot histogram of IPQ compactness for DGGRID cells.
+	
+	This function creates a histogram visualization showing the distribution
+	of Isoperimetric Quotient (IPQ) compactness values for DGGRID cells, helping
+	to understand how close cells are to being regular shapes.
+	
+	Args:
+		gdf: GeoDataFrame from dggridinspect function
+		dggs_type: DGGS type name for labeling and determining ideal IPQ values
+	"""
+	# Filter out cells that cross the dateline
+	gdf_filtered = gdf[~gdf['crossed']]
+	
+	# Create the histogram with color ramp
+	fig, ax = plt.subplots(figsize=(10, 6))
+	
+	# Get histogram data
+	counts, bins, patches = ax.hist(gdf_filtered['ipq'], bins=50, alpha=0.7, edgecolor='black')
+	
+	# Create color ramp using the same normalization as the map function
+	dggs_type_norm = str(dggs_type).strip().lower()
+	if any(hex_type in dggs_type_norm for hex_type in ["3h", "4h", "7h", "43h"]):
+		# Hexagonal cells
+		norm = TwoSlopeNorm(vmin=VMIN_HEX, vcenter=VCENTER_HEX, vmax=VMAX_HEX)
+		ideal_ipq = 0.907  # Ideal hexagon
+		shape_name = "Hexagon"
+	else:
+		# Quadrilateral cells
+		norm = TwoSlopeNorm(vmin=VMIN_QUAD, vcenter=VCENTER_QUAD, vmax=VMAX_QUAD)
+		ideal_ipq = 0.785  # Ideal square (π/4)
+		shape_name = "Square"
+	
+	# Apply colors to histogram bars using the same color mapping as the map
+	for i, patch in enumerate(patches):
+		# Use the center of each bin for color mapping
+		bin_center = (bins[i] + bins[i+1]) / 2
+		color = plt.cm.viridis(norm(bin_center))
+		patch.set_facecolor(color)
+	
+	# Add reference line at ideal IPQ value
+	ax.axvline(x=ideal_ipq, color='red', linestyle='--', linewidth=2, label=f'Ideal {shape_name} (IPQ = {ideal_ipq:.3f})')
+	
+	# Add statistics text box
+	stats_text = f'Mean: {gdf_filtered["ipq"].mean():.3f}\nStd: {gdf_filtered["ipq"].std():.3f}\nMin: {gdf_filtered["ipq"].min():.3f}\nMax: {gdf_filtered["ipq"].max():.3f}'
+	ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=12, verticalalignment='top', 
+			 bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+	
+	# Customize the plot
+	ax.set_xlabel(f'{dggs_type.upper()} IPQ Compactness', fontsize=14)
+	ax.set_ylabel('Number of cells', fontsize=14)
+	ax.legend(fontsize=12)
+	ax.grid(True, alpha=0.3)
+	
+	plt.tight_layout()
 
 
 def dggridinspect_cli():

@@ -192,6 +192,99 @@ def s2_compactness(s2_gpd):
     ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
     plt.tight_layout()
 
+def s2_norm_area_hist(s2_gpd):
+    """
+    Plot histogram of normalized area for S2 cells.
+    
+    This function creates a histogram visualization showing the distribution
+    of normalized areas for S2 cells, helping to understand area variations
+    and identify patterns in area distortion.
+    
+    Args:
+        s2_gpd: GeoDataFrame from s2inspect function
+    """
+    # Filter out cells that cross the dateline
+    s2_gpd_filtered = s2_gpd[~s2_gpd['crossed']]
+    
+    # Create the histogram with color ramp
+    fig, ax = plt.subplots(figsize=(10, 6))
+    
+    # Get histogram data
+    counts, bins, patches = ax.hist(s2_gpd_filtered['norm_area'], bins=50, alpha=0.7, edgecolor='black')
+    
+    # Create color ramp using the same normalization as the map function
+    vmin, vmax, vcenter = s2_gpd_filtered['norm_area'].min(), s2_gpd_filtered['norm_area'].max(), 1
+    norm = TwoSlopeNorm(vmin=vmin, vcenter=vcenter, vmax=vmax)
+    
+    # Apply colors to histogram bars using the same color mapping as the map
+    for i, patch in enumerate(patches):
+        # Use the center of each bin for color mapping
+        bin_center = (bins[i] + bins[i+1]) / 2
+        color = plt.cm.RdYlBu_r(norm(bin_center))
+        patch.set_facecolor(color)
+    
+    # Add reference line at mean area (norm_area = 1)
+    ax.axvline(x=1, color='red', linestyle='--', linewidth=2, label='Mean Area (norm_area = 1)')
+    
+    # Add statistics text box
+    stats_text = f'Mean: {s2_gpd_filtered["norm_area"].mean():.3f}\nStd: {s2_gpd_filtered["norm_area"].std():.3f}\nMin: {s2_gpd_filtered["norm_area"].min():.3f}\nMax: {s2_gpd_filtered["norm_area"].max():.3f}'
+    ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=12, verticalalignment='top', 
+             bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+    
+    # Customize the plot
+    ax.set_xlabel('S2 normalized area', fontsize=14)
+    ax.set_ylabel('Number of cells', fontsize=14)
+    ax.legend(fontsize=12)
+    ax.grid(True, alpha=0.3)
+    
+    plt.tight_layout()
+
+def s2_compactness_hist(s2_gpd):
+    """
+    Plot histogram of IPQ compactness for S2 cells.
+    
+    This function creates a histogram visualization showing the distribution
+    of Isoperimetric Quotient (IPQ) compactness values for S2 cells, helping
+    to understand how close cells are to being regular squares.
+    
+    Args:
+        s2_gpd: GeoDataFrame from s2inspect function
+    """
+    # Filter out cells that cross the dateline
+    s2_gpd_filtered = s2_gpd[~s2_gpd['crossed']]
+    
+    # Create the histogram with color ramp
+    fig, ax = plt.subplots(figsize=(10, 6))
+    
+    # Get histogram data
+    counts, bins, patches = ax.hist(s2_gpd_filtered['ipq'], bins=50, alpha=0.7, edgecolor='black')
+    
+    # Create color ramp using the same normalization as the map function
+    norm = TwoSlopeNorm(vmin=VMIN_QUAD, vcenter=VCENTER_QUAD, vmax=VMAX_QUAD)
+    
+    # Apply colors to histogram bars using the same color mapping as the map
+    for i, patch in enumerate(patches):
+        # Use the center of each bin for color mapping
+        bin_center = (bins[i] + bins[i+1]) / 2
+        color = plt.cm.viridis(norm(bin_center))
+        patch.set_facecolor(color)
+    
+    # Add reference line at ideal square IPQ value (1.0)
+    ax.axvline(x=1.0, color='red', linestyle='--', linewidth=2, label='Ideal Square (IPQ = 1.0)')
+    
+    # Add statistics text box
+    stats_text = f'Mean: {s2_gpd_filtered["ipq"].mean():.3f}\nStd: {s2_gpd_filtered["ipq"].std():.3f}\nMin: {s2_gpd_filtered["ipq"].min():.3f}\nMax: {s2_gpd_filtered["ipq"].max():.3f}'
+    ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=12, verticalalignment='top', 
+             bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+    
+    # Customize the plot
+    ax.set_xlabel('S2 IPQ Compactness', fontsize=14)
+    ax.set_ylabel('Number of cells', fontsize=14)
+    ax.legend(fontsize=12)
+    ax.grid(True, alpha=0.3)
+    
+    plt.tight_layout()
+
 def s2inspect_cli():
     """
     Command-line interface for S2 cell inspection.
