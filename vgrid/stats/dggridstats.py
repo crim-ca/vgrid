@@ -119,6 +119,13 @@ def dggridinspect(dggrid_instance, dggs_type: str, resolution: int, crs: str | N
     # Generate grid using dggridgen
     dggrid_gdf = dggridgen(dggrid_instance, dggs_type, resolution, output_format="gpd")
 
+    # Add dggs_type column
+    dggrid_gdf["dggs_type"] = dggs_type
+    
+    # Rename global_id to cell_id
+    if 'global_id' in dggrid_gdf.columns:
+        dggrid_gdf = dggrid_gdf.rename(columns={'global_id': 'cell_id'})
+
     # Determine whether current CRS is geographic; compute metrics accordingly
     if dggrid_gdf.crs.is_geographic:
         dggrid_gdf["cell_area"] = dggrid_gdf.geometry.apply(lambda g: abs(geod.geometry_area_perimeter(g)[0]))
@@ -132,6 +139,7 @@ def dggridinspect(dggrid_instance, dggs_type: str, resolution: int, crs: str | N
 
     # Add resolution column
     dggrid_gdf["resolution"] = resolution
+    
 
     # Calculate normalized area
     mean_area = dggrid_gdf["cell_area"].mean()
