@@ -340,14 +340,14 @@ def dggs_dggridinspect() -> gpd.GeoDataFrame:
     """
     Generate comprehensive inspection data for multiple DGGS types using DGGS_INSPECT configuration.
     
-    This function calls the individual inspect functions for all DGGS types defined in DGGS_INSPECT
+    This function calls dggridinspect directly for all DGGS types defined in DGGS_INSPECT
     and combines them into a single unique GeoDataFrame with a dggs_type column
     to distinguish between different DGGS implementations.
     
     Returns:
         geopandas.GeoDataFrame: Combined DataFrame containing inspection data from all DGGS types
             with columns:
-            - dggs_type: Type of DGGS (h3, s2, a5, rhealpix, isea4t, etc.)
+            - dggs_type: Type of DGGS (dggrid_isea7h, dggrid_fuller7h, etc.)
             - resolution: Resolution level
             - cell_id: Cell identifier
             - geometry: Cell geometry
@@ -362,44 +362,14 @@ def dggs_dggridinspect() -> gpd.GeoDataFrame:
         ValueError: If no valid DGGS data could be generated
     """
     
-    # Define DGGS type configurations with their inspect functions and parameter mappings
-    dggs_configs = {       
-        'dggrid_isea7h': {
-            'inspect_func': dggridinspect,
-            'param_name': 'resolution',
-            'cell_id_col': 'global_id',
-            'dggs_type': 'ISEA7H'
-        },
-        'dggrid_fuller7h': {
-            'inspect_func': dggridinspect,
-            'param_name': 'resolution',
-            'cell_id_col': 'global_id',
-            'dggs_type': 'FULLER7H'
-        },
-        'dggrid_isea4d': {
-            'inspect_func': dggridinspect,
-            'param_name': 'resolution',
-            'cell_id_col': 'global_id',
-            'dggs_type': 'ISEA4D'
-        },
-        'dggrid_fuller4d': {
-            'inspect_func': dggridinspect,
-            'param_name': 'resolution',
-            'cell_id_col': 'global_id',
-            'dggs_type': 'FULLER4D'
-        },
-        'dggrid_isea4t': {
-            'inspect_func': dggridinspect,
-            'param_name': 'resolution',
-            'cell_id_col': 'global_id',
-            'dggs_type': 'ISEA4T'
-        },
-        'dggrid_fuller4t': {
-            'inspect_func': dggridinspect,
-            'param_name': 'resolution',
-            'cell_id_col': 'global_id',
-            'dggs_type': 'FULLER4T'
-        }     
+    # Define DGGS types and their corresponding DGGRID types
+    dggs_types = {
+        'dggrid_isea7h': 'ISEA7H',
+        'dggrid_fuller7h': 'FULLER7H',
+        'dggrid_isea4d': 'ISEA4D',
+        'dggrid_fuller4d': 'FULLER4D',
+        'dggrid_isea4t': 'ISEA4T',
+        'dggrid_fuller4t': 'FULLER4T'
     }
     
     all_gdfs = []
@@ -407,7 +377,7 @@ def dggs_dggridinspect() -> gpd.GeoDataFrame:
     # Create dggrid instance once for all dggrid operations
     dggrid_instance = create_dggrid_instance()
     
-    for dggs_type, config in dggs_configs.items():
+    for dggs_type, dggrid_type in dggs_types.items():
         if dggs_type not in DGGS_INSPECT:
             print(f"Warning: {dggs_type} not found in DGGS_INSPECT configuration")
             continue
@@ -420,17 +390,17 @@ def dggs_dggridinspect() -> gpd.GeoDataFrame:
         
         for res in range(min_res, max_res + 1):
             try:
-                # Call the specific inspect function with appropriate parameters
-                # For dggridinspect, pass parameters in correct order: dggrid_instance, dggs_type, resolution
-                gdf = config['inspect_func'](dggrid_instance, config['dggs_type'], res)
+                # Call dggridinspect directly
+                gdf = dggridinspect(dggrid_instance, dggrid_type, res)
                     
                 # Add dggs_type column
                 gdf['dggs_type'] = dggs_type
                 
                 # Rename the cell ID column to a generic name
-                cell_id_col = config['cell_id_col']
-                if cell_id_col in gdf.columns:
-                    gdf = gdf.rename(columns={cell_id_col: 'cell_id'})
+                if 'global_id' in gdf.columns:
+                    gdf = gdf.rename(columns={'global_id': 'cell_id'})
+                elif 'name' in gdf.columns:
+                    gdf = gdf.rename(columns={'name': 'cell_id'})
                 
                 # Ensure all expected columns exist, add NaN for missing ones
                 expected_columns = [
@@ -447,6 +417,9 @@ def dggs_dggridinspect() -> gpd.GeoDataFrame:
                 gdf = gdf[expected_columns]
                 
                 all_gdfs.append(gdf)
+                
+                # Notify completion for this specific resolution
+                print(f"✓ Completed dggridinspect for {dggs_type} at resolution {res}")
                 
             except Exception as e:
                 print(f"Error processing {dggs_type} at resolution {res}: {e}")
