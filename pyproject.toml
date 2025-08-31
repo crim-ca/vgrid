@@ -226,7 +226,6 @@ easeinspect = "vgrid.stats.easestats:easeinspect_cli"
 
 dggalinspect = "vgrid.stats.dggalstats:dggalinspect_cli"
 dggridinspect = "vgrid.stats.dggridstats:dggridinspect_cli"
-dggsinspect = "vgrid.stats.dggsinspect:dggsinspect_cli"
 
 qtminspect = "vgrid.stats.qtmstats:qtminspect_cli"
 
@@ -238,9 +237,10 @@ quadkeyinspect = "vgrid.stats.quadkeystats:quadkeyinspect_cli"
 maidenheadinspect = "vgrid.stats.maidenheadstats:maidenheadinspect_cli"
 garsinspect = "vgrid.stats.garsstats:garsinspect_cli"
 
-dggstats = "vgrid.stats.dggsinspect:dggsinspect_cli"
-dggsbox = "vgrid.stats.dggsinspect:dggsbox_cli"
-
+dggsinspect = "vgrid.stats.dggsstats:dggsinspect_cli"
+dggsboxplot = "vgrid.stats.dggsstats:dggsboxplot_cli"
+dggs_dggridinspect = "vgrid.stats.dggridstats:dggridinspect_cli"
+merge_parquet = "vgrid.stats.dggsstats:merge_parquet_cli"
 
 # DGGS Stats
 h3stats = "vgrid.stats.h3stats:h3stats_cli"
