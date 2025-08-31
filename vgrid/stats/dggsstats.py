@@ -362,12 +362,12 @@ def dggs_dggridinspect() -> gpd.GeoDataFrame:
     
     # Define DGGS type configurations with their inspect functions and parameter mappings
     dggs_configs = {       
-        # 'dggrid_isea7h': {
-        #     'inspect_func': dggridinspect,
-        #     'param_name': 'resolution',
-        #     'cell_id_col': 'global_id',
-        #     'dggs_type': 'ISEA7H'
-        # },
+        'dggrid_isea7h': {
+            'inspect_func': dggridinspect,
+            'param_name': 'resolution',
+            'cell_id_col': 'global_id',
+            'dggs_type': 'ISEA7H'
+        },
         'dggrid_fuller7h': {
             'inspect_func': dggridinspect,
             'param_name': 'resolution',
@@ -419,7 +419,8 @@ def dggs_dggridinspect() -> gpd.GeoDataFrame:
         for res in range(min_res, max_res + 1):
             try:
                 # Call the specific inspect function with appropriate parameters
-                gdf = config['inspect_func'](dggrid_instance, dggs_type=config['dggs_type'], **{config['param_name']: res})
+                # For dggridinspect, pass parameters in correct order: dggrid_instance, dggs_type, resolution
+                gdf = config['inspect_func'](dggrid_instance, config['dggs_type'], res)
                     
                 # Add dggs_type column
                 gdf['dggs_type'] = dggs_type
