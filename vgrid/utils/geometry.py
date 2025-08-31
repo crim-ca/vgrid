@@ -551,6 +551,10 @@ def check_crossing_geom(geom):
     """
     crossed = False
     
+    # Handle None or empty geometries
+    if geom is None or geom.is_empty:
+        return False
+    
     # Handle multi-geometries
     if hasattr(geom, 'geoms'):
         # MultiPolygon
@@ -562,6 +566,10 @@ def check_crossing_geom(geom):
     
     # Handle single Polygon
     if geom.geom_type == 'Polygon':
+        # Check if exterior has coordinates
+        if geom.exterior is None or len(geom.exterior.coords) == 0:
+            return False
+        
         # Check exterior ring only
         p_init = geom.exterior.coords[0]
         for p in range(1, len(geom.exterior.coords)):
