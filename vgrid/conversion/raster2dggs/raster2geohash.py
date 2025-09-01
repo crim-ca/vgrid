@@ -20,7 +20,7 @@ from vgrid.utils.io import validate_geohash_resolution, convert_to_output_format
 from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES, MIN_CELL_AREA
 import geopandas as gpd
-from pyproj import datadir
+from pyproj import Transformer, datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
 min_res = DGGS_TYPES["geohash"]["min_res"]
@@ -76,12 +76,20 @@ def raster2geohash(raster_path, resolution=None, output_format="gpd"):
         transform = src.transform
         width, height = src.width, src.height
         band_count = src.count  # Number of bands in the raster
+        src_crs = src.crs
+
+    # Handle Geographic vs Projected CRS
+    if not src_crs.is_geographic:
+        proj_transform = Transformer.from_crs(src_crs, "EPSG:4326", always_xy=True)
+        transformer = lambda _coords: proj_transform.transform(*_coords)
+    else:
+        transformer = lambda _lon, _lat: (_lon, _lat)
 
     # Collect band values during the pixel scan, storing the first sample per Geohash cell
     geohash_band_values = {}
     for row in range(height):
         for col in range(width):
-            lon, lat = transform * (col, row)
+            lon, lat = transformer(transform * (col, row))
             geohash_id = latlon2geohash(lat, lon, resolution)
             if geohash_id not in geohash_band_values:
                 vals = raster_data[:, int(row), int(col)]

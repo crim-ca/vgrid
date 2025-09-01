@@ -11,6 +11,8 @@ __pycache__/
 .linuxvenv
 # Ignore editor-specific files
 .vscode/
+.idea/
+.run/
 
 # Ignore build, dist folder
 data/

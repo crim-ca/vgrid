@@ -20,7 +20,7 @@ from vgrid.stats.tilecodestats import tilecode_metrics
 from vgrid.utils.io import validate_tilecode_resolution, convert_to_output_format
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES, MIN_CELL_AREA
 import geopandas as gpd
-from pyproj import datadir
+from pyproj import Transformer, datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
 min_res = DGGS_TYPES["tilecode"]["min_res"]
@@ -88,12 +88,20 @@ def raster2tilecode(raster_path, resolution=None, output_format="gpd"):
         transform = src.transform
         width, height = src.width, src.height
         band_count = src.count  # Number of bands in the raster
+        src_crs = src.crs
+
+    # Handle Geographic vs Projected CRS
+    if not src_crs.is_geographic:
+        proj_transform = Transformer.from_crs(src_crs, "EPSG:4326", always_xy=True)
+        transformer = lambda _coords: proj_transform.transform(*_coords)
+    else:
+        transformer = lambda _lon, _lat: (_lon, _lat)
 
     # Collect band values during the pixel scan, storing the first sample per Tilecode cell
     tilecode_band_values = {}
     for row in range(height):
         for col in range(width):
-            lon, lat = transform * (col, row)
+            lon, lat = transformer(transform * (col, row))
             tilecode_id = tilecode.latlon2tilecode(lat, lon, resolution)
             if tilecode_id not in tilecode_band_values:
                 vals = raster_data[:, int(row), int(col)]

@@ -20,7 +20,7 @@ from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES
 from vgrid.conversion.dggs2geo.h32geo import h32geo
 import geopandas as gpd
 import os
-from pyproj import datadir
+from pyproj import Transformer, datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
 min_res = DGGS_TYPES["h3"]["min_res"]
@@ -98,12 +98,20 @@ def raster2h3(raster_path, resolution=None, output_format="gpd"):
         transform = src.transform
         width, height = src.width, src.height
         band_count = src.count  # Number of bands in the raster
+        src_crs = src.crs
+
+    # Handle Geographic vs Projected CRS
+    if not src_crs.is_geographic:
+        proj_transform = Transformer.from_crs(src_crs, "EPSG:4326", always_xy=True)
+        transformer = lambda _coords: proj_transform.transform(*_coords)
+    else:
+        transformer = lambda _lon, _lat: (_lon, _lat)
 
     # Collect band values during the pixel scan, storing the first sample per H3 cell
     h3_ids_band_values = {}
     for row in range(height):
         for col in range(width):
-            lon, lat = transform * (col, row)
+            lon, lat = transformer(transform * (col, row))
             h3_id = h3.latlng_to_cell(lat, lon, resolution)
             if h3_id not in h3_ids_band_values:
                 vals = raster_data[:, int(row), int(col)]

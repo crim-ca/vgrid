@@ -20,7 +20,7 @@ from vgrid.utils.io import validate_olc_resolution, convert_to_output_format
 from vgrid.conversion.dggs2geo.olc2geo import olc2geo
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, MIN_CELL_AREA, DGGS_TYPES
 import geopandas as gpd
-from pyproj import datadir
+from pyproj import Transformer, datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio 
 olc_res = [2, 4, 6, 8, 10, 11, 12, 13, 14, 15]
@@ -76,12 +76,20 @@ def raster2olc(raster_path, resolution=None, output_format="gpd"):
         transform = src.transform
         width, height = src.width, src.height
         band_count = src.count  # Number of bands in the raster
+        src_crs = src.crs
+
+    # Handle Geographic vs Projected CRS
+    if not src_crs.is_geographic:
+        proj_transform = Transformer.from_crs(src_crs, "EPSG:4326", always_xy=True)
+        transformer = lambda _coords: proj_transform.transform(*_coords)
+    else:
+        transformer = lambda _lon, _lat: (_lon, _lat)
 
     # Collect band values during the pixel scan, storing the first sample per OLC cell
     olc_band_values = {}
     for row in range(height):
         for col in range(width):
-            lon, lat = transform * (col, row)
+            lon, lat = transformer(transform * (col, row))
             olc_id = latlon2olc(lat, lon, resolution)
             if olc_id not in olc_band_values:
                 vals = raster_data[:, int(row), int(col)]

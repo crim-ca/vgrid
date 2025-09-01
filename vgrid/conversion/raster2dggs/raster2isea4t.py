@@ -21,7 +21,7 @@ from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
 
 from vgrid.utils.io import validate_isea4t_resolution, convert_to_output_format
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES, MIN_CELL_AREA
-from pyproj import datadir
+from pyproj import Transformer, datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
 min_res = DGGS_TYPES["isea4t"]["min_res"]
@@ -89,12 +89,20 @@ def raster2isea4t(raster_path, resolution=None, output_format="gpd"):
         transform = src.transform
         width, height = src.width, src.height
         band_count = src.count  # Number of bands in the raster
+        src_crs = src.crs
+
+    # Handle Geographic vs Projected CRS
+    if not src_crs.is_geographic:
+        proj_transform = Transformer.from_crs(src_crs, "EPSG:4326", always_xy=True)
+        transformer = lambda _coords: proj_transform.transform(*_coords)
+    else:
+        transformer = lambda _lon, _lat: (_lon, _lat)
 
     # Collect band values during the pixel scan, storing the first sample per ISEA4T cell
     isea4t_ids_band_values = {}
     for row in range(height):
         for col in range(width):
-            lon, lat = transform * (col, row)
+            lon, lat = transformer(transform * (col, row))
             max_accuracy = ISEA4T_RES_ACCURACY_DICT[39]
             lat_long_point = LatLongPoint(lat, lon, max_accuracy)
             isea4t_cell_max_accuracy = isea4t_dggs.convert_point_to_dggs_cell(lat_long_point)

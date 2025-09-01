@@ -21,7 +21,7 @@ from vgrid.utils.geometry import geodesic_dggs_metrics
 from math import cos, radians
 from vgrid.utils.io import validate_a5_resolution, convert_to_output_format
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES, MIN_CELL_AREA
-from pyproj import datadir
+from pyproj import Transformer, datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
 min_res = DGGS_TYPES["a5"]["min_res"]
@@ -75,12 +75,20 @@ def raster2a5(raster_path, resolution=None, output_format="gpd"):
         transform = src.transform
         width, height = src.width, src.height
         band_count = src.count  # Number of bands in the raster
+        src_crs = src.crs
+
+    # Handle Geographic vs Projected CRS
+    if not src_crs.is_geographic:
+        proj_transform = Transformer.from_crs(src_crs, "EPSG:4326", always_xy=True)
+        transformer = lambda _coords: proj_transform.transform(*_coords)
+    else:
+        transformer = lambda _lon, _lat: (_lon, _lat)
 
     # Collect band values during the pixel scan, storing the first sample per A5 cell
     a5_tokens_band_values = {}
     for row in range(height):
         for col in range(width):
-            lon, lat = transform * (col, row)
+            lon, lat = transformer(transform * (col, row))
             a5_id = a5.lonlat_to_cell((lon, lat), resolution)
             a5_token = a5.bigint_to_hex(a5_id)
             if a5_token not in a5_tokens_band_values:

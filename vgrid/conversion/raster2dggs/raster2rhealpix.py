@@ -20,7 +20,7 @@ from math import cos, radians
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS      
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 import geopandas as gpd
-from pyproj import datadir
+from pyproj import Transformer, datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
 E = WGS84_ELLIPSOID
@@ -83,12 +83,20 @@ def raster2rhealpix(raster_path, resolution=None, output_format="gpd"):
         transform = src.transform
         width, height = src.width, src.height
         band_count = src.count  # Number of bands in the raster
+        src_crs = src.crs
+
+    # Handle Geographic vs Projected CRS
+    if not src_crs.is_geographic:
+        proj_transform = Transformer.from_crs(src_crs, "EPSG:4326", always_xy=True)
+        transformer = lambda _coords: proj_transform.transform(*_coords)
+    else:
+        transformer = lambda _lon, _lat: (_lon, _lat)
 
     # Collect band values during the pixel scan, storing the first sample per rHEALPix cell
     rhealpix_ids_band_values = {}
     for row in range(height):
         for col in range(width):
-            lon, lat = transform * (col, row)
+            lon, lat = transformer(transform * (col, row))
             point = (lon, lat)
             rhealpix_cell = rhealpix_dggs.cell_from_point(
                 resolution, point, plane=False
