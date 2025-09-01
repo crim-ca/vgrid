@@ -204,7 +204,7 @@ def dggrid_compactness(gdf: gpd.GeoDataFrame, dggs_type: str = "DGGRID", crs: st
     cb_ax.set_xlabel(xlabel=f"{dggs_type.upper()} IPQ Compactness", fontsize=14)
     ax.margins(0)
     ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
-    	plt.tight_layout()
+    plt.tight_layout()
 
 
 def dggrid_norm_area_hist(gdf, dggs_type="DGGRID"):
