@@ -118,7 +118,11 @@ def dggridinspect(dggrid_instance, dggs_type: str, resolution: int, crs: str | N
             
     # Generate grid using dggridgen
     dggrid_gdf = dggridgen(dggrid_instance, dggs_type, resolution, output_format="gpd")
-
+    
+    # Remove cells with null or invalid geometry
+    dggrid_gdf = dggrid_gdf.dropna(subset=['geometry'])
+    dggrid_gdf = dggrid_gdf[dggrid_gdf.geometry.is_valid]
+    
     # Add dggs_type column
     dggrid_gdf["dggs_type"] = f"dggrid_{dggs_type.lower()}"
     
@@ -130,8 +134,7 @@ def dggridinspect(dggrid_instance, dggs_type: str, resolution: int, crs: str | N
     if dggrid_gdf.crs.is_geographic:
         dggrid_gdf["cell_area"] = dggrid_gdf.geometry.apply(lambda g: abs(geod.geometry_area_perimeter(g)[0]))
         dggrid_gdf["cell_perimeter"] = dggrid_gdf.geometry.apply(lambda g: abs(geod.geometry_area_perimeter(g)[1]))
-        # dggrid_gdf["crossed"] = dggrid_gdf.geometry.apply(check_crossing_geom)
-        dggrid_gdf["crossed"] = False # no need to check crossing geom
+        dggrid_gdf["crossed"] = dggrid_gdf.geometry.apply(check_crossing_geom)
     else:
         dggrid_gdf["cell_area"] = dggrid_gdf.geometry.area
         dggrid_gdf["cell_perimeter"] = dggrid_gdf.geometry.length

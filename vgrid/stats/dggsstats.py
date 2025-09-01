@@ -41,7 +41,7 @@ def dggsinspect() -> gpd.GeoDataFrame:
             - cell_area: Cell area in square meters
             - cell_perimeter: Cell perimeter in meters
             - crossed: Whether cell crosses the dateline
-            - norm_area: Normalized area (cell_area / mean_area)
+            - normalized_area: Normalized area (cell_area / mean_area)
             - ipq: Isoperimetric Quotient compactness
             - zsc: Zonal Standardized Compactness
     
@@ -166,7 +166,7 @@ def dggsinspect() -> gpd.GeoDataFrame:
                 # Ensure all expected columns exist, add NaN for missing ones
                 expected_columns = [
                     'dggs_type', 'resolution', 'cell_id', 'geometry', 
-                    'cell_area', 'cell_perimeter', 'crossed', 'norm_area', 
+                    'cell_area', 'cell_perimeter', 'crossed', 'normalized_area', 
                     'ipq', 'zsc'
                 ]
                 
@@ -223,17 +223,17 @@ def dggsinspect_cli():
         return None
 
 
-def dggsboxplot(parquet_file: str, y_column: str = "norm_area", y_lim: tuple = (0.5, 1.3)) -> None:
+def dggsboxplot(parquet_file: str, y_column: str = "norm_area", y_lim: tuple = (0.5, 1.3)) -> pd.DataFrame:
     """
     Create a seaborn boxplot from an existing DGGS inspection parquet file.
     
     Args:
         parquet_file (str): Path to the input parquet file containing DGGS inspection data
-        y_column (str): Column name to plot on y-axis (default: "norm_area")
+        y_column (str): Column name to plot on y-axis (default: "normalized_area")
         y_lim (tuple): Y-axis limits as (min, max) tuple (default: (0.5, 1.3))
     
     Returns:
-        None: Saves the plot to the current directory with predefined filename and displays it
+        pd.DataFrame: Summary statistics dataframe grouped by DGGS type
     """
     
     # Read the existing parquet file
@@ -300,6 +300,8 @@ def dggsboxplot(parquet_file: str, y_column: str = "norm_area", y_lim: tuple = (
     print("\nSummary statistics by DGGS type:")
     summary = df.groupby('dggs_type')[y_column].agg(['count', 'mean', 'std', 'min', 'max'])
     print(summary)
+    
+    return summary
 
 
 def dggsboxplot_cli():
@@ -308,7 +310,7 @@ def dggsboxplot_cli():
     
     CLI options:
       --input: Input parquet file path (required)
-      --y-column: Column name to plot on y-axis (default: norm_area)
+      --y-column: Column name to plot on y-axis (default: normalized_area)
       --y-min: Minimum y-axis value (default: 0.5)
       --y-max: Maximum y-axis value (default: 1.3)
     """
@@ -357,7 +359,7 @@ def dggs_dggridinspect(dggs_type: str = None) -> gpd.GeoDataFrame:
             - cell_area: Cell area in square meters
             - cell_perimeter: Cell perimeter in meters
             - crossed: Whether cell crosses the dateline
-            - norm_area: Normalized area (cell_area / mean_area)
+            - normalized_area: Normalized area (cell_area / mean_area)
             - ipq: Isoperimetric Quotient compactness
             - zsc: Zonal Standardized Compactness
     
@@ -422,7 +424,7 @@ def dggs_dggridinspect(dggs_type: str = None) -> gpd.GeoDataFrame:
                 # Ensure all expected columns exist, add NaN for missing ones
                 expected_columns = [
                     'dggs_type', 'resolution', 'cell_id', 'geometry', 
-                    'cell_area', 'cell_perimeter', 'crossed', 'norm_area', 
+                    'cell_area', 'cell_perimeter', 'crossed', 'normalized_area', 
                     'ipq', 'zsc'
                 ]
                 
@@ -485,133 +487,6 @@ def dggs_dggridinspect_cli():
         print(f"Successfully saved {len(result)} records to {output_file}")
         
         return result
-    except Exception as e:
-        print(f"Error: {e}")
-        return None
-
-
-def merge_parquet(folder_path: str = ".") -> pd.DataFrame:
-    """
-    Merge all parquet files in a folder with the same column structure.
-    
-    This function reads all parquet files in the specified folder, validates that they have 
-    the same column structure, and merges them into a single DataFrame. The function handles 
-    both regular DataFrames and GeoDataFrames automatically. The merged data is saved to 
-    the current directory with a predefined filename.
-    
-    Args:
-        folder_path (str): Path to the folder containing parquet files. Defaults to current directory.
-    
-    Returns:
-        pd.DataFrame or gpd.GeoDataFrame: Merged DataFrame containing data from all input files
-    
-    Raises:
-        FileNotFoundError: If the folder doesn't exist or no parquet files are found
-        ValueError: If the parquet files have different column structures
-        Exception: For other file reading or merging errors
-    """
-    
-    import os
-    import glob
-    
-    try:
-        # Find all parquet files in the folder
-        parquet_pattern = os.path.join(folder_path, "*.parquet")
-        parquet_files = glob.glob(parquet_pattern)
-        
-        if not parquet_files:
-            raise FileNotFoundError(f"No parquet files found in {folder_path}")
-        
-        print(f"Found {len(parquet_files)} parquet files in {folder_path}")
-        
-        all_dataframes = []
-        reference_columns = None
-        is_geodf_list = []
-        
-        # Read all parquet files
-        for i, parquet_file in enumerate(parquet_files):
-            print(f"Reading parquet file {i+1}/{len(parquet_files)}: {os.path.basename(parquet_file)}")
-            
-            try:
-                df = gpd.read_parquet(parquet_file)
-                is_geodf = True
-            except:
-                df = pd.read_parquet(parquet_file)
-                is_geodf = False
-            
-            is_geodf_list.append(is_geodf)
-            
-            print(f"  File: {len(df)} rows, {len(df.columns)} columns, {'GeoDataFrame' if is_geodf else 'DataFrame'}")
-            
-            # Set reference columns from first file
-            if reference_columns is None:
-                reference_columns = set(df.columns)
-            else:
-                # Validate column structure
-                if set(df.columns) != reference_columns:
-                    missing_in_current = reference_columns - set(df.columns)
-                    extra_in_current = set(df.columns) - reference_columns
-                    raise ValueError(f"Column structure mismatch in {os.path.basename(parquet_file)}:\n"
-                                   f"Missing columns: {missing_in_current}\n"
-                                   f"Extra columns: {extra_in_current}")
-            
-            # Ensure column order matches the first file
-            if all_dataframes:
-                df = df[all_dataframes[0].columns]
-            
-            all_dataframes.append(df)
-        
-        # Merge all DataFrames
-        print("Merging all DataFrames...")
-        merged_df = pd.concat(all_dataframes, ignore_index=True)
-        
-        print(f"Merged DataFrame: {len(merged_df)} rows, {len(merged_df.columns)} columns")
-        
-        # Ensure it's a GeoDataFrame if any input was a GeoDataFrame
-        if any(is_geodf_list) and not isinstance(merged_df, gpd.GeoDataFrame):
-            merged_df = gpd.GeoDataFrame(merged_df, geometry='geometry')
-        
-        # Save to current directory with predefined filename
-        output_file = "merged_parquet.parquet"
-        print(f"Saving merged data to: {output_file}")
-        merged_df.to_parquet(output_file, index=False)
-        print(f"Successfully saved merged data to {output_file}")
-        
-        return merged_df
-        
-    except FileNotFoundError as e:
-        print(f"File not found error: {e}")
-        raise
-    except ValueError as e:
-        print(f"Value error: {e}")
-        raise
-    except Exception as e:
-        print(f"Unexpected error: {e}")
-        raise
-
-
-def merge_parquet_cli():
-    """
-    Command-line interface for merging all parquet files in a folder with the same column structure.
-    
-    CLI options:
-      --folder: Folder path containing parquet files (optional, defaults to current directory)
-    """
-    
-    parser = argparse.ArgumentParser(description="Merge all parquet files in a folder with the same column structure")
-    parser.add_argument('-folder','--folder', type=str, default=".",
-                       help='Path to the folder containing parquet files (default: current directory)')
-    
-    args = parser.parse_args()
-    
-    try:
-        result = merge_parquet(folder_path=args.folder)
-        
-        print(f"Total rows: {len(result)}")
-        print(f"Columns: {list(result.columns)}")
-        
-        return result
-        
     except Exception as e:
         print(f"Error: {e}")
         return None
