@@ -476,6 +476,31 @@ def validate_olc_resolution(resolution: int) -> int:
     return resolution
 
 
+def validate_vgrid_resolution(resolution: int) -> int:
+    """
+    Validate VGRID resolution is within valid bounds.
+    
+    Args:
+        resolution (int): Resolution value to validate
+        
+    Returns:
+        int: Validated resolution value
+        
+    Raises:
+        ValueError: If resolution is out of bounds [-31, 31]
+        TypeError: If resolution is not an integer
+    """
+    if not isinstance(resolution, int):
+        raise TypeError(
+            f"Resolution must be an integer, got {type(resolution).__name__}"
+        )
+    if resolution < -31:  # -MAX_HIERARCHY_LEVEL for VGRID
+        raise ValueError(f"Resolution must be >= -31, got {resolution}")
+    if resolution > 31:  # MAX_HIERARCHY_LEVEL for VGRID
+        raise ValueError(f"Resolution must be <= 31, got {resolution}")
+    return resolution
+
+
 def validate_dggal_type(dggs_type: str): 
     dggs_type = dggs_type.strip().lower()   
     available_types = list(DGGAL_TYPES.keys())

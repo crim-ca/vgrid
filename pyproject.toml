@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "vgrid"
-version = "1.5.2"
+version = "1.4.0"
 description = "Vgrid - DGGS and Cell-based Geocoding Utilites"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -213,7 +213,7 @@ tilecodegrid = "vgrid.generator.tilecodegrid:tilecodegrid_cli"
 quadkeygrid = "vgrid.generator.quadkeygrid:quadkeygrid_cli"
 maidenheadgrid = "vgrid.generator.maidenheadgrid:maidenheadgrid_cli"
 garsgrid = "vgrid.generator.garsgrid:garsgrid_cli"
-
+vgridgen = "vgrid.generator.vgridgen:vgridgen_cli"
 
 # DGGS Inspect
 h3inspect = "vgrid.stats.h3stats:h3inspect_cli"
