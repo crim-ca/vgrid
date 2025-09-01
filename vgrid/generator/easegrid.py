@@ -1,13 +1,21 @@
 """
-EASE DGGS Grid Generator Module
+EASE Grid Generator Module
+
+Generates EASE (Equal-Area Scalable Earth) DGGS grids for specified resolutions with automatic cell generation and validation using equal-area projection system.
+
+Key Functions:
+- ease_grid(): Main grid generation function for whole world
+- ease_grid_within_bbox(): Grid generation within bounding box
+- easegrid(): User-facing function with multiple output formats
+- easegrid_cli(): Command-line interface for grid generation
 """
 import argparse
 import json
 import geopandas as gpd
 from shapely.geometry import Polygon, box
 from tqdm import tqdm
-from vgrid.dggs.easedggs.constants import grid_spec, ease_crs, geo_crs, levels_specs
-from vgrid.dggs.easedggs.dggs.grid_addressing import (
+from ease_dggs.constants import grid_spec, ease_crs, geo_crs, levels_specs        
+from ease_dggs.dggs.grid_addressing import (
     grid_ids_to_geos,
     geo_polygon_to_grid_ids,
 )

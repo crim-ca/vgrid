@@ -1,3 +1,14 @@
+"""
+DGGAL Grid Generator Module
+
+Generates DGGAL (Discrete Global Grids with Adaptive Localization) grids for multiple grid types with automatic cell generation and validation.
+
+Key Functions:
+- dggalgrid(): Main grid generation function with multiple DGGAL types
+- dggalgen(): User-facing function with multiple output formats
+- dggalgen_cli(): Command-line interface for grid generation
+"""
+
 import argparse
 import sys
 import geopandas as gpd
@@ -8,7 +19,6 @@ from vgrid.utils.io import validate_dggal_resolution, validate_dggal_type
 from vgrid.conversion.dggs2geo.dggal2geo import dggal2geo
 
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries
-from shapely.geometry import Polygon
 from tqdm import tqdm
 
 # Import dggal library
@@ -52,10 +62,11 @@ def dggalgrid(
    # Set up bbox for listZones if provided
     geo_extent = wholeWorld  # Default to whole world
     if bbox:
-        # bbox should be (min_lat, min_lon, max_lat, max_lon)
-        min_lat, min_lon, max_lat, max_lon = bbox
+        # bbox should be (min_lon, min_lat, max_lon, max_lat)
+        min_lon, min_lat, max_lon, max_lat = bbox
         # Validate bbox coordinates
-        if min_lat < 90 and min_lat > -90 and max_lat < 90 and max_lat > -90:
+        valid_lat = (-90 < min_lat < 90) and (-90 < max_lat < 90)
+        if valid_lat:
             ll = GeoPoint(min_lat, min_lon)
             ur = GeoPoint(max_lat, max_lon)
             geo_extent = GeoExtent(ll, ur)
@@ -148,7 +159,7 @@ def dggalgrid_cli():
         dest="bbox",
         required=False,
         type=str,
-        help="Bounding box as 'min_lat,min_lon,max_lat,max_lon' (e.g., '10,100,20,110')",
+        help="Bounding box as 'min_lon,min_lat,max_lon,max_lat' (e.g., '100,10,110,20')",
     )
     parser.add_argument(
         "-f",
@@ -168,7 +179,7 @@ def dggalgrid_cli():
             if len(bbox_parts) == 4:
                 bbox_tuple = tuple(float(x) for x in bbox_parts)
             else:
-                print("Error: bbox must be in format 'min_lat,min_lon,max_lat,max_lon'", file=sys.stderr)
+                print("Error: bbox must be in format 'min_lon,min_lat,max_lon,max_lat'", file=sys.stderr)
                 sys.exit(1)
         except ValueError:
             print("Error: bbox coordinates must be numeric", file=sys.stderr)

@@ -1,5 +1,18 @@
 """
-Vector to rHEALPix DGGS Grid Conversion Module
+rHEALPix Grid Conversion Module
+
+This module provides comprehensive functionality for converting vector geometries to rHEALPix grid cells.
+rHEALPix is a hierarchical geospatial indexing system that divides the Earth's surface into cells of
+varying resolutions, from 0 (coarsest) to 30 (finest).
+
+Key Features:
+- Convert points, lines, and polygons to rHEALPix grid cells
+- Support for multiple input formats (files, URLs, DataFrames, GeoDataFrames, GeoJSON)
+- Multiple spatial predicates for polygon conversion
+- Topology preservation mode to ensure disjoint features have disjoint rHEALPix cells
+- rHEALPix compact mode to reduce cell count for polygons
+- Multiple output formats (GeoJSON, GPKG, Parquet, CSV, Shapefile)
+- Command-line interface for batch processing
 """
 
 import sys
@@ -8,123 +21,112 @@ import argparse
 from shapely.geometry import box, MultiPoint, MultiLineString, MultiPolygon
 import geopandas as gpd
 from tqdm import tqdm
-from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
+from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS      
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries, rhealpix_cell_to_polygon
 from vgrid.conversion.dggscompact.rhealpixcompact import rhealpix_compact
 from vgrid.utils.geometry import check_predicate
-from vgrid.stats.rhealpixstats import rhealpix_metrics
+from vgrid.stats.rhealpixstats import rhealpix_metrics  
 from vgrid.utils.geometry import (
     shortest_point_distance,
-    shortest_polyline_distance,
-    shortest_polygon_distance,
 )
-from vgrid.utils.io import validate_rhealpix_resolution,process_input_data_vector, convert_to_output_format
-rhealpix_dggs = RHEALPixDGGS()
+from vgrid.utils.io import validate_rhealpix_resolution, process_input_data_vector, convert_to_output_format
+from vgrid.utils.constants import STRUCTURED_FORMATS, OUTPUT_FORMATS
+from vgrid.utils.io import DGGS_TYPES
 
+min_res = DGGS_TYPES["rhealpix"]["min_res"]
+max_res = DGGS_TYPES["rhealpix"]["max_res"]
+rhealpix_dggs = RHEALPixDGGS()      
+    
 def point2rhealpix(
-    rhealpix_dggs,
+    feature,
     resolution,
-    point,
     feature_properties=None,
     predicate=None,
     compact=False,
     topology=False,
     include_properties=True,
-    all_points=None,
 ):
-    """Convert point geometry to rHEALPix grid cells.
-    
-    Args:
-        rhealpix_dggs: RHEALPixDGGS instance
-        resolution: rHEALPix resolution level
-        point: Point geometry
-        feature_properties: Optional properties to include
-        predicate: Spatial predicate for filtering
-        compact: Enable compact mode
-        topology: Enable topology preserving mode
-        include_properties: Whether to include properties
-        all_points: All points for topology preservation
-        
-    Returns:
-        list: List of rHEALPix feature dictionaries
     """
-    # If topology preservation is enabled, calculate appropriate resolution
-    if topology:
-        if all_points is None:
-            raise ValueError("all_points parameter is required when topology=True")
-        shortest_distance = shortest_point_distance(all_points)
-        # print(shortest_distance)
-        if shortest_distance > 0:
-            for res in range(16):
-                _, avg_edge_length, _ = rhealpix_metrics(res)
-                cell_diameter = avg_edge_length * 2
-                if cell_diameter < shortest_distance:
-                    resolution = res
-                    break
-            else:
-                resolution = 15
-    
-    rhealpix_rows = []
-    seed_cell = rhealpix_dggs.cell_from_point(
-        resolution, (point.x, point.y), plane=False
-    )
+    Convert a point geometry to rHEALPix grid cells.
 
-    seed_cell_polygon = rhealpix_cell_to_polygon(seed_cell)
-    if seed_cell_polygon:
-        seed_cell_id = str(seed_cell)
-        num_edges = 4
-        if seed_cell.ellipsoidal_shape() == "dart":
-            num_edges = 3
-        row = geodesic_dggs_to_geoseries(
-            "rhealpix", seed_cell_id, resolution, seed_cell_polygon, num_edges
+    Args:
+        feature (shapely.geometry.Point or shapely.geometry.MultiPoint): Point geometry to convert
+        resolution (int): rHEALPix resolution level [0..30]
+        feature_properties (dict, optional): Properties to include in output features
+        predicate (str, optional): Spatial predicate to apply (not used for points)
+        compact (bool, optional): Enable rHEALPix compact mode (not used for points)
+        topology (bool, optional): Enable topology preserving mode (handled by geodataframe2rhealpix)
+        include_properties (bool, optional): Whether to include properties in output
+
+    Returns:
+        list: List of dictionaries representing rHEALPix cells containing the point(s)
+
+    Example:
+        >>> from shapely.geometry import Point
+        >>> point = Point(-122.4194, 37.7749)  # San Francisco
+        >>> cells = point2rhealpix(point, 10, {"name": "SF"})
+        >>> len(cells)
+        1
+    """     
+    rhealpix_rows = []
+    if feature.geom_type in ("Point"):
+        points = [feature]
+    elif feature.geom_type in ("MultiPoint"):
+        points = list(feature.geoms)
+    else:
+        return []
+    
+    for point in points:
+        seed_cell = rhealpix_dggs.cell_from_point(
+            resolution, (point.x, point.y), plane=False
         )
-        if include_properties and feature_properties:
-            row.update(feature_properties)
-        rhealpix_rows.append(row)
+
+        seed_cell_polygon = rhealpix_cell_to_polygon(seed_cell)
+        if seed_cell_polygon:
+            seed_cell_id = str(seed_cell)
+            num_edges = 4
+            if seed_cell.ellipsoidal_shape() == "dart":
+                num_edges = 3
+            row = geodesic_dggs_to_geoseries(
+                "rhealpix", seed_cell_id, resolution, seed_cell_polygon, num_edges
+            )
+            if include_properties and feature_properties:
+                row.update(feature_properties)
+            rhealpix_rows.append(row)
     return rhealpix_rows
 
 
 def polyline2rhealpix(
-    rhealpix_dggs,
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
     topology=False,
     include_properties=True,
-    all_polylines=None,
 ):
-    """Convert polyline geometry to rHEALPix grid cells.
-    
-    Args:
-        rhealpix_dggs: RHEALPixDGGS instance
-        resolution: rHEALPix resolution level
-        feature: LineString or MultiLineString geometry
-        feature_properties: Optional properties to include
-        predicate: Spatial predicate for filtering
-        compact: Enable compact mode
-        topology: Enable topology preserving mode
-        include_properties: Whether to include properties
-        all_polylines: All polylines for topology preservation
-        
-    Returns:
-        list: List of rHEALPix feature dictionaries
     """
-    # If topology preservation is enabled, calculate appropriate resolution
-    if topology:
-        if all_polylines is None:
-            raise ValueError("all_polylines parameter is required when topology=True")
-        shortest_distance = shortest_polyline_distance(all_polylines)
-        if shortest_distance > 0:
-            for res in range(16):
-                _, avg_edge_length, _ = rhealpix_metrics(res)
-                cell_diameter = avg_edge_length * 2
-                if cell_diameter < shortest_distance:
-                    resolution = res
-                    break
-            else:
-                resolution = 15
+    Convert a polyline geometry to rHEALPix grid cells.
+
+    Args:
+        feature (shapely.geometry.LineString or shapely.geometry.MultiLineString): Polyline geometry to convert
+        resolution (int): rHEALPix resolution level [0..30]
+        feature_properties (dict, optional): Properties to include in output features
+        predicate (str, optional): Spatial predicate to apply (not used for polylines)
+        compact (bool, optional): Enable rHEALPix compact mode (not used for polylines)
+        topology (bool, optional): Enable topology preserving mode (handled by geodataframe2rhealpix)
+        include_properties (bool, optional): Whether to include properties in output
+
+    Returns:
+        list: List of dictionaries representing rHEALPix cells intersecting the polyline
+
+    Example:
+        >>> from shapely.geometry import LineString
+        >>> line = LineString([(-122.4194, 37.7749), (-122.4000, 37.7800)])
+        >>> cells = polyline2rhealpix(line, 10, {"name": "route"})
+        >>> len(cells) > 0
+        True
+    """
     rhealpix_rows = []
     polylines = []
     if feature.geom_type in ("LineString"):
@@ -188,52 +190,40 @@ def polyline2rhealpix(
                     row.update(feature_properties)
                 rhealpix_rows.append(row)
 
- 
-
     return rhealpix_rows
 
 
 def polygon2rhealpix(
-    rhealpix_dggs,
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
     topology=False,
     include_properties=True,
-    all_polygons=None,
 ):
-    """Convert polygon geometry to rHEALPix grid cells.
-    
-    Args:
-        rhealpix_dggs: RHEALPixDGGS instance
-        resolution: rHEALPix resolution level
-        feature: Polygon or MultiPolygon geometry
-        feature_properties: Optional properties to include
-        predicate: Spatial predicate for filtering
-        compact: Enable compact mode
-        topology: Enable topology preserving mode
-        include_properties: Whether to include properties
-        all_polygons: All polygons for topology preservation
-        
-    Returns:
-        list: List of rHEALPix feature dictionaries
     """
-     # If topology preservation is enabled, calculate appropriate resolution
-    if topology:
-        if all_polygons is None:
-            raise ValueError("all_polygons parameter is required when topology=True")
-        shortest_distance = shortest_polygon_distance(all_polygons)
-        if shortest_distance > 0:
-            for res in range(16):
-                _, avg_edge_length, _ = rhealpix_metrics(res)
-                cell_diameter = avg_edge_length * 2
-                if cell_diameter < shortest_distance:
-                    resolution = res
-                    break
-            else:
-                resolution = 15
+    Convert a polygon geometry to rHEALPix grid cells.
+
+    Args:
+        feature (shapely.geometry.Polygon or shapely.geometry.MultiPolygon): Polygon geometry to convert
+        resolution (int): rHEALPix resolution level [0..30]
+        feature_properties (dict, optional): Properties to include in output features
+        predicate (str, optional): Spatial predicate to apply ('intersect', 'within', 'centroid_within', 'largest_overlap')
+        compact (bool, optional): Enable rHEALPix compact mode to reduce cell count
+        topology (bool, optional): Enable topology preserving mode (handled by geodataframe2rhealpix)
+        include_properties (bool, optional): Whether to include properties in output
+
+    Returns:
+        list: List of dictionaries representing rHEALPix cells based on predicate
+
+    Example:
+        >>> from shapely.geometry import Polygon
+        >>> poly = Polygon([(-122.5, 37.7), (-122.3, 37.7), (-122.3, 37.9), (-122.5, 37.9)])
+        >>> cells = polygon2rhealpix(poly, 10, {"name": "area"}, predicate="intersect")
+        >>> len(cells) > 0
+        True
+    """
     rhealpix_rows = []
     polygons = []
     if feature.geom_type in ("Polygon"):
@@ -302,229 +292,129 @@ def polygon2rhealpix(
     return rhealpix_rows
 
 
-def geometry2rhealpix(
-    geometries,
-    resolution,
-    properties_list=None,
+def geodataframe2rhealpix(
+    gdf,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
     include_properties=True,
 ):
-    """Convert list of geometries to rHEALPix grid cells.
-    
-    Args:
-        geometries: Single geometry or list of geometries
-        resolution: rHEALPix resolution level
-        properties_list: Optional list of properties for each geometry
-        predicate: Spatial predicate for filtering
-        compact: Enable compact mode
-        topology: Enable topology preserving mode
-        include_properties: Whether to include properties
-        
-    Returns:
-        dict: GeoJSON FeatureCollection with rHEALPix features
     """
-    # Handle single geometry or list of geometries
-    if not isinstance(geometries, list):
-        geometries = [geometries]
+    Convert a GeoDataFrame to rHEALPix grid cells.
 
-    # Handle properties
-    if properties_list is None:
-        properties_list = [{} for _ in geometries]
-    elif not isinstance(properties_list, list):
-        properties_list = [properties_list for _ in geometries]
+    Args:
+        gdf (geopandas.GeoDataFrame): GeoDataFrame to convert
+        resolution (int, optional): rHEALPix resolution level [0..30]. Required when topology=False, auto-calculated when topology=True
+        predicate (str, optional): Spatial predicate to apply for polygons ('intersect', 'within', 'centroid_within', 'largest_overlap')
+        compact (bool, optional): Enable rHEALPix compact mode for polygons
+        topology (bool, optional): Enable topology preserving mode to ensure disjoint features have disjoint rHEALPix cells
+        include_properties (bool, optional): Whether to include properties in output
 
-    
-    rhealpix_rows = []
+    Returns:
+        geopandas.GeoDataFrame: GeoDataFrame with rHEALPix grid cells
 
-    # Collect all points, polylines, and polygons for topology preservation if needed
-    all_points = None
-    all_polylines = None
-    all_polygons = None
-    if topology:
+    Example:
+        >>> import geopandas as gpd
+        >>> from shapely.geometry import Point
+        >>> gdf = gpd.GeoDataFrame({
+        ...     'name': ['San Francisco'],
+        ...     'geometry': [Point(-122.4194, 37.7749)]
+        ... })
+        >>> result = geodataframe2rhealpix(gdf, 10)
+        >>> len(result) > 0
+        True
+    """  
+    # Process topology for points and multipoints if enabled
+    if topology:    
+        estimated_resolution = resolution
+        # Collect all points for topology preservation
         points_list = []
-        polylines_list = []
-        polygons_list = []
-        for i, geom in enumerate(geometries):
+        for _, row in gdf.iterrows():
+            geom = row.geometry
             if geom is None:
                 continue
             if geom.geom_type == "Point":
                 points_list.append(geom)
             elif geom.geom_type == "MultiPoint":
                 points_list.extend(list(geom.geoms))
-            elif geom.geom_type == "LineString":
-                polylines_list.append(geom)
-            elif geom.geom_type == "MultiLineString":
-                polylines_list.extend(list(geom.geoms))
-            elif geom.geom_type == "Polygon":
-                polygons_list.append(geom)
-            elif geom.geom_type == "MultiPolygon":
-                polygons_list.extend(list(geom.geoms))
+        
         if points_list:
             all_points = MultiPoint(points_list)
-        if polylines_list:
-            all_polylines = MultiLineString(polylines_list)
-        if polygons_list:
-            all_polygons = MultiPolygon(polygons_list)
+            
+            # Calculate the shortest distance between all points
+            shortest_distance = shortest_point_distance(all_points)
+            
+            # Find resolution where rHEALPix cell size is smaller than shortest distance
+            # This ensures disjoint points have disjoint rHEALPix cells
+            if shortest_distance > 0:
+                for res in range(min_res, max_res+1):
+                    _, avg_edge_length, _, _ = rhealpix_metrics(res)
+                    # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
+                    cell_diameter = avg_edge_length * 2
+                    if cell_diameter < shortest_distance:
+                        estimated_resolution = res
+                        break     
+                        
+        resolution = estimated_resolution
 
-    for idx, geom in enumerate(tqdm(geometries, desc="Processing features")):
+    resolution = validate_rhealpix_resolution(resolution)
+        
+    rhealpix_rows = []
+    
+    for _, row in tqdm(gdf.iterrows(), desc="Processing features", total=len(gdf)):
+        geom = row.geometry
         if geom is None:
             continue
-        props = (
-            properties_list[idx]
-            if properties_list and idx < len(properties_list)
-            else {}
-        )
+        
+        props = row.to_dict()
+        if "geometry" in props:
+            del props["geometry"]
+        
         if not include_properties:
             props = {}
-        if geom.geom_type == "Point":
+        
+        if geom.geom_type == "Point" or geom.geom_type == "MultiPoint":
             rhealpix_rows.extend(
                 point2rhealpix(
-                    rhealpix_dggs,
-                    resolution,
-                    geom,
-                    props,
-                    predicate,
-                    compact,
-                    topology,
-                    include_properties,
-                    all_points,
+                    feature=geom,
+                    resolution=resolution,
+                    feature_properties=props,
+                    predicate=predicate,
+                    compact=compact,
+                    topology=topology,  # Topology already processed above
+                    include_properties=include_properties,
                 )
             )
-        elif geom.geom_type == "MultiPoint":
-            for pt in geom.geoms:
-                rhealpix_rows.extend(
-                    point2rhealpix(
-                        rhealpix_dggs,
-                        resolution,
-                        pt,
-                        props,
-                        predicate,
-                        compact,
-                        topology,
-                        include_properties,
-                        all_points,
-                    )
-                )
+        
         elif geom.geom_type in ("LineString", "MultiLineString"):
             rhealpix_rows.extend(
                 polyline2rhealpix(
-                    rhealpix_dggs,
-                    resolution,
-                    geom,
-                    props,
-                    predicate,
-                    compact,
-                    topology,
-                    include_properties,
-                    all_polylines,
+                    feature=geom,
+                    resolution=resolution,
+                    feature_properties=props,
+                    predicate=predicate,
+                    compact=compact,
+                    include_properties=include_properties,
                 )
             )
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
             rhealpix_rows.extend(
                 polygon2rhealpix(
-                    rhealpix_dggs,
-                    resolution,
-                    geom,
-                    props,
-                    predicate,
-                    compact,
-                    topology,
-                    include_properties,
-                    all_polygons,
+                    feature=geom,
+                    resolution=resolution,
+                    feature_properties=props,
+                    predicate=predicate,
+                    compact=compact,
+                    include_properties=include_properties,
                 )
             )
     return gpd.GeoDataFrame(rhealpix_rows, geometry="geometry", crs="EPSG:4326")
 
 
-def dataframe2rhealpix(
-    df,
-    resolution,
-    predicate=None,
-    compact=False,
-    topology=False,
-    include_properties=True,
-):
-    """Convert pandas DataFrame with geometry column to rHEALPix grid cells.
-    
-    Args:
-        df: pandas DataFrame with geometry column
-        resolution: rHEALPix resolution level
-        predicate: Spatial predicate for filtering
-        compact: Enable compact mode
-        topology: Enable topology preserving mode
-        include_properties: Whether to include properties
-        
-    Returns:
-        dict: GeoJSON FeatureCollection with rHEALPix features
-    """
-    geometries = []
-    properties_list = []
-    for idx, row in df.iterrows():
-        geom = row.geometry if "geometry" in row else row["geometry"]
-        if geom is not None:
-            geometries.append(geom)
-            props = row.to_dict()
-            if "geometry" in props:
-                del props["geometry"]
-            properties_list.append(props)
-    return geometry2rhealpix(
-        geometries,
-        resolution,
-        properties_list,
-        predicate,
-        compact,
-        topology,
-        include_properties,
-    )
-
-
-def geodataframe2rhealpix(
-    gdf,
-    resolution,
-    predicate=None,
-    compact=False,
-    topology=False,
-    include_properties=True,
-):
-    """Convert GeoDataFrame to rHEALPix grid cells.
-    
-    Args:
-        gdf: GeoDataFrame with geometry column
-        resolution: rHEALPix resolution level
-        predicate: Spatial predicate for filtering
-        compact: Enable compact mode
-        topology: Enable topology preserving mode
-        include_properties: Whether to include properties
-        
-    Returns:
-        dict: GeoJSON FeatureCollection with rHEALPix features
-    """
-    geometries = []
-    properties_list = []
-    for idx, row in gdf.iterrows():
-        geom = row.geometry
-        if geom is not None:
-            geometries.append(geom)
-            props = row.to_dict()
-            if "geometry" in props:
-                del props["geometry"]
-            properties_list.append(props)
-    return geometry2rhealpix(
-        geometries,
-        resolution,
-        properties_list,
-        predicate,
-        compact,
-        topology,
-        include_properties,
-    )
-
-
 def vector2rhealpix(
-    data,
-    resolution,
+    vector_data,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -534,39 +424,60 @@ def vector2rhealpix(
 ):
     """
     Convert vector data to rHEALPix grid cells from various input formats.
-    If output_format is a file-based format (csv, geojson, shapefile, gpkg, parquet, geoparquet),
-    the output will be saved to a file in the current directory with a default name based on the input.
-    Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
+
+    Args:
+        vector_data (str, geopandas.GeoDataFrame, pandas.DataFrame, dict, or list): Input vector data
+        resolution (int, optional): rHEALPix resolution level [0..30]. Required when topology=False, auto-calculated when topology=True
+        predicate (str, optional): Spatial predicate to apply for polygons ('intersect', 'within', 'centroid_within', 'largest_overlap')
+        compact (bool, optional): Enable rHEALPix compact mode for polygons
+        topology (bool, optional): Enable topology preserving mode to ensure disjoint features have disjoint rHEALPix cells
+        output_format (str, optional): Output format ('gpd', 'geojson', 'csv', 'shapefile', 'gpkg', 'parquet', 'geoparquet')
+        include_properties (bool, optional): Whether to include properties in output
+        **kwargs: Additional arguments passed to process_input_data_vector
+
+    Returns:
+        geopandas.GeoDataFrame, dict, or str: Output in the specified format. If output_format is a file-based format,
+        the output will be saved to a file in the current directory with a default name based on the input.
+        Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
+
+    Example:
+        >>> result = vector2rhealpix("data/points.geojson", resolution=10, output_format="geojson")
+        >>> print(f"Output saved to: {result}")
     """
-    resolution = validate_rhealpix_resolution(resolution)   
-    gdf = process_input_data_vector(data, **kwargs)
+    # Validate resolution parameter
+    if not topology and resolution is None:
+        raise ValueError("resolution parameter is required when topology=False")
+    
+    # Only validate resolution if it's not None
+    if resolution is not None:
+        resolution = validate_rhealpix_resolution(resolution)
+    
+    gdf = process_input_data_vector(vector_data, **kwargs)
     result = geodataframe2rhealpix(
         gdf, resolution, predicate, compact, topology, include_properties
     )
-    file_formats = [
-        "csv",
-        "geojson",
-        "json",
-        "shapefile",
-        "shp",
-        "gpkg",
-        "geopackage",
-        "parquet",
-        "geoparquet",
-    ]
+
     output_name = None
-    if output_format in file_formats:
-        if isinstance(data, str):
-            base = os.path.splitext(os.path.basename(data))[0]
-            output_name = f"{base}2rhealpix_{resolution}"
+    if output_format in OUTPUT_FORMATS: 
+        if isinstance(vector_data, str):
+            base = os.path.splitext(os.path.basename(vector_data))[0]
+            output_name = f"{base}2rhealpix"        
         else:
-            output_name = f"rhealpix_{resolution}"
+            output_name = f"rhealpix"
     return convert_to_output_format(result, output_format, output_name)
 
 
 def vector2rhealpix_cli():
     """
     Command-line interface for vector2rhealpix conversion.
+    
+    This function provides a command-line interface for converting vector data to rHEALPix grid cells.
+    It supports various input formats and output formats, with options for resolution control,
+    spatial predicates, compact mode, and topology preservation.
+    
+    Usage:
+        python vector2rhealpix.py -i input.geojson -r 10 -f geojson
+        python vector2rhealpix.py -i input.shp -r 8 -p intersect -c -t
     """
     parser = argparse.ArgumentParser(
         description="Convert vector data to rHEALPix grid cells"
@@ -576,10 +487,8 @@ def vector2rhealpix_cli():
         "-r",
         "--resolution",
         type=int,
-        choices=range(16),
-        metavar="[0-15]",
-        help="rHEALPix resolution [0..15] (0=coarsest, 15=finest)",
-    )
+        choices=range(min_res, max_res+1),
+        help=f"rHEALPix resolution [{min_res}..{max_res}]. Required when topology=False, auto-calculated when topology=True")
     parser.add_argument(
         "-p",
         "--predicate",
@@ -605,44 +514,24 @@ def vector2rhealpix_cli():
     parser.add_argument(
         "-f",
         "--output_format",
-        default="geojson",
-        choices=[
-            "geojson_dict",
-            "json_dict",
-            "geojson",
-            "json",
-            "csv",
-            "gpd",
-            "gdf",
-            "shp",
-            "shapefile",
-            "gpkg",
-            "geopackage",
-            "parquet",
-            "geoparquet",
-            None,
-        ],
-        help="Output format (default: geojson). Use 'geojson_dict' for Python dict, None for list of dicts.",
+        type=str,
+        choices=OUTPUT_FORMATS,
+        default="gpd",
     )
     args = parser.parse_args()
-    args.resolution = validate_rhealpix_resolution(args.resolution)     
-    data = args.input
+    
     try:
         result = vector2rhealpix(
-            data,
-            args.resolution,
+            vector_data=args.input,
+            resolution=args.resolution,
             predicate=args.predicate,
             compact=args.compact,
             topology=args.topology,
             output_format=args.output_format,
             include_properties=args.include_properties,
         )
-        if args.output_format == "geojson":
-            print(f"Output saved to {result}")
-        elif args.output_format in ["geojson_dict", "json_dict"]:
-            print(f"GeoJSON dict generated with {len(result)} features.")
-        elif args.output_format is None:
-            print(f"GeoDataFrame with {len(result)} rHEALPix cell rows returned.")
+        if args.output_format in STRUCTURED_FORMATS:
+            print(result)
         # For file outputs, the utility prints the saved path
     except Exception as e:
         print(f"Error: {str(e)}", file=sys.stderr)

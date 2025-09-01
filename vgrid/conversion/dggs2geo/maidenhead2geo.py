@@ -1,13 +1,16 @@
 """
-Convert Maidenhead grid cell IDs to Shapely Polygons and GeoJSON.
+Maidenhead to Geographic Coordinate Conversion Module
 
-This module provides functions to convert Maidenhead locator grid cell IDs to
-Shapely geometry objects and GeoJSON features. Maidenhead locators are commonly
-used in amateur radio for specifying geographic locations.
+This module provides functionality to convert Maidenhead locator grid cell IDs to 
+geographic coordinates and various geometric representations. Maidenhead locators 
+are a grid-based coordinate system commonly used in amateur radio for specifying 
+geographic locations with high precision.
 
-Functions:
-    maidenhead2geo: Convert Maidenhead IDs to Shapely Polygon objects
-    maidenhead2geojson: Convert Maidenhead IDs to GeoJSON FeatureCollection
+Key Functions:
+    maidenhead2geo: Convert Maidenhead cell IDs to Shapely Polygons
+    maidenhead2geojson: Convert Maidenhead cell IDs to GeoJSON FeatureCollection
+    maidenhead2geo_cli: Command-line interface for polygon conversion
+    maidenhead2geojson_cli: Command-line interface for GeoJSON conversion
 """
 
 import json

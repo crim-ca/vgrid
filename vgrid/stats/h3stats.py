@@ -8,14 +8,16 @@ import numpy as np
 import argparse
 import h3
 import geopandas as gpd
-from vgrid.utils.geometry import check_crossing_geom        
+from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scale           
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 from vgrid.utils.constants import DGGS_TYPES, VMIN_HEX, VMAX_HEX, VCENTER_HEX
 from vgrid.generator.h3grid import h3grid
+min_res = DGGS_TYPES["h3"]["min_res"]
+max_res = DGGS_TYPES["h3"]["max_res"]           
 
-def h3_metrics(res, unit: str = "m"):
+def h3_metrics(res, unit: str = "km"):                  
     """
     Return comprehensive metrics for a resolution including number of cells, 
     average edge length, average area, and area extrema analysis.
@@ -37,7 +39,7 @@ def h3_metrics(res, unit: str = "m"):
     num_cells = h3.get_num_cells(res)
     avg_edge_len = h3.average_hexagon_edge_length(res, unit=length_unit)
     avg_area = h3.average_hexagon_area(res, unit=area_unit)
-    
+    cls = characteristic_length_scale(avg_area, unit=unit)                  
     # Area extrema analysis
     # Precompute base (resolution 0) hex cells (exclude pentagons)
     base_hex_cells = [idx for idx in h3.get_res0_cells() if not h3.is_pentagon(idx)]
@@ -75,9 +77,10 @@ def h3_metrics(res, unit: str = "m"):
         f'min_area_{unit_label}': min_pent_area,
         f'max_area_{unit_label}': max_hex_area,
         'max_min_ratio': hex_pent_ratio,
+        'cls': cls
     }
 
-def h3stats(unit: str = "m"):
+def h3stats(unit: str = "km"):      
     """
     Generate comprehensive statistics for H3 DGGS cells.
     
@@ -102,8 +105,7 @@ def h3stats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res, max_res = DGGS_TYPES["h3"]   
-    
+       
     # Initialize lists to store data
     resolutions = []
     num_cells_list = []
@@ -112,10 +114,10 @@ def h3stats(unit: str = "m"):
     min_areas = []
     max_areas = []
     max_min_ratios = []
-    
+    cls_list = []
     for res in range(min_res, max_res + 1):
         # Get comprehensive metrics
-        metrics_data = h3_metrics(res, unit=unit)
+        metrics_data = h3_metrics(res, unit=unit)       # length unit is km, area unit is km2
         
         resolutions.append(res)
         num_cells_list.append(metrics_data['number_of_cells'])
@@ -124,7 +126,7 @@ def h3stats(unit: str = "m"):
         min_areas.append(metrics_data[f'min_area_{unit}2'])
         max_areas.append(metrics_data[f'max_area_{unit}2'])
         max_min_ratios.append(metrics_data['max_min_ratio'])
-    
+        cls_list.append(metrics_data['cls'])
     # Create DataFrame
     # Build column labels with unit awareness (lower case)
     avg_edge_len = f"avg_edge_len_{unit}"
@@ -132,7 +134,7 @@ def h3stats(unit: str = "m"):
     avg_area = f"avg_area_{unit_area_label}"
     min_area = f"min_area_{unit_area_label}"
     max_area = f"max_area_{unit_area_label}"
-
+    cls_label = f"cls_{unit}"
     df = pd.DataFrame({
         'resolution': resolutions,
         'number_of_cells': num_cells_list,
@@ -140,12 +142,13 @@ def h3stats(unit: str = "m"):
         avg_area: avg_areas,
         min_area: min_areas,
         max_area: max_areas,
-        'max_min_ratio': max_min_ratios
+        'max_min_ratio': max_min_ratios,
+        cls_label: cls_list
     })
     
     return df
 
-def h3stats_cli(unit: str = "m"):
+def h3stats_cli():
     """
     Command-line interface for generating H3 DGGS statistics.
 
@@ -153,14 +156,14 @@ def h3stats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="km")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
 
     df = h3stats(unit=unit)    
     df['number_of_cells'] = df['number_of_cells'].apply(lambda x: '{:,.0f}'.format(x))    
-    print(df.to_string(index=False))
+    print(df)    
 
 
 def h3inspect(res):
@@ -253,6 +256,103 @@ def h3_compactness(h3_gpd):
     ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
     plt.tight_layout()
 
+def h3_norm_area_hist(h3_gpd):
+    """
+    Plot histogram of normalized area for H3 cells.
+    
+    This function creates a histogram visualization showing the distribution
+    of normalized areas for H3 cells, helping to understand area variations
+    and identify patterns in area distortion.
+    
+    Args:
+        h3_gpd: GeoDataFrame from h3inspect function
+    """
+    # Filter out cells that cross the dateline
+    h3_gpd_filtered = h3_gpd[~h3_gpd['crossed']]
+    
+    # Create the histogram with color ramp
+    fig, ax = plt.subplots(figsize=(10, 6))
+    
+    # Get histogram data
+    counts, bins, patches = ax.hist(h3_gpd_filtered['norm_area'], bins=50, alpha=0.7, edgecolor='black')
+    
+    # Create color ramp using the same normalization as the map function
+    vmin, vmax, vcenter = h3_gpd_filtered['norm_area'].min(), h3_gpd_filtered['norm_area'].max(), 1
+    norm = TwoSlopeNorm(vmin=vmin, vcenter=vcenter, vmax=vmax)
+    
+    # Apply colors to histogram bars using the same color mapping as the map
+    for i, patch in enumerate(patches):
+        # Use the center of each bin for color mapping
+        bin_center = (bins[i] + bins[i+1]) / 2
+        color = plt.cm.RdYlBu_r(norm(bin_center))
+        patch.set_facecolor(color)
+    
+    # Add reference line at mean area (norm_area = 1)
+    ax.axvline(x=1, color='red', linestyle='--', linewidth=2, label='Mean Area (norm_area = 1)')
+    
+    # Add statistics text box
+    stats_text = f'Mean: {h3_gpd_filtered["norm_area"].mean():.3f}\nStd: {h3_gpd_filtered["norm_area"].std():.3f}\nMin: {h3_gpd_filtered["norm_area"].min():.3f}\nMax: {h3_gpd_filtered["norm_area"].max():.3f}'
+    ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=12, verticalalignment='top', 
+             bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+    
+    # Customize the plot
+    ax.set_xlabel('H3 normalized area', fontsize=14)
+    ax.set_ylabel('Number of cells', fontsize=14)
+    ax.legend(fontsize=12)
+    ax.grid(True, alpha=0.3)
+    
+    # Set y-axis ticks to 200, 400, 600 intervals
+    y_max = ax.get_ylim()[1]
+    y_ticks = np.arange(0, y_max + 200, 200)
+    ax.set_yticks(y_ticks)
+    
+    plt.tight_layout()
+
+def h3_compactness_hist(h3_gpd):
+    """
+    Plot histogram of IPQ compactness for H3 cells.
+    
+    This function creates a histogram visualization showing the distribution
+    of Isoperimetric Quotient (IPQ) compactness values for H3 cells, helping
+    to understand how close cells are to being regular hexagons.
+    
+    Args:
+        h3_gpd: GeoDataFrame from h3inspect function
+    """
+    # Filter out cells that cross the dateline
+    h3_gpd_filtered = h3_gpd[~h3_gpd['crossed']]
+    
+    # Create the histogram with color ramp
+    fig, ax = plt.subplots(figsize=(10, 6))
+    
+    # Get histogram data
+    counts, bins, patches = ax.hist(h3_gpd_filtered['ipq'], bins=50, alpha=0.7, edgecolor='black')
+    
+    # Create color ramp using the same normalization as the map function
+    norm = TwoSlopeNorm(vmin=VMIN_HEX, vcenter=VCENTER_HEX, vmax=VMAX_HEX)
+    
+    # Apply colors to histogram bars using the same color mapping as the map
+    for i, patch in enumerate(patches):
+        # Use the center of each bin for color mapping
+        bin_center = (bins[i] + bins[i+1]) / 2
+        color = plt.cm.viridis(norm(bin_center))
+        patch.set_facecolor(color)
+    
+    # Add reference line at ideal hexagon IPQ value (0.907)
+    ax.axvline(x=0.907, color='red', linestyle='--', linewidth=2, label='Ideal Hexagon (IPQ = 0.907)')
+    
+    # Add statistics text box
+    stats_text = f'Mean: {h3_gpd_filtered["ipq"].mean():.3f}\nStd: {h3_gpd_filtered["ipq"].std():.3f}\nMin: {h3_gpd_filtered["ipq"].min():.3f}\nMax: {h3_gpd_filtered["ipq"].max():.3f}'
+    ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=12, verticalalignment='top', 
+             bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+    
+    # Customize the plot
+    ax.set_xlabel('H3 IPQ Compactness', fontsize=14)
+    ax.set_ylabel('Number of cells', fontsize=14)
+    ax.legend(fontsize=12)
+    ax.grid(True, alpha=0.3)
+    
+    plt.tight_layout()
 
 def h3inspect_cli():
     """

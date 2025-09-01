@@ -1,6 +1,12 @@
 """
-A5 Grid Generator Module.
-This module provides functionality to generate A5 DGGS grids.
+A5 Grid Generator Module
+
+Generates A5 (Adaptive 5) DGGS grids for specified resolutions and bounding boxes with automatic cell generation and validation.
+
+Key Functions:
+- a5_grid(): Main grid generation function with bounding box support
+- a5grid(): User-facing function with multiple output formats
+- a5grid_cli(): Command-line interface for grid generation
 """
 
 import argparse

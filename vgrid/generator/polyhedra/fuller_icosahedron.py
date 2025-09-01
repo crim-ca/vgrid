@@ -1,10 +1,18 @@
 """
-Fuller Icosahedron Grid Generator Module.
-This module provides functionality to generate Fuller icosahedron faces for polyhedral projections.
+Fuller Icosahedron Grid Generator Module
+
+Generates Fuller Icosahedron DGGS grids with automatic cell generation and validation for fuller icosahedral polyhedron representation.
+
+Key Functions:
+- fuller_icosahedron(): Main grid generation function for fuller icosahedral polyhedron
+- fuller_icosahedron_cli(): Command-line interface for grid generation
 """
 
+import argparse
 from shapely.geometry import Polygon, MultiPolygon  
 import geopandas as gpd
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
+from vgrid.utils.io import convert_to_output_format
 
 
 def constructGeometry(facet):
@@ -13,12 +21,15 @@ def constructGeometry(facet):
     return poly
 
 
-def fuller_icosahedron():
+def fuller_icosahedron(output_format="gpd"):
     """
     Generate Fuller icosahedron faces as GeoDataFrame.
     
+    Args:
+        output_format (str, optional): Output format ('geojson', 'csv', etc.). Defaults to "gpd".
+    
     Returns:
-        geopandas.GeoDataFrame: GeoDataFrame containing Fuller icosahedron face geometries
+        geopandas.GeoDataFrame or file path: GeoDataFrame or file path depending on output_format
     """
 
     # Define facets with coordinates and cell_ids
@@ -6423,20 +6434,29 @@ def fuller_icosahedron():
         crs="EPSG:4326"
     )
     
-    return gdf
+    output_name = "fuller_icosahedron"
+    return convert_to_output_format(gdf, output_format, output_name)
 
 
 def fuller_icosahedron_cli():
-    """Command-line interface to generate and save Fuller icosahedron faces as GeoJSON."""
-    gdf = fuller_icosahedron()
-    
-    # Define the GeoJSON file path
-    geojson_path = "fuller_icosahedron.geojson"
-    
-    # Save GeoDataFrame as GeoJSON
-    gdf.to_file(geojson_path, driver="GeoJSON")
+    """CLI interface for generating Fuller icosahedron faces."""
+    parser = argparse.ArgumentParser(description="Generate Fuller icosahedron faces.")
 
-    print(f"Fuller icosahedron saved as {geojson_path}")
+    parser.add_argument(
+        "-f",
+        "--output_format",
+        type=str,
+        choices=OUTPUT_FORMATS,
+        default="gpd",
+    )
+    args = parser.parse_args()  
+    try:
+        result = fuller_icosahedron(output_format=args.output_format)
+        if args.output_format in STRUCTURED_FORMATS:
+            print(result)
+    except ValueError as e:
+        print(f"Error: {str(e)}")
+        return
 
 
 if __name__ == "__main__":

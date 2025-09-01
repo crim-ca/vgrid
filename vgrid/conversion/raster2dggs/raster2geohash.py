@@ -2,29 +2,19 @@
 """
 Raster to Geohash DGGS Conversion Module
 
-This module provides functionality to convert raster data in geographic coordinate systems
-to Geohash Discrete Global Grid System (DGGS) output_format. It supports automatic resolution
-determination based on raster cell size and can output results in both GeoJSON and CSV formats.
+Converts raster data to Geohash DGGS format with automatic resolution determination and multi-band support.
 
-Key Features:
-- Automatic geohash resolution selection based on raster cell size
-- Support for multi-band raster data
-- Output in GeoJSON or CSV output_format
-- Command-line interface for batch processing
-- Efficient resampling using geohash cell centroids
-
-Functions:
-    get_nearest_geohash_resolution: Determines optimal geohash resolution based on raster cell size
-    convert_numpy_types: Converts NumPy types to native Python types for JSON serialization
-    raster2geohash: Main conversion function from raster to geohash DGGS
-    raster2geohash_cli: Command-line interface for the conversion process
+Key Functions:
+- raster2geohash(): Main conversion function with multiple output formats
+- get_nearest_geohash_resolution(): Automatically determines optimal Geohash resolution
+- raster2geohash_cli(): Command-line interface for conversion process
 """
 
 import os
 import argparse
 from math import cos, radians
 from tqdm import tqdm
-from vgrid.stats.geohashstats import geohash_metrics
+from vgrid.stats.geohashstats import geohash_metrics        
 from vgrid.conversion.latlon2dggs import latlon2geohash
 from vgrid.utils.io import validate_geohash_resolution, convert_to_output_format
 from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
@@ -33,6 +23,8 @@ import geopandas as gpd
 from pyproj import datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
+min_res = DGGS_TYPES["geohash"]["min_res"]
+max_res = DGGS_TYPES["geohash"]["max_res"]
 
 
 def get_nearest_geohash_resolution(raster_path):
@@ -55,11 +47,10 @@ def get_nearest_geohash_resolution(raster_path):
             cell_size = pixel_width_m * pixel_height_m
 
     min_diff = float("inf")
-    min_res, max_res = DGGS_TYPES["geohash"]
     nearest_resolution = min_res
 
     for res in range(min_res, max_res + 1):
-        _, _, avg_area = geohash_metrics(res)
+        _, _, avg_area, _ = geohash_metrics(res)
         if avg_area < MIN_CELL_AREA:
             break
         diff = abs(avg_area - cell_size)
@@ -126,7 +117,7 @@ def raster2geohash_cli():
         type=int,
         required=False,
         default=None,
-        help="Resolution [1..10]",
+        help=f"Geohash resolution [{min_res}..{max_res}].",
     )
 
     parser.add_argument(

@@ -1,5 +1,13 @@
 """
-Quadkey DGGS Grid Generator Module
+Quadkey Grid Generator Module
+
+Generates Quadkey DGGS grids for specified resolutions with automatic cell generation and validation using hierarchical geospatial indexing system.
+
+Key Functions:
+- quadkey_grid(): Main grid generation function with bounding box support
+- quadkey_grid_resample(): Grid generation within GeoJSON features
+- quadkeygrid(): User-facing function with multiple output formats
+- quadkeygrid_cli(): Command-line interface for grid generation
 """
 
 import argparse

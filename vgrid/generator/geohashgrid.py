@@ -1,7 +1,15 @@
 """
-GEOHASH DGGS Grid Generator Module
-Reference: https://geohash.softeng.co/uekkn, https://github.com/vinsci/geohash, https://www.movable-type.co.uk/scripts/geohash.html?geohash=dp3
+Geohash Grid Generator Module
 
+Generates Geohash DGGS grids for specified resolutions with automatic cell generation and validation using hierarchical geocoding system.
+
+Key Functions:
+- geohash_grid(): Main grid generation function for whole world
+- geohash_grid_within_bbox(): Grid generation within bounding box
+- geohashgrid(): User-facing function with multiple output formats
+- geohashgrid_cli(): Command-line interface for grid generation
+
+Reference: https://geohash.softeng.co/uekkn, https://github.com/vinsci/geohash, https://www.movable-type.co.uk/scripts/geohash.html?geohash=dp3
 """
 
 import argparse

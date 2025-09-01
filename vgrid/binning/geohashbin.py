@@ -1,3 +1,14 @@
+"""
+Geohash Grid Binning Module
+
+Bins point data into Geohash grid cells and computes various statistics using hierarchical geocoding system with alphanumeric identifiers.
+
+Key Functions:
+- geohash_bin(): Core binning function with spatial joins and aggregation
+- geohashbin(): Main user-facing function with multiple input/output formats
+- geohashbin_cli(): Command-line interface for binning functionality
+"""
+
 import argparse
 import os
 import geopandas as gpd

@@ -1,6 +1,20 @@
 """
-Convert HEALPix cell IDs to Shapely Polygons and GeoJSON.
+HEALPix to Geographic Coordinate Conversion Module
+
+This module provides functionality to convert HEALPix (Hierarchical Equal Area 
+isoLatitude Pixelization) cell IDs to geographic coordinates and various geometric 
+representations. HEALPix is a spherical coordinate system commonly used in astronomy 
+and cosmology for equal-area pixelization of the celestial sphere.
+
+Key Functions:
+    healpix2geo: Convert HEALPix cell IDs to Shapely Polygons
+    healpix2geojson: Convert HEALPix cell IDs to GeoJSON FeatureCollection
+    healpix2geo_cli: Command-line interface for polygon conversion
+    healpix2geojson_cli: Command-line interface for GeoJSON conversion      
+
+Note: This module is only supported on Linux systems due to healpy dependency.
 """
+
 import json
 import argparse
 import platform  

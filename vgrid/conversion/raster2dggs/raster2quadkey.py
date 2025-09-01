@@ -1,3 +1,14 @@
+"""
+Raster to Quadkey DGGS Conversion Module
+
+Converts raster data to Quadkey DGGS format with automatic resolution determination and multi-band support.
+
+Key Functions:
+- raster2quadkey(): Main conversion function with multiple output formats
+- get_nearest_quadkey_resolution(): Automatically determines optimal Quadkey resolution
+- raster2quadkey_cli(): Command-line interface for conversion process
+"""
+
 import os
 import argparse
 from tqdm import tqdm
@@ -11,7 +22,8 @@ import geopandas as gpd
 from pyproj import datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
-
+min_res = DGGS_TYPES["quadkey"]["min_res"]
+max_res = DGGS_TYPES["quadkey"]["max_res"]
 
 def get_nearest_quadkey_resolution(raster_path):
     with rasterio.open(raster_path) as src:
@@ -33,11 +45,10 @@ def get_nearest_quadkey_resolution(raster_path):
             cell_size = pixel_width_m * pixel_height_m
 
     min_diff = float("inf")
-    min_res, max_res = DGGS_TYPES["quadkey"]
     nearest_resolution = min_res
 
     for res in range(min_res, max_res + 1):
-        _, _, avg_area = quadkey_metrics(res)
+        _, _, avg_area, _ = quadkey_metrics(res)
         if avg_area < MIN_CELL_AREA:
             break       
         diff = abs(avg_area - cell_size)
@@ -127,7 +138,7 @@ def raster2quadkey_cli():
         type=int,
         required=False,
         default=None,
-        help="Resolution [0..29]",
+        help=f"Quadkey resolution [{min_res}..{max_res}]",
     )
 
     parser.add_argument(

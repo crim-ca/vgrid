@@ -1,13 +1,33 @@
+"""
+ISEA4T Grid Conversion Module
+
+This module provides comprehensive functionality for converting vector geometries to ISEA4T grid cells.
+ISEA4T is a hierarchical geospatial indexing system that divides the Earth's surface into cells of
+varying resolutions, from 0 (coarsest) to 30 (finest).
+
+Key Features:
+- Convert points, lines, and polygons to ISEA4T grid cells
+- Support for multiple input formats (files, URLs, DataFrames, GeoDataFrames, GeoJSON)
+- Multiple spatial predicates for polygon conversion
+- Topology preservation mode to ensure disjoint features have disjoint ISEA4T cells
+- ISEA4T compact mode to reduce cell count for polygons
+- Multiple output formats (GeoJSON, GPKG, Parquet, CSV, Shapefile)
+- Command-line interface for batch processing
+"""
+
 import sys
 import os
 import argparse
 import geopandas as gpd
 from tqdm import tqdm
-from shapely.geometry import box
-from vgrid.utils.geometry import check_predicate, shortest_point_distance, shortest_polyline_distance, shortest_polygon_distance
-from vgrid.utils.io import validate_isea4t_resolution, process_input_data_vector, convert_to_output_format
+from shapely.geometry import box, MultiPoint
+from vgrid.utils.geometry import check_predicate, shortest_point_distance
+from vgrid.utils.io import validate_isea4t_resolution, process_input_data_vector, convert_to_output_format, DGGS_TYPES
 import platform
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
+
+min_res = DGGS_TYPES["isea4t"]["min_res"]
+max_res = DGGS_TYPES["isea4t"]["max_res"]
 
 if platform.system() == "Windows":
     from vgrid.dggs.eaggr.eaggr import Eaggr
@@ -16,77 +36,99 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.shapes.lat_long_point import LatLongPoint
     from vgrid.generator.isea4tgrid import get_isea4t_children_cells_within_bbox
     from vgrid.utils.constants import ISEA4T_RES_ACCURACY_DICT
-    from vgrid.utils.geometry import geodesic_dggs_to_geoseries
+    from vgrid.utils.geometry import geodesic_dggs_to_geoseries 
     from vgrid.conversion.dggscompact.isea4tcompact import isea4t_compact
     from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
-    from vgrid.stats.isea4tstats import isea4t_metrics
+    from vgrid.stats.isea4tstats import isea4t_metrics  
     isea4t_dggs = Eaggr(Model.ISEA4T)
-
+    
 
 def point2isea4t(
+    feature,
     resolution,
-    point,
     feature_properties=None,
     predicate=None,
     compact=False,
     topology=False,
     include_properties=True,
-    all_points=None,
 ):
-    if topology:
-        if all_points is None:
-            raise ValueError("all_points parameter is required when topology=True")
-        shortest_distance = shortest_point_distance(all_points)
-        if shortest_distance > 0:
-            for res in range(26):
-                _, avg_edge_length, _ = isea4t_metrics(res)
-                cell_diameter = avg_edge_length * 2
-                if cell_diameter < shortest_distance:
-                    resolution = res
-                    break
-            else:
-                resolution = 25
+    """
+    Convert a point geometry to ISEA4T grid cells.
+
+    Args:
+        feature (shapely.geometry.Point or shapely.geometry.MultiPoint): Point geometry to convert
+        resolution (int): ISEA4T resolution level [0..30]
+        feature_properties (dict, optional): Properties to include in output features
+        predicate (str, optional): Spatial predicate to apply (not used for points)
+        compact (bool, optional): Enable ISEA4T compact mode (not used for points)
+        topology (bool, optional): Enable topology preserving mode (handled by geodataframe2isea4t)
+        include_properties (bool, optional): Whether to include properties in output
+
+    Returns:
+        list: List of dictionaries representing ISEA4T cells containing the point(s)
+
+    Example:
+        >>> from shapely.geometry import Point
+        >>> point = Point(-122.4194, 37.7749)  # San Francisco
+        >>> cells = point2isea4t(point, 10, {"name": "SF"})
+        >>> len(cells)
+        1
+    """
     isea4t_rows = []
-    accuracy = ISEA4T_RES_ACCURACY_DICT.get(resolution)
-    lat_long_point = LatLongPoint(point.y, point.x, accuracy)
-    isea4t_cell = isea4t_dggs.convert_point_to_dggs_cell(lat_long_point)
-    isea4t_id = isea4t_cell.get_cell_id()
-    cell_polygon = isea4t2geo(isea4t_id)
-    num_edges = 3
-    row = geodesic_dggs_to_geoseries(
-        "isea4t", isea4t_id, resolution, cell_polygon, num_edges
-    )
-    if include_properties and feature_properties:
-        row.update(feature_properties)
-    isea4t_rows.append(row)
+    if feature.geom_type in ("Point"):
+        points = [feature]
+    elif feature.geom_type in ("MultiPoint"):
+        points = list(feature.geoms)
+    else:
+        return []
+    
+    for point in points:
+        accuracy = ISEA4T_RES_ACCURACY_DICT.get(resolution)
+        lat_long_point = LatLongPoint(point.y, point.x, accuracy)
+        isea4t_cell = isea4t_dggs.convert_point_to_dggs_cell(lat_long_point)
+        isea4t_id = isea4t_cell.get_cell_id()
+        cell_polygon = isea4t2geo(isea4t_id)
+        num_edges = 3
+        row = geodesic_dggs_to_geoseries(
+            "isea4t", isea4t_id, resolution, cell_polygon, num_edges
+        )
+        if include_properties and feature_properties:
+            row.update(feature_properties)
+        isea4t_rows.append(row)
     return isea4t_rows
 
 
 def polyline2isea4t(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
     topology=False,
     include_properties=True,
-    all_polylines=None,
 ):
-    if topology:
-        if all_polylines is None:
-            raise ValueError("all_polylines parameter is required when topology=True")
-        shortest_distance = shortest_polyline_distance(all_polylines)
-        if shortest_distance > 0:
-            # Import locally to avoid circular import
-            from vgrid.stats.isea4tstats import isea4t_metrics
-            for res in range(26):
-                _, avg_edge_length, _ = isea4t_metrics(res)
-                cell_diameter = avg_edge_length * 4
-                if cell_diameter < shortest_distance:
-                    resolution = res
-                    break
-            else:
-                resolution = 25
+    """
+    Convert a polyline geometry to ISEA4T grid cells.
+
+    Args:
+        feature (shapely.geometry.LineString or shapely.geometry.MultiLineString): Polyline geometry to convert
+        resolution (int): ISEA4T resolution level [0..30]
+        feature_properties (dict, optional): Properties to include in output features
+        predicate (str, optional): Spatial predicate to apply (not used for polylines)
+        compact (bool, optional): Enable ISEA4T compact mode (not used for polylines)
+        topology (bool, optional): Enable topology preserving mode (handled by geodataframe2isea4t)
+        include_properties (bool, optional): Whether to include properties in output
+
+    Returns:
+        list: List of dictionaries representing ISEA4T cells intersecting the polyline
+
+    Example:
+        >>> from shapely.geometry import LineString
+        >>> line = LineString([(-122.4194, 37.7749), (-122.4000, 37.7800)])
+        >>> cells = polyline2isea4t(line, 10, {"name": "route"})
+        >>> len(cells) > 0
+        True
+    """
     isea4t_rows = []
     if feature.geom_type in ("LineString"):
         polylines = [feature]
@@ -94,6 +136,7 @@ def polyline2isea4t(
         polylines = list(feature.geoms)
     else:
         return []
+    
     for polyline in polylines:
         accuracy = ISEA4T_RES_ACCURACY_DICT.get(resolution)
         bounding_box = box(*polyline.bounds)
@@ -123,30 +166,36 @@ def polyline2isea4t(
 
 
 def polygon2isea4t(
-    resolution,
     feature,
+    resolution,
     feature_properties=None,
     predicate=None,
     compact=False,
     topology=False,
     include_properties=True,
-    all_polygons=None,
 ):
-    if topology:
-        if all_polygons is None:
-            raise ValueError("all_polygons parameter is required when topology=True")
-        shortest_distance = shortest_polygon_distance(all_polygons)
-        if shortest_distance > 0:
-            # Import locally to avoid circular import
-            from vgrid.stats.isea4tstats import isea4t_metrics
-            for res in range(26):
-                _, avg_edge_length, _ = isea4t_metrics(res)
-                cell_diameter = avg_edge_length * 4
-                if cell_diameter < shortest_distance:
-                    resolution = res
-                    break
-            else:
-                resolution = 25
+    """
+    Convert a polygon geometry to ISEA4T grid cells.
+
+    Args:
+        feature (shapely.geometry.Polygon or shapely.geometry.MultiPolygon): Polygon geometry to convert
+        resolution (int): ISEA4T resolution level [0..30]
+        feature_properties (dict, optional): Properties to include in output features
+        predicate (str, optional): Spatial predicate to apply ('intersect', 'within', 'centroid_within', 'largest_overlap')
+        compact (bool, optional): Enable ISEA4T compact mode to reduce cell count
+        topology (bool, optional): Enable topology preserving mode (handled by geodataframe2isea4t)
+        include_properties (bool, optional): Whether to include properties in output
+
+    Returns:
+        list: List of dictionaries representing ISEA4T cells based on predicate
+
+    Example:
+        >>> from shapely.geometry import Polygon
+        >>> poly = Polygon([(-122.5, 37.7), (-122.3, 37.7), (-122.3, 37.9), (-122.5, 37.9)])
+        >>> cells = polygon2isea4t(poly, 10, {"name": "area"}, predicate="intersect")
+        >>> len(cells) > 0
+        True
+    """
     isea4t_rows = []
     if feature.geom_type in ("Polygon"):
         polygons = [feature]
@@ -154,6 +203,7 @@ def polygon2isea4t(
         polygons = list(feature.geoms)
     else:
         return []
+    
     for polygon in polygons:
         accuracy = ISEA4T_RES_ACCURACY_DICT.get(resolution)
         bounding_box = box(*polygon.bounds)
@@ -184,122 +234,125 @@ def polygon2isea4t(
     return isea4t_rows
 
 
-def geometry2isea4t(
-    geometries,
-    resolution,
-    properties_list=None,
+def geodataframe2isea4t(
+    gdf,
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
     include_properties=True,
 ):
-    # Allow running on all platforms
+    """
+    Convert a GeoDataFrame to ISEA4T grid cells.
 
-    resolution = validate_isea4t_resolution(resolution) 
-    # Handle single geometry or list of geometries
-    if not isinstance(geometries, list):
-        geometries = [geometries]
+    Args:
+        gdf (geopandas.GeoDataFrame): GeoDataFrame to convert
+        resolution (int, optional): ISEA4T resolution level [0..30]. Required when topology=False, auto-calculated when topology=True
+        predicate (str, optional): Spatial predicate to apply for polygons ('intersect', 'within', 'centroid_within', 'largest_overlap')
+        compact (bool, optional): Enable ISEA4T compact mode for polygons
+        topology (bool, optional): Enable topology preserving mode to ensure disjoint features have disjoint ISEA4T cells
+        include_properties (bool, optional): Whether to include properties in output
 
-    # Handle properties
-    if properties_list is None:
-        properties_list = [{} for _ in geometries]
-    elif not isinstance(properties_list, list):
-        properties_list = [properties_list for _ in geometries]
+    Returns:
+        geopandas.GeoDataFrame: GeoDataFrame with ISEA4T grid cells
 
-    isea4t_rows = []
-    # Collect all points, polylines, and polygons for topology preservation if needed
-    all_points = None
-    all_polylines = None
-    all_polygons = None
+    Example:
+        >>> import geopandas as gpd
+        >>> from shapely.geometry import Point
+        >>> gdf = gpd.GeoDataFrame({
+        ...     'name': ['San Francisco'],
+        ...     'geometry': [Point(-122.4194, 37.7749)]
+        ... })
+        >>> result = geodataframe2isea4t(gdf, 10)
+        >>> len(result) > 0
+        True
+    """
+      
+    # Process topology for points and multipoints if enabled
     if topology:
-        from shapely.geometry import MultiPoint, MultiLineString, MultiPolygon
+        estimated_resolution = resolution
+        # Collect all points for topology preservation
         points_list = []
-        polylines_list = []
-        polygons_list = []
-        for i, geom in enumerate(geometries):
+        for _, row in gdf.iterrows():
+            geom = row.geometry
             if geom is None:
                 continue
             if geom.geom_type == "Point":
                 points_list.append(geom)
             elif geom.geom_type == "MultiPoint":
                 points_list.extend(list(geom.geoms))
-            elif geom.geom_type == "LineString":
-                polylines_list.append(geom)
-            elif geom.geom_type == "MultiLineString":
-                polylines_list.extend(list(geom.geoms))
-            elif geom.geom_type == "Polygon":
-                polygons_list.append(geom)
-            elif geom.geom_type == "MultiPolygon":
-                polygons_list.extend(list(geom.geoms))
+        
         if points_list:
             all_points = MultiPoint(points_list)
-        if polylines_list:
-            all_polylines = MultiLineString(polylines_list)
-        if polygons_list:
-            all_polygons = MultiPolygon(polygons_list)
-    for idx, geom in enumerate(tqdm(geometries, desc="Processing features")):
+            
+            # Calculate the shortest distance between all points
+            shortest_distance = shortest_point_distance(all_points)
+            
+            # Find resolution where ISEA4T cell size is smaller than shortest distance
+            # This ensures disjoint points have disjoint ISEA4T cells
+            if shortest_distance > 0:
+                for res in range(min_res, max_res+1):
+                    _, avg_edge_length, _, _ = isea4t_metrics(res)
+                    # Use a factor to ensure sufficient separation (cell diameter is ~2x edge length)
+                    cell_diameter = avg_edge_length * 4
+                    if cell_diameter < shortest_distance:
+                        estimated_resolution = res
+                        break                    
+                    
+        resolution = estimated_resolution
+    
+    resolution = validate_isea4t_resolution(resolution)
+        
+    isea4t_rows = []
+    
+    for _, row in tqdm(gdf.iterrows(), desc="Processing features", total=len(gdf)):
+        geom = row.geometry
         if geom is None:
             continue
-        props = (
-            properties_list[idx]
-            if properties_list and idx < len(properties_list)
-            else {}
-        )
+        
+        props = row.to_dict()
+        if "geometry" in props:
+            del props["geometry"]
+        
         if not include_properties:
             props = {}
-        if geom.geom_type == "Point":
+        
+        if geom.geom_type == "Point" or geom.geom_type == "MultiPoint":
             isea4t_rows.extend(
                 point2isea4t(
-                    resolution,
-                    geom,
-                    props,
-                    predicate,
-                    compact,
-                    topology,
-                    include_properties,
-                    all_points,
+                    feature=geom,
+                    resolution=resolution,
+                    feature_properties=props,
+                    predicate=predicate,
+                    compact=compact,
+                    topology=topology,  # Topology already processed above
+                    include_properties=include_properties,
                 )
             )
-        elif geom.geom_type == "MultiPoint":
-            for pt in geom.geoms:
-                isea4t_rows.extend(
-                    point2isea4t(
-                        resolution,
-                        pt,
-                        props,
-                        predicate,
-                        compact,
-                        topology,
-                        include_properties,
-                        all_points,
-                    )
-                )
+        
         elif geom.geom_type in ("LineString", "MultiLineString"):
             isea4t_rows.extend(
                 polyline2isea4t(
-                    resolution,
-                    geom,
-                    props,
-                    predicate,
-                    compact,
-                    topology,
-                    include_properties,
-                    all_polylines,
+                    feature=geom,
+                    resolution=resolution,
+                    feature_properties=props,
+                    predicate=predicate,
+                    compact=compact,
+                    include_properties=include_properties,
                 )
             )
         elif geom.geom_type in ("Polygon", "MultiPolygon"):
             isea4t_rows.extend(
                 polygon2isea4t(
-                    resolution,
-                    geom,
-                    props,
-                    predicate,
-                    compact,
-                    topology,
-                    include_properties,
-                    all_polygons,
+                    feature=geom,
+                    resolution=resolution,
+                    feature_properties=props,
+                    predicate=predicate,
+                    compact=compact,
+                    include_properties=include_properties,
                 )
             )
+    
     if isea4t_rows:
         gdf = gpd.GeoDataFrame(isea4t_rows, geometry="geometry", crs="EPSG:4326")
     else:
@@ -307,67 +360,9 @@ def geometry2isea4t(
     return gdf
 
 
-def dataframe2isea4t(
-    df,
-    resolution,
-    predicate=None,
-    compact=False,
-    topology=False,
-    include_properties=True,
-):
-    geometries = []
-    properties_list = []
-    for idx, row in df.iterrows():
-        geom = row.geometry if "geometry" in row else row["geometry"]
-        if geom is not None:
-            geometries.append(geom)
-            props = row.to_dict()
-            if "geometry" in props:
-                del props["geometry"]
-            properties_list.append(props)
-    return geometry2isea4t(
-        geometries,
-        resolution,
-        properties_list,
-        predicate,
-        compact,
-        topology,
-        include_properties,
-    )
-
-
-def geodataframe2isea4t(
-    gdf,
-    resolution,
-    predicate=None,
-    compact=False,
-    topology=False,
-    include_properties=True,
-):
-    geometries = []
-    properties_list = []
-    for idx, row in gdf.iterrows():
-        geom = row.geometry
-        if geom is not None:
-            geometries.append(geom)
-            props = row.to_dict()
-            if "geometry" in props:
-                del props["geometry"]
-            properties_list.append(props)
-    return geometry2isea4t(
-        geometries,
-        resolution,
-        properties_list,
-        predicate,
-        compact,
-        topology,
-        include_properties,
-    )
-
-
 def vector2isea4t(
-    data,
-    resolution,
+    vector_data,    
+    resolution=None,
     predicate=None,
     compact=False,
     topology=False,
@@ -377,39 +372,60 @@ def vector2isea4t(
 ):
     """
     Convert vector data to ISEA4T grid cells from various input formats.
-    If output_format is a file-based format (csv, geojson, shapefile, gpkg, parquet, geoparquet),
-    the output will be saved to a file in the current directory with a default name based on the input.
-    Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
+
+    Args:
+        vector_data (str, geopandas.GeoDataFrame, pandas.DataFrame, dict, or list): Input vector data
+        resolution (int, optional): ISEA4T resolution level [0..30]. Required when topology=False, auto-calculated when topology=True
+        predicate (str, optional): Spatial predicate to apply for polygons ('intersect', 'within', 'centroid_within', 'largest_overlap')
+        compact (bool, optional): Enable ISEA4T compact mode for polygons
+        topology (bool, optional): Enable topology preserving mode to ensure disjoint features have disjoint ISEA4T cells
+        output_format (str, optional): Output format ('gpd', 'geojson', 'csv', 'shapefile', 'gpkg', 'parquet', 'geoparquet')
+        include_properties (bool, optional): Whether to include properties in output
+        **kwargs: Additional arguments passed to process_input_data_vector
+
+    Returns:
+        geopandas.GeoDataFrame, dict, or str: Output in the specified format. If output_format is a file-based format,
+        the output will be saved to a file in the current directory with a default name based on the input.
+        Otherwise, returns a Python object (GeoDataFrame, dict, etc.) depending on output_format.
+
+    Example:
+        >>> result = vector2isea4t("data/points.geojson", resolution=10, output_format="geojson")
+        >>> print(f"Output saved to: {result}")
     """
-    resolution = validate_isea4t_resolution(resolution) 
-    gdf = process_input_data_vector(data, **kwargs)
+    # Validate resolution parameter
+    if not topology and resolution is None:
+        raise ValueError("resolution parameter is required when topology=False")
+    
+    # Only validate resolution if it's not None
+    if resolution is not None:
+        resolution = validate_isea4t_resolution(resolution)
+    
+    gdf = process_input_data_vector(vector_data, **kwargs)
     result = geodataframe2isea4t(
         gdf, resolution, predicate, compact, topology, include_properties
     )
-    file_formats = [
-        "csv",
-        "geojson",
-        "json",
-        "shapefile",
-        "shp",
-        "gpkg",
-        "geopackage",
-        "parquet",
-        "geoparquet",
-    ]
+                
     output_name = None
-    if output_format in file_formats:
-        if isinstance(data, str):
-            base = os.path.splitext(os.path.basename(data))[0]
-            output_name = f"{base}2isea4t_{resolution}"
+    if output_format in OUTPUT_FORMATS:   
+        if isinstance(vector_data, str):
+            base = os.path.splitext(os.path.basename(vector_data))[0]
+            output_name = f"{base}2isea4t"        
         else:
-            output_name = f"isea4t_{resolution}"
+            output_name = f"isea4t"
     return convert_to_output_format(result, output_format, output_name)
 
 
 def vector2isea4t_cli():
     """
     Command-line interface for vector2isea4t conversion.
+    
+    This function provides a command-line interface for converting vector data to ISEA4T grid cells.
+    It supports various input formats and output formats, with options for resolution control,
+    spatial predicates, compact mode, and topology preservation.
+    
+    Usage:
+        python vector2isea4t.py -i input.geojson -r 10 -f geojson
+        python vector2isea4t.py -i input.shp -r 8 -p intersect -c -t
     """
     parser = argparse.ArgumentParser(
         description="Convert vector data to ISEA4T grid cells."
@@ -419,9 +435,8 @@ def vector2isea4t_cli():
         "-r",
         "--resolution",
         type=int,
-        choices=range(26),
-        metavar="[0-25]",
-        help="ISEA4T resolution [0..25] (0=coarsest, 25=finest)",
+        choices=range(min_res, max_res+1),
+        help=f"ISEA4T resolution [{min_res}..{max_res}]. Required when topology=False, auto-calculated when topology=True",
     )
     parser.add_argument(
         "-p",
@@ -449,18 +464,18 @@ def vector2isea4t_cli():
         "-f",
         "--output_format",
         type=str,
-        choices=OUTPUT_FORMATS,
+        choices=OUTPUT_FORMATS,           
+        help="Output format (default: gpd).",       
         default="gpd",
     )
     args = parser.parse_args()
+    
     # Allow running on all platforms
-    args.resolution = validate_isea4t_resolution(args.resolution)
-    data = args.input
     if platform.system() == "Windows":
         try:
             result = vector2isea4t(
-                data,
-                args.resolution,
+                vector_data=args.input,
+                resolution=args.resolution,
                 predicate=args.predicate,
                 compact=args.compact,
                 topology=args.topology,
@@ -473,6 +488,9 @@ def vector2isea4t_cli():
         except Exception as e:
             print(f"Error: {str(e)}", file=sys.stderr)
             sys.exit(1)
+    else:
+        print("ISEA4T conversion is only supported on Windows systems.", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

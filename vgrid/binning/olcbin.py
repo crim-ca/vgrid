@@ -1,3 +1,14 @@
+"""
+OLC Grid Binning Module
+
+Bins point data into OLC (Open Location Code) grid cells and computes various statistics using human-readable location codes for global coverage.
+
+Key Functions:
+- olc_bin(): Core binning function with spatial joins and aggregation
+- olcbin(): Main user-facing function with multiple input/output formats
+- olcbin_cli(): Command-line interface for binning functionality
+"""
+
 import argparse
 import geopandas as gpd
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format, validate_olc_resolution	

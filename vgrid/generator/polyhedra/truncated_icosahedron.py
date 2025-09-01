@@ -1,10 +1,11 @@
 """
-Hexagon Grid Generator Module.
-This module provides functionality to generate hexagon faces based on icosahedron geometry.
-Reference: https://github.com/brdo/icosahedron
+Truncated Icosahedron Grid Generator Module
 
-Example usage:
-python icosahedron.py --json --dual --level 3 > icosahedron.json && ogr2ogr -f PostgreSQL PG:"user=root password=secret" -overwrite -nln icosahedron icosahedron.json
+Generates Truncated Icosahedron DGGS grids with automatic cell generation and validation for truncated icosahedral polyhedron representation using icosahedron geometry.
+
+Key Functions:
+- truncated_icosahedron(): Main grid generation function for truncated icosahedral polyhedron
+- truncated_icosahedron_cli(): Command-line interface for grid generation
 """
 
 import math

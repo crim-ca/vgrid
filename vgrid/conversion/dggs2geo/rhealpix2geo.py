@@ -1,29 +1,21 @@
 """
 RHEALPix to Geographic Coordinate Conversion Module
 
-This module provides functionality to convert RHEALPix (Rectified HEALPix) cell IDs
-to geographic coordinates and GeoJSON features. RHEALPix is a discrete global grid
-system that provides equal-area cells on the Earth's surface.
+This module provides functionality to convert RHEALPix (Rectified HEALPix) cell IDs 
+to geographic coordinates and various geometric representations. RHEALPix is a 
+discrete global grid system that provides equal-area cells on the Earth's surface 
+with improved geometric properties compared to the original HEALPix system.
 
-The module supports:
-- Converting RHEALPix cell IDs to Shapely Polygon geometries
-- Converting RHEALPix cell IDs to GeoJSON FeatureCollection
-- Command-line interfaces for both conversion types
-
-RHEALPix Configuration:
-- Uses WGS84 ellipsoid
-- North square: 1, South square: 3
-- N_side: 3 (determines cell resolution)
-
-Example:
-    >>> from vgrid.conversion.dggs2geo.rhealpix2geo import rhealpix2geo
-    >>> polygons = rhealpix2geo("R31260335553825")
-    >>> print(f"Converted {len(polygons)} polygon(s)")
+Key Functions:
+    rhealpix2geo: Convert RHEALPix cell IDs to Shapely Polygons
+    rhealpix2geojson: Convert RHEALPix cell IDs to GeoJSON FeatureCollection
+    rhealpix2geo_cli: Command-line interface for polygon conversion
+    rhealpix2geojson_cli: Command-line interface for GeoJSON conversion
 """
 
 import json
 import argparse
-from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
+from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS         
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 from vgrid.utils.geometry import geodesic_dggs_to_feature, rhealpix_cell_to_polygon
 from pyproj import Geod

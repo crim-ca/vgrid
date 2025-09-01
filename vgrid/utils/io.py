@@ -1,3 +1,4 @@
+import warnings
 import geopandas as gpd
 import pandas as pd
 import json
@@ -7,6 +8,11 @@ import tarfile
 import requests
 from urllib.parse import urlparse
 from vgrid.utils.constants import DGGS_TYPES, DGGAL_TYPES, DGGRID_TYPES
+from dggrid4py import DGGRIDv7, tool
+
+# Suppress pyogrio RuntimeWarnings
+warnings.filterwarnings("ignore", message="driver ESRI Shapefile does not support open option DRIVER", category=RuntimeWarning)
+warnings.filterwarnings("ignore", message="Several features with id = .* have been found. Altering it to be unique. This warning will not be emitted anymore for this layer", category=RuntimeWarning)
 
 def process_input_data_compact(input_data, id_field=None, crs="EPSG:4326"):
     """
@@ -134,6 +140,9 @@ def process_input_data_vector(input_data, crs="EPSG:4326", **kwargs):
     if isinstance(input_data, gpd.GeoDataFrame):
         if input_data.crs is None:
             input_data = input_data.set_crs(crs)
+        elif input_data.crs != crs:
+            # Reproject to target CRS if different
+            input_data = input_data.to_crs(crs)
         return input_data
     # 2. DataFrame with geometry column
     if isinstance(input_data, pd.DataFrame):
@@ -149,18 +158,27 @@ def process_input_data_vector(input_data, crs="EPSG:4326", **kwargs):
         gdf = gpd.GeoDataFrame.from_features(input_data["features"])
         if gdf.crs is None:
             gdf = gdf.set_crs(crs)
+        elif gdf.crs != crs:
+            # Reproject to target CRS if different
+            gdf = gdf.to_crs(crs)
         return gdf
     # 4. List of GeoJSON features
     if isinstance(input_data, list) and len(input_data) > 0 and isinstance(input_data[0], dict):
         gdf = gpd.GeoDataFrame.from_features(input_data)
         if gdf.crs is None:
             gdf = gdf.set_crs(crs)
+        elif gdf.crs != crs:
+            # Reproject to target CRS if different
+            gdf = gdf.to_crs(crs)
         return gdf
     # 5. File path or URL
     if isinstance(input_data, str):
         gdf = gpd.read_file(input_data, **kwargs)
         if gdf.crs is None:
             gdf = gdf.set_crs(crs)
+        elif gdf.crs != crs:
+            # Reproject to target CRS if different
+            gdf = gdf.to_crs(crs)
         return gdf
     raise ValueError(f"Unsupported input type for vector data: {type(input_data)}")
 
@@ -333,9 +351,35 @@ def convert_numpy_types(obj):
         return obj
 
 
+def create_dggrid_instance(executable=None, **kwargs):
+    """
+    Create a DGGRIDv7 instance with proper configuration.
+    
+    Args:
+        executable: Path to DGGRID executable (optional)
+        **kwargs: Additional parameters to override defaults
+        
+    Returns:
+        DGGRIDv7 instance with proper configuration
+    """
+   
+    if executable is None:
+        executable = tool.get_portable_executable(".")
+    
+    dggrid_instance = DGGRIDv7(executable=executable, working_dir='.', capture_logs=True, silent=True, 
+                            has_gdal=False, tmp_geo_out_legacy=True, debug=False)
+    return dggrid_instance
+
+
 # =============================
 # Resolution Validators
 # =============================
+def validate_dggs_type(dggs_type: str): 
+    dggs_type = dggs_type.strip().lower()   
+    available_types = list(DGGS_TYPES.keys())
+    if dggs_type not in available_types:
+        raise ValueError(f"Invalid DGGS type '{dggs_type}'. Valid types are: {available_types}")
+    return dggs_type
 
 def validate_dggs_resolution(dggs_type: str, resolution: int) -> int:
     """
@@ -352,11 +396,13 @@ def validate_dggs_resolution(dggs_type: str, resolution: int) -> int:
         ValueError: If DGGS type unknown or resolution out of bounds
         TypeError: If inputs are of incorrect types
     """        
-    dggs_type_norm = dggs_type.strip().lower()
-    min_res, max_res = DGGS_TYPES[dggs_type_norm]
-    if resolution < min_res or resolution > max_res:
+    dggs_type = validate_dggs_type(dggs_type)
+    min_res = int(DGGS_TYPES[dggs_type]["min_res"])
+    max_res = int(DGGS_TYPES[dggs_type]["max_res"])
+    
+    if resolution is None or resolution < min_res or resolution > max_res:
         raise ValueError(
-            f"Resolution for '{dggs_type_norm}' must be in range [{min_res}..{max_res}], got {resolution}"
+            f"Resolution for '{dggs_type}' must be in range [{min_res}..{max_res}], got {resolution}"
         )
     return resolution
 
@@ -430,21 +476,46 @@ def validate_olc_resolution(resolution: int) -> int:
     return resolution
 
 
-def validate_dggal_type(dggal_type: str): 
-    dggal_type = dggal_type.strip().lower()   
-    available_types = list(DGGAL_TYPES.keys())
-    if dggal_type not in available_types:
-        raise ValueError(f"Invalid DGGA type '{dggal_type}'. Valid types are: {available_types}")
-    return dggal_type
-
-def validate_dggal_resolution(dggal_type: str, resolution: int) -> int: 
-    dggal_type = validate_dggal_type(dggal_type)
+def validate_vgrid_resolution(resolution: int) -> int:
+    """
+    Validate VGRID resolution is within valid bounds.
     
-    min_res = DGGAL_TYPES[dggal_type]["min_res"]    
-    max_res = DGGAL_TYPES[dggal_type]["max_res"]
-    if resolution < min_res or resolution > max_res:
+    Args:
+        resolution (int): Resolution value to validate
+        
+    Returns:
+        int: Validated resolution value
+        
+    Raises:
+        ValueError: If resolution is out of bounds [-31, 31]
+        TypeError: If resolution is not an integer
+    """
+    if not isinstance(resolution, int):
+        raise TypeError(
+            f"Resolution must be an integer, got {type(resolution).__name__}"
+        )
+    if resolution < -31:  # -MAX_HIERARCHY_LEVEL for VGRID
+        raise ValueError(f"Resolution must be >= -31, got {resolution}")
+    if resolution > 31:  # MAX_HIERARCHY_LEVEL for VGRID
+        raise ValueError(f"Resolution must be <= 31, got {resolution}")
+    return resolution
+
+
+def validate_dggal_type(dggs_type: str): 
+    dggs_type = dggs_type.strip().lower()   
+    available_types = list(DGGAL_TYPES.keys())
+    if dggs_type not in available_types:
+        raise ValueError(f"Invalid DGGAL type '{dggs_type}'. Valid types are: {available_types}")
+    return dggs_type
+
+def validate_dggal_resolution(dggs_type: str, resolution: int) -> int: 
+    dggs_type = validate_dggal_type(dggs_type)
+    
+    min_res = int(DGGAL_TYPES[dggs_type]["min_res"])    
+    max_res = int(DGGAL_TYPES[dggs_type]["max_res"])    
+    if resolution is None or resolution < min_res or resolution > max_res:
         raise ValueError(
-            f"Resolution for '{dggal_type}' must be in range [{min_res}..{max_res}], got {resolution}"
+            f"Resolution for '{dggs_type}' must be in range [{min_res}..{max_res}], got {resolution}"
         )
     return resolution
 
@@ -457,9 +528,10 @@ def validate_dggrid_type(dggrid_type: str):
 
 def validate_dggrid_resolution(dggrid_type: str, resolution: int) -> int: 
     dggrid_type = validate_dggrid_type(dggrid_type)    
-    min_res = DGGRID_TYPES[dggrid_type]["min_res"]    
-    max_res = DGGRID_TYPES[dggrid_type]["max_res"]  
-    if resolution < min_res or resolution > max_res:
+    min_res = int(DGGRID_TYPES[dggrid_type]["min_res"])    
+    max_res = int(DGGRID_TYPES[dggrid_type]["max_res"])  
+    
+    if resolution is None or resolution < min_res or resolution > max_res:
         raise ValueError(
             f"Resolution for '{dggrid_type}' must be in range [{min_res}..{max_res}], got {resolution}"
         )

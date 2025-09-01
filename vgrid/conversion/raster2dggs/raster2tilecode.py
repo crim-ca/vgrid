@@ -1,5 +1,12 @@
 """
-Raster to Tilecode DGGS Grid Conversion Module
+Raster to Tilecode DGGS Conversion Module
+
+Converts raster data to Tilecode DGGS format with automatic resolution determination and multi-band support.
+
+Key Functions:
+- raster2tilecode(): Main conversion function with multiple output formats
+- get_nearest_tilecode_resolution(): Automatically determines optimal Tilecode resolution
+- raster2tilecode_cli(): Command-line interface for conversion process
 """
 
 import os
@@ -9,14 +16,15 @@ from math import cos, radians
 from tqdm import tqdm
 from shapely.geometry import Polygon
 from vgrid.dggs import tilecode, mercantile
-from vgrid.stats.tilecodestats import tilecode_metrics
+from vgrid.stats.tilecodestats import tilecode_metrics  
 from vgrid.utils.io import validate_tilecode_resolution, convert_to_output_format
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES, MIN_CELL_AREA
 import geopandas as gpd
 from pyproj import datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
-
+min_res = DGGS_TYPES["tilecode"]["min_res"]
+max_res = DGGS_TYPES["tilecode"]["max_res"]
 
 def get_nearest_tilecode_resolution(raster_path):
     """
@@ -41,11 +49,10 @@ def get_nearest_tilecode_resolution(raster_path):
             cell_size = pixel_width_m * pixel_height_m
 
     min_diff = float("inf")
-    min_res, max_res = DGGS_TYPES["tilecode"]
     nearest_resolution = min_res
 
     for res in range(min_res, max_res + 1):
-        _, _, avg_area = tilecode_metrics(res)  
+        _, _, avg_area, _ = tilecode_metrics(res)  
         if avg_area < MIN_CELL_AREA:    
             break   
         diff = abs(avg_area - cell_size)
@@ -137,7 +144,7 @@ def raster2tilecode_cli():
         type=int,
         required=False,
         default=None,
-        help="Resolution [0..26]",
+        help=f"Tilecode resolution [{min_res}..{max_res}]",
     )
 
     parser.add_argument(

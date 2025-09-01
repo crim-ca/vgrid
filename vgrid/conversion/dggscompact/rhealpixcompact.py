@@ -11,12 +11,12 @@ returned as Python objects. The main functions are:
 - rhealpixcompact_cli: Command-line interface for compaction.
 - rhealpixexpand_cli: Command-line interface for expansion.
 
-Dependencies: geopandas, pandas, shapely, vgrid.dggs.rhealpixdggs, vgrid DGGS.
+Dependencies: geopandas, pandas, shapely, rhealpixdggs, vgrid DGGS.
 """
 import os
 import argparse
 import geopandas as gpd
-from vgrid.dggs.rhealpixdggs.dggs import WGS84_003 as rhealpix_dggs
+from vgrid.dggs.rhealpixdggs.dggs import WGS84_003 as rhealpix_dggs    
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries, rhealpix_cell_to_polygon
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format,validate_rhealpix_resolution        
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS

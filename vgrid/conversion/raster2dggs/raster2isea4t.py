@@ -1,36 +1,12 @@
 """
-Raster to ISEA4T Conversion Module
+Raster to ISEA4T DGGS Conversion Module
 
-This module provides functionality to convert raster data to the ISEA4T DGGS. 
+Converts raster data to ISEA4T DGGS format with automatic resolution determination and multi-band support.
 
-Key Features:
-- Automatic resolution determination based on raster cell size
-- Support for multi-band raster data
-- Output formats: GeoJSON and CSV
-- Antimeridian handling for cells crossing the 180 meridian
-- Progress tracking with tqdm for large datasets
-
-Functions:
-- get_nearest_isea4t_resolution(): Determines optimal ISEA4T resolution based on raster cell size
-- convert_numpy_types(): Converts NumPy data types to native Python types for JSON serialization
-- raster2isea4t(): Main conversion function that transforms raster data to ISEA4T cells
-- raster2isea4t_cli(): Command-line interface for the conversion tool
-
-Requirements:
-- Raster data in geographic coordinate reference system (CRS)
-- Rasterio for raster file handling
-- Shapely for geometric operations
-
-Usage:
-    # Programmatic usage
-    result = raster2isea4("input_raster.tif", resolution=10, output_format="geojson")
-    
-    # Command-line usage
-    python raster2t.py -raster input_raster.tif -r 10 -f geojson
-
-Output:
-    - GeoJSON FeatureCollection with ISEA4T cell geometries and raster values as properties
-    - CSV file with ISEA4T cell IDs and corresponding raster band values
+Key Functions:
+- raster2isea4t(): Main conversion function with multiple output formats
+- get_nearest_isea4t_resolution(): Automatically determines optimal ISEA4T resolution
+- raster2isea4t_cli(): Command-line interface for conversion process
 """
 
 import os
@@ -48,7 +24,8 @@ from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES
 from pyproj import datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
-
+min_res = DGGS_TYPES["isea4t"]["min_res"]
+max_res = DGGS_TYPES["isea4t"]["max_res"]
 import platform
 if platform.system() == "Windows":
     from vgrid.dggs.eaggr.eaggr import Eaggr
@@ -83,11 +60,10 @@ def get_nearest_isea4t_resolution(raster_path):
             cell_size = pixel_width_m * pixel_height_m
 
     min_diff = float("inf")
-    min_res, max_res = DGGS_TYPES["isea4t"]
     nearest_resolution = min_res
 
     for res in range(min_res, max_res + 1):
-        _, _, avg_area = isea4t_metrics(res)
+        _, _, avg_area, _ = isea4t_metrics(res)
         if avg_area < MIN_CELL_AREA:
             break       
         diff = abs(avg_area - cell_size)
@@ -171,7 +147,7 @@ def raster2isea4t_cli():
         type=int,
         required=False,
         default=None,
-        help="Resolution [0..23]",
+        help=f"ISEA4T resolution [{min_res}..{max_res}]",
     )
 
     parser.add_argument(

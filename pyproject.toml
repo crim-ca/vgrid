@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "vgrid"
-version = "1.3.31"
+version = "1.4.0"
 description = "Vgrid - DGGS and Cell-based Geocoding Utilites"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -15,10 +15,14 @@ authors = [
 ]
 urls = {Homepage = "https://github.com/thangqd/vgrid"}
 dependencies = [
-    "tqdm~=4.67.1",
-    "h3~=4.1.1",
-    "pya5~=0.4.1",
+    "tqdm>=4.67.1",
+    "h3>=4.1.1",
+    "pya5>=0.4.1",
     "dggal",
+    "dggrid4py>=0.4.1",
+    # "rhealpixdggs>=0.5.12", # To avoid conflicts between dggrid4py and rhealpixdggs
+    "ease-dggs>=0.1.0",
+    "gars-field>=0.3.3",
     "geopandas",
     "fiona",
     "scipy",
@@ -29,7 +33,7 @@ dependencies = [
     "pyarrow",
     "matplotlib",
     "healpy; sys_platform == 'linux'",
-    "dggrid4py"
+    "shapely==2.0.7" # To avoid conflicts between dggrid4py and rhealpixdggs
 ]
 
 [project.scripts]
@@ -122,7 +126,6 @@ vector2qtm = "vgrid.conversion.vector2dggs.vector2qtm:vector2qtm_cli"
 
 vector2olc = "vgrid.conversion.vector2dggs.vector2olc:vector2olc_cli"
 vector2geohash = "vgrid.conversion.vector2dggs.vector2geohash:vector2geohash_cli"
-vector2mgrs = "vgrid.conversion.vector2dggs.vector2mgrs:vector2mgrs_cli"
 vector2tilecode = "vgrid.conversion.vector2dggs.vector2tilecode:vector2tilecode_cli"
 vector2quadkey = "vgrid.conversion.vector2dggs.vector2quadkey:vector2quadkey_cli"
 
@@ -146,7 +149,7 @@ dggalcompact = "vgrid.conversion.dggscompact.dggalcompact:dggalcompact_cli"
 dggalexpand = "vgrid.conversion.dggscompact.dggalcompact:dggalexpand_cli"
 
 qtmcompact = "vgrid.conversion.dggscompact.qtmcompact:qtmcompact_cli"
-qtmexpand = "vgrid.conversion.dggscompact.qtmcompact:qtmexpand_cli"
+qtmexpand = "vgrid.conversion.dggscompact.qtmcompact:qtmexpand_cli" 
 
 olccompact = "vgrid.conversion.dggscompact.olccompact:olccompact_cli"
 olcexpand = "vgrid.conversion.dggscompact.olccompact:olcexpand_cli"
@@ -177,6 +180,7 @@ polygonbin = "vgrid.binning.polygonbin:polygonbin_cli"
 # Raster to DGGS
 raster2h3 = "vgrid.conversion.raster2dggs.raster2h3:raster2h3_cli"
 raster2s2 = "vgrid.conversion.raster2dggs.raster2s2:raster2s2_cli"
+raster2a5 = "vgrid.conversion.raster2dggs.raster2a5:raster2a5_cli"
 raster2rhealpix = "vgrid.conversion.raster2dggs.raster2rhealpix:raster2rhealpix_cli"
 raster2isea4t = "vgrid.conversion.raster2dggs.raster2isea4t:raster2isea4t_cli"
 raster2qtm = "vgrid.conversion.raster2dggs.raster2qtm:raster2qtm_cli" 
@@ -184,6 +188,8 @@ raster2olc = "vgrid.conversion.raster2dggs.raster2olc:raster2olc_cli"
 raster2geohash = "vgrid.conversion.raster2dggs.raster2geohash:raster2geohash_cli"      
 raster2tilecode = "vgrid.conversion.raster2dggs.raster2tilecode:raster2tilecode_cli"
 raster2quadkey = "vgrid.conversion.raster2dggs.raster2quadkey:raster2quadkey_cli"
+raster2dggal = "vgrid.conversion.raster2dggs.raster2dggal:raster2dggal_cli"
+raster2dggrid = "vgrid.conversion.raster2dggs.raster2dggrid:raster2dggrid_cli"
 
 # DGGS Generator
 h3grid = "vgrid.generator.h3grid:h3grid_cli"
@@ -207,7 +213,7 @@ tilecodegrid = "vgrid.generator.tilecodegrid:tilecodegrid_cli"
 quadkeygrid = "vgrid.generator.quadkeygrid:quadkeygrid_cli"
 maidenheadgrid = "vgrid.generator.maidenheadgrid:maidenheadgrid_cli"
 garsgrid = "vgrid.generator.garsgrid:garsgrid_cli"
-
+vgridgen = "vgrid.generator.vgridgen:vgridgen_cli"
 
 # DGGS Inspect
 h3inspect = "vgrid.stats.h3stats:h3inspect_cli"
@@ -220,7 +226,6 @@ easeinspect = "vgrid.stats.easestats:easeinspect_cli"
 
 dggalinspect = "vgrid.stats.dggalstats:dggalinspect_cli"
 dggridinspect = "vgrid.stats.dggridstats:dggridinspect_cli"
-dggsinspect = "vgrid.stats.dggsstats:dggsinspect_cli"
 
 qtminspect = "vgrid.stats.qtmstats:qtminspect_cli"
 
@@ -231,6 +236,11 @@ tilecodeinspect = "vgrid.stats.tilecodestats:tilecodeinspect_cli"
 quadkeyinspect = "vgrid.stats.quadkeystats:quadkeyinspect_cli"
 maidenheadinspect = "vgrid.stats.maidenheadstats:maidenheadinspect_cli"
 garsinspect = "vgrid.stats.garsstats:garsinspect_cli"
+
+dggsinspect = "vgrid.stats.dggsstats:dggsinspect_cli"
+dggsboxplot = "vgrid.stats.dggsstats:dggsboxplot_cli"
+dggs_dggridinspect = "vgrid.stats.dggridstats:dggridinspect_cli"
+merge_parquet = "vgrid.stats.dggsstats:merge_parquet_cli"
 
 # DGGS Stats
 h3stats = "vgrid.stats.h3stats:h3stats_cli"
@@ -246,7 +256,6 @@ dggridstats = "vgrid.stats.dggridstats:dggridstats_cli"
 dggalinfo = "vgrid.stats.dggalstats:dggalinfo_cli"
 dggalstats = "vgrid.stats.dggalstats:dggalstats_cli"
 
-dggstats = "vgrid.stats.dggsstats:dggstats_cli"
 
 
 qtmstats = "vgrid.stats.qtmstats:qtmstats_cli"  
@@ -265,9 +274,9 @@ garsstats = "vgrid.stats.garsstats:garsstats_cli"
 tetrahedron = "vgrid.generator.polyhedra.tetrahedron:tetrahedron_cli"
 cube = "vgrid.generator.polyhedra.cube:cube_cli"
 octahedron = "vgrid.generator.polyhedra.octahedron:octahedron_cli"
+dodecahedron = "vgrid.generator.polyhedra.dodecahedron:dodecahedron_cli"
 fuller_icosahedron = "vgrid.generator.polyhedra.fuller_icosahedron:fuller_icosahedron_cli"
 rhombic_icosahedron = "vgrid.generator.polyhedra.rhombic_icosahedron:rhombic_icosahedron_cli"
-hexagon = "vgrid.generator.polyhedra.hexagon:hexagon_cli"
 
 [tool.hatch.build.targets.wheel]
 packages = ["vgrid"]

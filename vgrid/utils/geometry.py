@@ -1,6 +1,6 @@
 import re
 from vgrid.utils.constants import DGGAL_TYPES      
-from vgrid.utils.io import validate_dggal_type   
+from vgrid.utils.io import validate_dggal_type, validate_dggrid_type  
 import shapely.geometry
 import geopandas as gpd
 import shapely
@@ -13,11 +13,9 @@ from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
 from vgrid.dggs.eaggr.eaggr import Eaggr
 from vgrid.dggs.eaggr.enums.model import Model
 from vgrid.utils.antimeridian import fix_polygon
-from a5.core.cell_info import get_num_cells, cell_area
-from vgrid.utils.constants import AUTHALIC_AREA
-from vgrid.utils.io import validate_dggal_resolution
-from vgrid.dggs.easedggs.constants import levels_specs
+from vgrid.utils.constants import AUTHALIC_RADIUS, ICOSA_EDGE_KM  
 import platform
+import math
 if platform.system() == "Windows":  
     from vgrid.dggs.eaggr.eaggr import Eaggr
     from vgrid.dggs.eaggr.enums.model import Model
@@ -552,39 +550,49 @@ def check_crossing_geom(geom):
         bool: True if any part of the geometry crosses the antimeridian, False otherwise
     """
     crossed = False
-    
-    # Handle multi-geometries
-    if hasattr(geom, 'geoms'):
-        # MultiPolygon
-        for sub_geom in geom.geoms:
-            if check_crossing_geom(sub_geom):
-                crossed = True
-                break
-        return crossed
-    
-    # Handle single Polygon
-    if geom.geom_type == 'Polygon':
-        # Check exterior ring only
-        p_init = geom.exterior.coords[0]
-        for p in range(1, len(geom.exterior.coords)):
-            px = geom.exterior.coords[p]
-            try:
-                if check_crossing(p_init[0], px[0]):
+    try:
+        # Handle None or empty geometries
+        if geom is None or geom.is_empty:
+            return False
+        
+        # Handle multi-geometries
+        if hasattr(geom, 'geoms'):
+            # MultiPolygon
+            for sub_geom in geom.geoms:
+                if check_crossing_geom(sub_geom):
                     crossed = True
                     break
-            except ValueError:
-                crossed = True
-                break
-            p_init = px
+            return crossed
+        
+        # Handle single Polygon
+        if geom.geom_type == 'Polygon':
+            # Check if exterior has coordinates
+            if geom.exterior is None or len(geom.exterior.coords) == 0:
+                return False
+            
+            # Check exterior ring only
+            p_init = geom.exterior.coords[0]
+            for p in range(1, len(geom.exterior.coords)):
+                px = geom.exterior.coords[p]
+                try:
+                    if check_crossing(p_init[0], px[0]):
+                        crossed = True
+                        break
+                except ValueError:
+                    crossed = True
+                    break
+                p_init = px
+    except Exception as e:
+        return False
     
     return crossed
 
-def dggal_to_geo(dggal_type: str, zone_id: str, options: dict = {}):
+def dggal_to_geo(dggs_type: str, zone_id: str, options: dict = {}):
     """
     Convert a DGGAL ZoneID to a Shapely Polygon.
     
     Args:
-        dggal_type (str): The DGGS type (e.g., 'isea3h', 'isea9r', 'ivea3h', 'ivea9r', 'rtea3h', 'rtea9r', 'gnosis', 'rhealpix')
+        dggs_type (str): The DGGS type (e.g., 'isea3h', 'isea9r', 'ivea3h', 'ivea9r', 'rtea3h', 'rtea9r', 'gnosis', 'rhealpix')
         zone_id (str): The zone identifier
         options (dict): Options for geometry generation
             - 'crs' (str | None): "5x6" or "isea" to select alternate CRS; default WGS84
@@ -593,9 +601,9 @@ def dggal_to_geo(dggal_type: str, zone_id: str, options: dict = {}):
         shapely.geometry.Polygon: Shapely Polygon or None if invalid zone
     """
     # Validate DGGS type
-    dggal_type = validate_dggal_type(dggal_type)    
+    dggs_type = validate_dggal_type(dggs_type)    
     # Create the appropriate DGGS instance
-    dggs_class_name = DGGAL_TYPES[dggal_type]["class_name"]
+    dggs_class_name = DGGAL_TYPES[dggs_type]["class_name"]
     dggrs = globals()[dggs_class_name]()
     
     # Get zone
@@ -634,3 +642,113 @@ def dggal_to_geo(dggal_type: str, zone_id: str, options: dict = {}):
     
     # Return None if no valid vertices found
     return None
+
+
+def characteristic_length_scale(cell_area, unit="m"):
+    """
+    Compute the Characteristic Length Scale (CLS) from the cell area.
+    
+    Parameters
+    ----------
+    cell_area : float
+        Cell area in the specified unit.
+    unit : str, optional
+        Unit for the output. Must be either "m" (meters) or "km" (kilometers).
+        Default is "m".
+    
+    Returns
+    -------
+    float
+        Characteristic length scale in the specified unit
+    
+    Raises
+    ------
+    ValueError
+        If unit is not "m" or "km".
+    """
+    # Validate unit parameter
+    if unit not in ["m", "km"]:
+        raise ValueError("unit must be 'm' or 'km', got '{}'".format(unit))
+    
+    # average cell area (always in km²)
+    # cell_area = 4 * math.pi * AUTHALIC_RADIUS**2 / (N_cells)    
+    term = math.sqrt(cell_area / math.pi) / (2.0 * AUTHALIC_RADIUS)
+    
+    # Handle case where term > 1 (can happen with very small cell areas)
+    # This indicates the cell is smaller than what can be represented on the sphere
+    if term > 1:
+        # Return a very small value as the characteristic length scale
+        # This is the maximum possible CLS (half the circumference of the Earth)
+        cls = 2.0 * math.pi * AUTHALIC_RADIUS * (1 if unit == "km" else 1000)
+    else:
+        cls = 4.0 * AUTHALIC_RADIUS * math.asin(term) * (1 if unit == "km" else 1000)
+    
+    return cls
+
+def characteristic_length_scale_from_num_cells(N_cells, unit="m"):
+    """
+    Compute the Characteristic Length Scale (CLS) from the number of cells.
+    
+    Parameters
+    ----------
+    N_cells : int
+        Number of cells at the given resolution.
+    unit : str, optional
+        Unit for the output. Must be either "m" (meters) or "km" (kilometers).
+        Default is "m".
+    
+    Returns
+    -------
+    float
+        Characteristic length scale in the specified unit
+    
+    Raises
+    ------
+    ValueError
+        If unit is not "m" or "km".
+    """
+    # Validate unit parameter
+    if unit not in ["m", "km"]:
+        raise ValueError("unit must be 'm' or 'km', got '{}'".format(unit))
+    
+    # average cell area (always in km²)
+    cell_area = 4 * math.pi * AUTHALIC_RADIUS**2 / (N_cells)    
+    term = math.sqrt(cell_area / math.pi) / (2.0 * AUTHALIC_RADIUS)
+    
+    # Handle case where term > 1 (can happen with very large numbers of cells)
+    # This indicates the cell is smaller than what can be represented on the sphere
+    if term > 1:
+        # Return a very small value as the characteristic length scale
+        # This is the maximum possible CLS (half the circumference of the Earth)
+        cls = 2.0 * math.pi * AUTHALIC_RADIUS * (1 if unit == "km" else 1000)
+    else:
+        cls = 4.0 * AUTHALIC_RADIUS * math.asin(term) * (1 if unit == "km" else 1000)
+    
+    return cls
+
+def dggrid_intercell_distance(dggs_type: str, resolution: int, unit="m"):
+    """
+    Compute the intercell distance for a given DGGRID type and resolution.
+    """
+    dggs_type = validate_dggrid_type(dggs_type)
+    tmp_len = ICOSA_EDGE_KM     
+    aperture = 4
+    if dggs_type in ["ISEA4T", "FULLER4T"]:
+        tmp_len /= math.sqrt(3)
+    elif dggs_type in ["ISEA3H", "FULLER3H"]:
+        aperture = 3
+    elif dggs_type in ["ISEA4T", "ISEA4D","ISEA4H", "FULLER4T", "FULLER4D","FULLER4H"]:
+        aperture = 4
+    elif dggs_type in ["ISEA7H", "FULLER7H", "IGEO7", "PLANETRISK"]:
+        aperture = 7
+    elif dggs_type in ["PLANETRISK"]: # Resolution pattern: _43334777777777777777777
+        if resolution == 1 or resolution == 5: 
+            aperture = 4
+        elif resolution >1 and resolution <5:
+            aperture = 3
+        else: aperture = 7        
+    else:
+        return None
+    
+    tmp_len /= pow(math.sqrt(aperture), resolution)
+    return tmp_len * (1 if unit == "km" else 1000)

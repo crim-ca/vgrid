@@ -11,9 +11,11 @@ from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 from vgrid.utils.constants import AUTHALIC_AREA, DGGS_TYPES, VMIN_HEX, VMAX_HEX, VCENTER_HEX
 from vgrid.generator.isea3hgrid import isea3hgrid
-from vgrid.utils.geometry import check_crossing_geom
+from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scale
+min_res = DGGS_TYPES["isea3h"]["min_res"]
+max_res = DGGS_TYPES["isea3h"]["max_res"]
 
-def isea3h_metrics(res, unit: str = "m"):
+def isea3h_metrics(res, unit: str = "km"):                   # length unit is km, area unit is km2
     """
     Calculate metrics for ISEA3H DGGS cells at a given resolution.
     
@@ -31,24 +33,21 @@ def isea3h_metrics(res, unit: str = "m"):
     
     base_cells = 20 # Icosahedron faces
     num_cells = base_cells * (7**res)
-    avg_cell_area_km2 = AUTHALIC_AREA / num_cells
-    avg_edge_len_km = math.sqrt((2 * avg_cell_area_km2) / (3 * math.sqrt(3)))
-
+    avg_cell_area = AUTHALIC_AREA / num_cells # cell area in km²
+    avg_edge_len = math.sqrt((2 * avg_cell_area) / (3 * math.sqrt(3))) # edge length in km
+    cls = characteristic_length_scale(avg_cell_area, unit=unit)
     if res == 0: # icosahedron faces
-        avg_edge_len_km = math.sqrt((4 * avg_cell_area_km2) / math.sqrt(3))
+        avg_edge_len = math.sqrt((4 * avg_cell_area) / math.sqrt(3))
 
     # Convert to requested unit
     if unit == "m":
-        avg_edge_len = avg_edge_len_km * 1000
-        avg_cell_area = avg_cell_area_km2 * (10**6)
-    else:  # unit == "m"
-        avg_edge_len = avg_edge_len_km
-        avg_cell_area = avg_cell_area_km2
-
-    return num_cells, avg_edge_len, avg_cell_area 
+        avg_edge_len = avg_edge_len * 1000 # edge length in m
+        avg_cell_area = avg_cell_area * (10**6) # cell area in m²
+    
+    return num_cells, avg_edge_len, avg_cell_area, cls
 
 
-def isea3hstats(unit: str = "m"):
+def isea3hstats(unit: str = "km"):                   # length unit is km, area unit is km2
     """
     Generate statistics for ISEA3H DGGS cells.
     
@@ -67,38 +66,37 @@ def isea3hstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res, max_res = DGGS_TYPES["isea3h"]   
-    
     # Initialize lists to store data
     resolutions = []
     num_cells_list = []
     avg_edge_lens = []
     avg_cell_areas = []
-    
+    cls_list = []
     for res in range(min_res, max_res + 1):
-        num_cells, avg_edge_len, avg_cell_area = isea3h_metrics(res, unit=unit)
+        num_cells, avg_edge_len, avg_cell_area, cls = isea3h_metrics(res, unit=unit)       # length unit is km, area unit is km2
         resolutions.append(res)
         num_cells_list.append(num_cells)
         avg_edge_lens.append(avg_edge_len)
         avg_cell_areas.append(avg_cell_area)
-    
+        cls_list.append(cls)
     # Create DataFrame
     # Build column labels with unit awareness
     avg_edge_len = f"avg_edge_len_{unit}"
     unit_area_label = {"m": "m2", "km": "km2"}[unit]
     avg_cell_area = f"avg_cell_area_{unit_area_label}"
-
+    cls_label = f"cls_{unit}"
     df = pd.DataFrame({
         'resolution': resolutions,
         'number_of_cells': num_cells_list,
         avg_edge_len: avg_edge_lens,
-        avg_cell_area: avg_cell_areas
+        avg_cell_area: avg_cell_areas,
+        cls_label: cls_list
     })
     
     return df
 
 
-def isea3hstats_cli(unit: str = "m"):
+def isea3hstats_cli():
     """
     Command-line interface for generating ISEA3H DGGS statistics.
 
@@ -106,7 +104,7 @@ def isea3hstats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="km")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
@@ -115,7 +113,7 @@ def isea3hstats_cli(unit: str = "m"):
     df = isea3hstats(unit=unit)
     
     # Display the DataFrame
-    print(df.to_string(index=False))
+    print(df)    
 
 
 def isea3hinspect(res):
@@ -206,6 +204,99 @@ def isea3h_compactness(isea3h_gpd):
     cb_ax.set_xlabel(xlabel= "ISEA3H IPQ Compactness",fontsize=14)
     ax.margins(0)
     ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+    plt.tight_layout()
+
+def isea3h_norm_area_hist(isea3h_gpd):
+    """
+    Plot histogram of normalized area for ISEA3H cells.
+    
+    This function creates a histogram visualization showing the distribution
+    of normalized areas for ISEA3H cells, helping to understand area variations
+    and identify patterns in area distortion.
+    
+    Args:
+        isea3h_gpd: GeoDataFrame from isea3hinspect function
+    """
+    # Filter out cells that cross the dateline
+    isea3h_gpd_filtered = isea3h_gpd[~isea3h_gpd['crossed']]
+    
+    # Create the histogram with color ramp
+    fig, ax = plt.subplots(figsize=(10, 6))
+    
+    # Get histogram data
+    counts, bins, patches = ax.hist(isea3h_gpd_filtered['norm_area'], bins=50, alpha=0.7, edgecolor='black')
+    
+    # Create color ramp using the same normalization as the map function
+    vmin, vmax, vcenter = isea3h_gpd_filtered['norm_area'].min(), isea3h_gpd_filtered['norm_area'].max(), 1
+    norm = TwoSlopeNorm(vmin=vmin, vcenter=vcenter, vmax=vmax)
+    
+    # Apply colors to histogram bars using the same color mapping as the map
+    for i, patch in enumerate(patches):
+        # Use the center of each bin for color mapping
+        bin_center = (bins[i] + bins[i+1]) / 2
+        color = plt.cm.RdYlBu_r(norm(bin_center))
+        patch.set_facecolor(color)
+    
+    # Add reference line at mean area (norm_area = 1)
+    ax.axvline(x=1, color='red', linestyle='--', linewidth=2, label='Mean Area (norm_area = 1)')
+    
+    # Add statistics text box
+    stats_text = f'Mean: {isea3h_gpd_filtered["norm_area"].mean():.3f}\nStd: {isea3h_gpd_filtered["norm_area"].std():.3f}\nMin: {isea3h_gpd_filtered["norm_area"].min():.3f}\nMax: {isea3h_gpd_filtered["norm_area"].max():.3f}'
+    ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=12, verticalalignment='top', 
+             bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+    
+    # Customize the plot
+    ax.set_xlabel('ISEA3H normalized area', fontsize=14)
+    ax.set_ylabel('Number of cells', fontsize=14)
+    ax.legend(fontsize=12)
+    ax.grid(True, alpha=0.3)
+    
+    plt.tight_layout()
+
+def isea3h_compactness_hist(isea3h_gpd):
+    """
+    Plot histogram of IPQ compactness for ISEA3H cells.
+    
+    This function creates a histogram visualization showing the distribution
+    of Isoperimetric Quotient (IPQ) compactness values for ISEA3H cells, helping
+    to understand how close cells are to being regular hexagons.
+    
+    Args:
+        isea3h_gpd: GeoDataFrame from isea3hinspect function
+    """
+    # Filter out cells that cross the dateline
+    isea3h_gpd_filtered = isea3h_gpd[~isea3h_gpd['crossed']]
+    
+    # Create the histogram with color ramp
+    fig, ax = plt.subplots(figsize=(10, 6))
+    
+    # Get histogram data
+    counts, bins, patches = ax.hist(isea3h_gpd_filtered['ipq'], bins=50, alpha=0.7, edgecolor='black')
+    
+    # Create color ramp using the same normalization as the map function
+    norm = TwoSlopeNorm(vmin=VMIN_HEX, vcenter=VCENTER_HEX, vmax=VMAX_HEX)
+    
+    # Apply colors to histogram bars using the same color mapping as the map
+    for i, patch in enumerate(patches):
+        # Use the center of each bin for color mapping
+        bin_center = (bins[i] + bins[i+1]) / 2
+        color = plt.cm.viridis(norm(bin_center))
+        patch.set_facecolor(color)
+    
+    # Add reference line at ideal hexagon IPQ value (0.907)
+    ax.axvline(x=0.907, color='red', linestyle='--', linewidth=2, label='Ideal Hexagon (IPQ = 0.907)')
+    
+    # Add statistics text box
+    stats_text = f'Mean: {isea3h_gpd_filtered["ipq"].mean():.3f}\nStd: {isea3h_gpd_filtered["ipq"].std():.3f}\nMin: {isea3h_gpd_filtered["ipq"].min():.3f}\nMax: {isea3h_gpd_filtered["ipq"].max():.3f}'
+    ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=12, verticalalignment='top', 
+             bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+    
+    # Customize the plot
+    ax.set_xlabel('ISEA3H IPQ Compactness', fontsize=14)
+    ax.set_ylabel('Number of cells', fontsize=14)
+    ax.legend(fontsize=12)
+    ax.grid(True, alpha=0.3)
+    
     plt.tight_layout()
 
 def isea3hinspect_cli():

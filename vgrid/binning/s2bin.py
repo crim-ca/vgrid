@@ -1,3 +1,14 @@
+"""
+S2 Grid Binning Module
+
+Bins point data into S2 spherical grid cells and computes various statistics using Google's hierarchical grid system.
+
+Key Functions:
+- s2_bin(): Core binning function with spatial joins and aggregation
+- s2bin(): Main user-facing function with multiple input/output formats
+- s2bin_cli(): Command-line interface for binning functionality
+"""
+
 import argparse
 import geopandas as gpd
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format, validate_s2_resolution		

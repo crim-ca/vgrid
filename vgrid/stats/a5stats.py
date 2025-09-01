@@ -8,13 +8,15 @@ import argparse
 import geopandas as gpd
 from a5.core.cell_info import get_num_cells, cell_area
 from vgrid.generator.a5grid import a5grid
-from vgrid.utils.geometry import check_crossing_geom
+from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scale
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 from vgrid.utils.constants import DGGS_TYPES, VMIN_PEN, VMAX_PEN, VCENTER_PEN
+min_res = DGGS_TYPES["a5"]["min_res"]
+max_res = DGGS_TYPES["a5"]["max_res"]
 
-def a5_metrics(res, unit: str = "m"):
+def a5_metrics(res, unit: str = "km"):                         # length unit is km, area unit is km2
     """
     Calculate metrics for A5 DGGS cells at a given resolution.
     
@@ -31,24 +33,23 @@ def a5_metrics(res, unit: str = "m"):
         raise ValueError("unit must be one of {'m','km'}")
     
     num_cells = get_num_cells(res)
-    avg_cell_area_m2 = cell_area(res)  # Assuming cell_area returns area in m²
+    avg_cell_area = cell_area(res)  # cell_area returns area in m²
     
     # Calculate edge length in meters
     k = math.sqrt(5*(5+2*math.sqrt(5)))
-    avg_edge_len_m = round(math.sqrt(4*avg_cell_area_m2/k), 3)
+    avg_edge_len = round(math.sqrt(4*avg_cell_area/k), 3) # edge length in m
     
     # Convert to requested unit
     if unit == "km":
-        avg_edge_len = avg_edge_len_m / 1000.0
-        avg_cell_area = avg_cell_area_m2 / (1000.0 ** 2)
-    else:  # unit == "m"
-        avg_edge_len = avg_edge_len_m
-        avg_cell_area = avg_cell_area_m2
+        avg_edge_len = avg_edge_len / 1000.0
+        avg_cell_area = avg_cell_area / (1000.0 ** 2)
     
-    return num_cells, avg_edge_len, avg_cell_area
+    cls = characteristic_length_scale(avg_cell_area, unit=unit)
+    
+    return num_cells,avg_edge_len,avg_cell_area,cls
 
 
-def a5stats(unit: str = "m"):
+def a5stats(unit: str = "km"):       
     """
     Generate statistics for A5 DGGS cells.
     
@@ -60,6 +61,7 @@ def a5stats(unit: str = "m"):
             - Resolution: Resolution level (0-29)
             - Number_of_Cells: Number of cells at each resolution
             - Avg_Edge_Length_{unit}: Average edge length in the given unit
+            - CLS: Characteristic length scale in the given unit
             - Avg_Cell_Area_{unit}2: Average cell area in the squared unit
     """
     # normalize and validate unit
@@ -68,38 +70,40 @@ def a5stats(unit: str = "m"):
         raise ValueError("unit must be one of {'m','km'}")
 
     # Derive bounds from central constants registry
-    min_res, max_res = DGGS_TYPES["a5"]
     
     # Initialize lists to store data
     resolutions = []
     num_cells_list = []
     avg_edge_lens = []
     avg_cell_areas = []
-    
+    cls_list = []
     for res in range(min_res, max_res + 1):
-        num_cells, avg_edge_len, avg_cell_area = a5_metrics(res, unit=unit)
+        num_cells, avg_edge_len, avg_cell_area, cls = a5_metrics(res, unit=unit)       # length unit is m, area unit is m2
         resolutions.append(res)
         num_cells_list.append(num_cells)
         avg_edge_lens.append(avg_edge_len)
-        avg_cell_areas.append(avg_cell_area)
-    
+        avg_cell_areas.append(avg_cell_area)            
+        cls_list.append(cls)
+
     # Create DataFrame
     # Build column labels with unit awareness
     avg_edge_len = f"avg_edge_len_{unit}"
     unit_area_label = {"m": "m2", "km": "km2"}[unit]
+    cls_label = f"cls_{unit}"
     avg_cell_area = f"avg_cell_area_{unit_area_label}"
 
     df = pd.DataFrame({
         'resolution': resolutions,
         'number_of_cells': num_cells_list,
         avg_edge_len: avg_edge_lens,
-        avg_cell_area: avg_cell_areas
+        avg_cell_area: avg_cell_areas,
+        cls_label: cls_list
     }, index=None)
     
     return df
 
 
-def a5stats_cli(unit: str = "m"):
+def a5stats_cli():
     """
     Command-line interface for generating A5 DGGS statistics.
 
@@ -107,7 +111,7 @@ def a5stats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="km")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
@@ -178,6 +182,53 @@ def a5_norm_area(a5_gpd):
     ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
     plt.tight_layout()
 
+def a5_norm_area_hist(a5_gpd):
+    """
+    Plot histogram of normalized area for A5 cells.
+    
+    This function creates a histogram visualization showing the distribution
+    of normalized areas for A5 cells, helping to understand area variations
+    and identify patterns in area distortion.
+    
+    Args:
+        a5_gpd: GeoDataFrame from a5inspect function
+    """
+    # Filter out cells that cross the dateline
+    a5_gpd_filtered = a5_gpd[~a5_gpd['crossed']]
+    
+    # Create the histogram with color ramp
+    fig, ax = plt.subplots(figsize=(10, 6))
+    
+    # Get histogram data
+    counts, bins, patches = ax.hist(a5_gpd_filtered['norm_area'], bins=50, alpha=0.7, edgecolor='black')
+    
+    # Create color ramp using the same normalization as the map function
+    vmin, vmax, vcenter = a5_gpd_filtered['norm_area'].min(), a5_gpd_filtered['norm_area'].max(), 1
+    norm = TwoSlopeNorm(vmin=vmin, vcenter=vcenter, vmax=vmax)
+    
+    # Apply colors to histogram bars using the same color mapping as the map
+    for i, patch in enumerate(patches):
+        # Use the center of each bin for color mapping
+        bin_center = (bins[i] + bins[i+1]) / 2
+        color = plt.cm.RdYlBu_r(norm(bin_center))
+        patch.set_facecolor(color)
+    
+    # Add reference line at mean area (norm_area = 1)
+    ax.axvline(x=1, color='red', linestyle='--', linewidth=2, label='Mean Area (norm_area = 1)')
+    
+    # Add statistics text box
+    stats_text = f'Mean: {a5_gpd_filtered["norm_area"].mean():.3f}\nStd: {a5_gpd_filtered["norm_area"].std():.3f}\nMin: {a5_gpd_filtered["norm_area"].min():.3f}\nMax: {a5_gpd_filtered["norm_area"].max():.3f}'
+    ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=12, verticalalignment='top', 
+             bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+    
+    # Customize the plot
+    ax.set_xlabel('A5 normalized area', fontsize=14)
+    ax.set_ylabel('Number of cells', fontsize=14)
+    ax.legend(fontsize=12)
+    ax.grid(True, alpha=0.3)
+    
+    plt.tight_layout()
+
 def a5_compactness(a5_gpd):
     """
     Plot IPQ compactness map for A5 cells.
@@ -204,6 +255,52 @@ def a5_compactness(a5_gpd):
     cb_ax.set_xlabel(xlabel= "A5 IPQ Compactness",fontsize=14)
     ax.margins(0)
     ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+    plt.tight_layout()
+
+def a5_compactness_hist(a5_gpd):
+    """
+    Plot histogram of IPQ compactness for A5 cells.
+    
+    This function creates a histogram visualization showing the distribution
+    of Isoperimetric Quotient (IPQ) compactness values for A5 cells, helping
+    to understand how close cells are to being regular hexagons.
+    
+    Args:
+        a5_gpd: GeoDataFrame from a5inspect function
+    """
+    # Filter out cells that cross the dateline
+    a5_gpd_filtered = a5_gpd[~a5_gpd['crossed']]
+    
+    # Create the histogram with color ramp
+    fig, ax = plt.subplots(figsize=(10, 6))
+    
+    # Get histogram data
+    counts, bins, patches = ax.hist(a5_gpd_filtered['ipq'], bins=50, alpha=0.7, edgecolor='black')
+    
+    # Create color ramp using the same normalization as the map function
+    norm = TwoSlopeNorm(vmin=VMIN_PEN, vcenter=VCENTER_PEN, vmax=VMAX_PEN)
+    
+    # Apply colors to histogram bars using the same color mapping as the map
+    for i, patch in enumerate(patches):
+        # Use the center of each bin for color mapping
+        bin_center = (bins[i] + bins[i+1]) / 2
+        color = plt.cm.viridis(norm(bin_center))
+        patch.set_facecolor(color)
+    
+    # Add reference line at ideal hexagon IPQ value (0.907)
+    ax.axvline(x=0.907, color='red', linestyle='--', linewidth=2, label='Ideal Hexagon (IPQ = 0.907)')
+    
+    # Add statistics text box
+    stats_text = f'Mean: {a5_gpd_filtered["ipq"].mean():.3f}\nStd: {a5_gpd_filtered["ipq"].std():.3f}\nMin: {a5_gpd_filtered["ipq"].min():.3f}\nMax: {a5_gpd_filtered["ipq"].max():.3f}'
+    ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=12, verticalalignment='top', 
+             bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+    
+    # Customize the plot
+    ax.set_xlabel('A5 IPQ Compactness', fontsize=14)
+    ax.set_ylabel('Number of cells', fontsize=14)
+    ax.legend(fontsize=12)
+    ax.grid(True, alpha=0.3)
+    
     plt.tight_layout()
 
 def a5inspect_cli():

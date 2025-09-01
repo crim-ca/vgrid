@@ -6,11 +6,6 @@ This module provides functionality to convert S2 cell tokens to geographic coord
 and various geometric representations. S2 is a hierarchical geospatial indexing system
 developed by Google that divides the Earth's surface into cells of different resolutions.
 
-The module includes functions to:
-- Convert S2 cell tokens to Shapely Polygon objects
-- Convert S2 cell tokens to GeoJSON FeatureCollection format
-- Provide command-line interfaces for both conversion types
-
 Key Functions:
     s22geo: Convert S2 tokens to Shapely Polygons
     s22geojson: Convert S2 tokens to GeoJSON FeatureCollection

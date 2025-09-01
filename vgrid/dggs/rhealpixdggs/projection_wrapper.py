@@ -24,7 +24,7 @@ import pyproj
 import importlib
 
 # Import my modules.
-from vgrid.dggs.rhealpixdggs.utils import wrap_longitude, wrap_latitude
+from vgrid.dggs.rhealpixdggs.utils import my_round, wrap_longitude, wrap_latitude
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 
 
@@ -51,7 +51,7 @@ class Projection(object):
 
     EXAMPLES::
 
-        >>> from rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
+        >>> from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
         >>> f = Projection(ellipsoid=WGS84_ELLIPSOID, proj='rhealpix', north_square=1, south_square=0)
         >>> print(tuple(x.tolist() for x in my_round(f(0, 30), 15)))
         (0.0, 3740232.8933662786)
@@ -105,7 +105,7 @@ class Projection(object):
                 return
         else:
             # Use a projection from the PROJ library.
-            f = pyproj.Proj(proj=proj, a=a, e=e, **kwargs)
+            f = pyproj.Proj(proj=proj, a=a, e=e, **kwargs)  # type: ignore
         if not inverse:
             # Translate longitudes and latitudes so that
             # (lon_0, lat_0) maps to (0, 0) in the plane.

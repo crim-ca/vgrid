@@ -1,5 +1,13 @@
 """
-GARS DGGS Grid Generator Module
+GARS Grid Generator Module
+
+Generates GARS (Global Area Reference System) DGGS grids for specified resolutions with automatic cell generation and validation using military grid reference system.
+
+Key Functions:
+- gars_grid(): Main grid generation function for whole world
+- gars_grid_within_bbox(): Grid generation within bounding box
+- garsgrid(): User-facing function with multiple output formats
+- garsgrid_cli(): Command-line interface for grid generation
 """
 
 import json
@@ -7,7 +15,7 @@ import argparse
 from tqdm import tqdm
 from shapely.geometry import Polygon, box
 import numpy as np
-from vgrid.dggs.gars.garsgrid import GARSGrid  # Ensure the correct import path
+from gars_field.garsgrid import GARSGrid     # Ensure the correct import path
 from vgrid.utils.constants import MAX_CELLS, OUTPUT_FORMATS, STRUCTURED_FORMATS
 from vgrid.utils.geometry import graticule_dggs_to_geoseries
 from vgrid.utils.io import validate_gars_resolution, convert_to_output_format, gars_num_cells

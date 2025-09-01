@@ -1,18 +1,25 @@
+"""
+DGGAL Grid Binning Module
+
+Bins point data into DGGAL (Discrete Global Grids with Adaptive Localization) cells and computes various statistics for multiple grid types including ISEA3H, ISEA9R, IVEA3H, IVEA9R, RTEA3H, RTEA9R, and rHEALPix.
+
+Key Functions:
+- dggal_bin(): Core binning function with spatial joins and aggregation
+- dggalbin(): Main user-facing function with multiple input/output formats
+- dggalbin_cli(): Command-line interface for binning functionality
+"""
+
 import os
 import argparse
-import statistics
-from collections import Counter
 import geopandas as gpd
-from vgrid.conversion.latlon2dggs import latlon2dggal
-from vgrid.conversion.dggs2geo.dggal2geo import dggal2geojson
 from vgrid.generator.dggalgen import dggalgrid
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format, validate_dggal_resolution
 from vgrid.utils.constants import STATS_OPTIONS, OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGAL_TYPES
 
 
 def dggal_bin(
-    data,
     dggs_type: str,
+    data,
     resolution: int,
     stats: str = "count",
     category: str | None = None,
@@ -45,7 +52,7 @@ def dggal_bin(
 
 
     minx, miny, maxx, maxy = points_gdf.total_bounds  # lon/lat order
-    bbox = (miny, minx, maxy, maxx)  
+    bbox = (minx, miny, maxx, maxy)  
     id_col = f"dggal_{dggs_type}"
     grid_gdf = dggalgrid(dggs_type=dggs_type, resolution=resolution, output_format="gpd", bbox=bbox)   
     join_cols = []
@@ -127,8 +134,8 @@ def dggal_bin(
 
 
 def dggalbin(
-    data,
     dggs_type: str,
+    data,
     resolution: int,
     stats: str = "count",
     category: str | None = None,
@@ -140,8 +147,8 @@ def dggalbin(
     Bin point data into DGGAL grid cells and compute statistics from various input formats.
     """
     result_gdf = dggal_bin(
-        data=data,
         dggs_type=dggs_type,
+        data=data,
         resolution=resolution,
         stats=stats,
         category=category,
@@ -150,7 +157,7 @@ def dggalbin(
     )
 
     output_name = None
-    if output_format in OUTPUT_FORMATS:
+    if output_format in OUTPUT_FORMATS:                 
         if isinstance(data, str):
             base = os.path.splitext(os.path.basename(data))[0]
             output_name = f"{base}_{dggs_type}bin_{resolution}"
@@ -207,8 +214,8 @@ def dggalbin_cli():
 
     try:
         result = dggalbin(
-            data=args.input,
             dggs_type=args.dggs_type,
+            data=args.input,
             resolution=args.resolution,
             stats=args.statistics,
             category=args.category,

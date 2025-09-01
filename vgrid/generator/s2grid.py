@@ -1,6 +1,14 @@
 """
-S2 Grid Generator Module.
-This module provides functionality to generate S2 DGGS grids.
+S2 Grid Generator Module
+
+Generates S2 DGGS grids for specified resolutions and bounding boxes with automatic cell generation and validation.
+
+Key Functions:
+- s2_grid(): Main grid generation function with bounding box support
+- s2_grid_ids(): Returns list of S2 cell tokens for given resolution and bbox
+- s2grid(): User-facing function with multiple output formats
+- s2grid_cli(): Command-line interface for grid generation
+
 Reference:
     https://github.com/aaliddell/s2cell,
     https://medium.com/@claude.ducharme/selecting-a-geo-representation-81afeaf3bf01
@@ -9,6 +17,7 @@ Reference:
     https://github.com/google/s2geometry
     https://gis.stackexchange.com/questions/293716/creating-shapefile-of-s2-cells-for-given-level
     https://s2.readthedocs.io/en/latest/quickstart.html
+
 """
 
 import argparse
@@ -55,7 +64,7 @@ def s2_grid(resolution, bbox):
     s2_rows = []
     num_edges = 4
 
-    for cell_id in tqdm(cell_ids, desc="Generating S2 DGGS", unit=" cells"):
+    for cell_id in tqdm(cell_ids, desc="Generating DGGS", unit=" cells"):
         # Generate a Shapely Polygon
         cell_polygon = s2_cell_to_polygon(cell_id)
         s2_token = cell_id.to_token()

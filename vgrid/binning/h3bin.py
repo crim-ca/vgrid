@@ -1,3 +1,14 @@
+"""
+H3 Grid Binning Module
+
+Bins point data into H3 hexagonal grid cells and computes various statistics using Uber's hierarchical grid system.
+
+Key Functions:
+- h3_bin(): Core binning function with spatial joins and aggregation
+- h3bin(): Main user-facing function with multiple input/output formats
+- h3bin_cli(): Command-line interface for binning functionality
+"""
+
 import argparse
 import geopandas as gpd
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format, validate_h3_resolution

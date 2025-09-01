@@ -1,3 +1,26 @@
+"""
+ISEA3H to Geographic Coordinate Conversion Module
+
+This module provides functionality to convert ISEA3H (Icosahedral Snyder Equal Area 
+Aperture 3 Hexagon) cell IDs to geographic coordinates and various geometric 
+representations. ISEA3H is a hierarchical DGGS that uses hexagonal cells with 
+aperture 3 refinement.
+
+The module includes functions to:
+- Convert ISEA3H cell IDs to Shapely Polygon objects
+- Convert ISEA3H cell IDs to GeoJSON FeatureCollection format
+- Provide command-line interfaces for both conversion types
+- Calculate cell properties including area, perimeter, and edge lengths
+
+Key Functions:
+    isea3h2geo: Convert ISEA3H cell IDs to Shapely Polygons
+    isea3h2geojson: Convert ISEA3H cell IDs to GeoJSON FeatureCollection
+    isea3h2geo_cli: Command-line interface for polygon conversion
+    isea3h2geojson_cli: Command-line interface for GeoJSON conversion
+
+Note: This module is only supported on Windows systems due to OpenEaggr dependency.
+"""
+
 import json, argparse
 from shapely.geometry import mapping
 import platform

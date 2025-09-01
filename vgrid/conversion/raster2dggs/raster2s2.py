@@ -1,3 +1,14 @@
+"""
+Raster to S2 DGGS Conversion Module
+
+Converts raster data to S2 DGGS format with automatic resolution determination and multi-band support.
+
+Key Functions:
+- raster2s2(): Main conversion function with multiple output formats
+- get_nearest_s2_resolution(): Automatically determines optimal S2 resolution
+- raster2s2_cli(): Command-line interface for conversion process
+"""
+
 import os
 import argparse
 from tqdm import tqdm
@@ -14,9 +25,10 @@ from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES
 import geopandas as gpd
 from pyproj import datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
+min_res = DGGS_TYPES["s2"]["min_res"]
+max_res = DGGS_TYPES["s2"]["max_res"]
 
-
-def get_nearest_s2_resolution(raster_path):
+def get_nearest_s2_resolution(raster_path): 
     with rasterio.open(raster_path) as src:
         transform = src.transform
         crs = src.crs
@@ -37,11 +49,10 @@ def get_nearest_s2_resolution(raster_path):
 
     min_diff = float("inf")
     # Check resolutions from 0 to 15
-    min_res, max_res = DGGS_TYPES['s2']
     nearest_resolution = min_res
 
     for res in range(min_res, max_res + 1):
-        _, _, avg_area = s2_metrics(res)
+        _, _, avg_area, _ = s2_metrics(res)
         if avg_area < MIN_CELL_AREA:
             break       
         diff = abs(avg_area - cell_size)
@@ -133,7 +144,7 @@ def raster2s2_cli():
         type=int,
         required=False,
         default=None,
-        help="Resolution [0..24]",
+        help=f"S2 resolution [{min_res}..{max_res}]",
     )
 
     parser.add_argument(

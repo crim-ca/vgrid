@@ -1,3 +1,14 @@
+"""
+Raster to OLC DGGS Conversion Module
+
+Converts raster data to OLC (Open Location Code) DGGS format with automatic resolution determination and multi-band support.
+
+Key Functions:
+- raster2olc(): Main conversion function with multiple output formats
+- get_nearest_olc_resolution(): Automatically determines optimal OLC resolution
+- raster2olc_cli(): Command-line interface for conversion process
+"""
+
 import os
 import argparse
 from tqdm import tqdm
@@ -7,19 +18,19 @@ from math import cos, radians
 from vgrid.conversion.latlon2dggs import latlon2olc
 from vgrid.utils.io import validate_olc_resolution, convert_to_output_format
 from vgrid.conversion.dggs2geo.olc2geo import olc2geo
-from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, MIN_CELL_AREA
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, MIN_CELL_AREA, DGGS_TYPES
 import geopandas as gpd
 from pyproj import datadir
 os.environ["PROJ_LIB"] = datadir.get_data_dir()
-import rasterio
-
+import rasterio 
+olc_res = [2, 4, 6, 8, 10, 11, 12, 13, 14, 15]
 
 def get_nearest_olc_resolution(raster_path):
     with rasterio.open(raster_path) as src:
         transform = src.transform
         crs = src.crs
         pixel_width = transform.a
-        pixel_height = -transform.e
+        pixel_height = -transform.e 
         cell_size = pixel_width * pixel_height
 
         if crs.is_geographic:
@@ -37,8 +48,8 @@ def get_nearest_olc_resolution(raster_path):
     nearest_resolution = None
     min_diff = float("inf")
 
-    for res in [2, 4, 6, 8, 10, 11, 12, 13, 14, 15]:
-        _, _, avg_area = olc_metrics(res)
+    for res in olc_res:
+        _, _, avg_area, _ = olc_metrics(res)
         if avg_area < MIN_CELL_AREA:
             break
         diff = abs(avg_area - cell_size)
@@ -48,8 +59,6 @@ def get_nearest_olc_resolution(raster_path):
             nearest_resolution = res
 
     return cell_size, nearest_resolution
-
-
 
 
 
@@ -115,8 +124,9 @@ def raster2olc_cli():
         "--resolution",
         type=int,
         required=False,
+        choices=olc_res,    
         default=None,
-        help="Resolution [10..12]",
+        help=f"OLC resolution",
     )
 
     parser.add_argument(

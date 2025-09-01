@@ -1,3 +1,57 @@
+"""
+Latitude/Longitude to DGGS Conversion Module
+
+This module provides functions to convert latitude and longitude coordinates to various
+Discrete Global Grid System (DGGS) cell identifiers. It supports multiple DGGS types
+including H3, S2, A5, RHEALPix, ISEA4T, ISEA3H, DGGRID, EASE, QTM, OLC, Geohash,
+GEOREF, MGRS, Tilecode, Quadkey, Maidenhead, GARS, and DGGAL.
+
+Each DGGS type has its own resolution range and addressing scheme. The module includes
+both programmatic functions and command-line interfaces (CLI) for each conversion type.
+
+Supported DGGS Types:
+- H3: Uber's hexagonal grid system (res: 0-15)
+- S2: Google's spherical geometry library (res: 0-30)
+- A5: Adaptive 5-ary hierarchical grid (res: 0-29)
+- RHEALPix: Recursive Hierarchical Equal Area isoLatitude Pixelization (res: 0-15)
+- ISEA4T: Icosahedral Snyder Equal Area Aperture 4 Triangle (res: 0-39, Windows only)
+- ISEA3H: Icosahedral Snyder Equal Area Aperture 3 Hexagon (res: 0-40, Windows only)
+- DGGRID: Various DGGS types via DGGRID library
+- EASE: Equal-Area Scalable Earth Grid (res: 0-6)
+- QTM: Quaternary Triangular Mesh (res: 1-24)
+- OLC: Open Location Code/Google Plus Code (res: 2,4,6,8,10-15)
+- Geohash: Base32 encoded geocoding system (res: 1-10)
+- GEOREF: World Geographic Reference System (res: 0-10)
+- MGRS: Military Grid Reference System (res: 0-5)
+- Tilecode: Tile-based addressing system (res: 0-29)
+- Quadkey: Quadkey addressing system (res: 0-29)
+- Maidenhead: Amateur radio grid system (res: 1-4)
+- GARS: Global Area Reference System (res: 1-4)
+- DGGAL: Various DGGS types via DGGAL library
+
+Each function follows the pattern: latlon2<dggs_type>(lat, lon, res=<default_res>)
+and returns the corresponding cell identifier as a string or appropriate data type.
+
+CLI Usage Examples:
+    latlon2h3 10.775275567242561 106.70679737574993 13
+    latlon2s2 10.775275567242561 106.70679737574993 21
+    latlon2dggrid ISEA7H 10.775275567242561 106.70679737574993 13
+    latlon2dggal gnosis 10.775275567242561 106.70679737574993 8
+
+Dependencies:
+- h3: For H3 conversions
+- a5: For A5 conversions
+- dggal: For DGGAL conversions
+- gars_field: For GARS conversions
+- vgrid.dggs: For various DGGS implementations
+- geopandas: For spatial operations
+- dggrid4py: For DGGRID conversions
+- ease_dggs: For EASE conversions
+- shapely: For geometric operations
+
+Author: VGrid Team
+License: See LICENSE file
+"""
 
 from vgrid.dggs import s2, olc, geohash, georef, mgrs, maidenhead, tilecode, qtm
 import h3
@@ -6,7 +60,7 @@ from dggal import *
 app = Application(appGlobals=globals())
 pydggal_setup(app)
 
-from vgrid.dggs.gars.garsgrid import GARSGrid
+from gars_field.garsgrid import GARSGrid
 from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 
@@ -20,15 +74,11 @@ if platform.system() == "Windows":
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
 from vgrid.utils.constants import ISEA3H_RES_ACCURACY_DICT, ISEA4T_RES_ACCURACY_DICT, DGGAL_TYPES
-from dggrid4py import DGGRIDv7
-from dggrid4py import tool
-dggrid_exec = tool.get_portable_executable(".")
-dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
 
 # from vgrid.dggs.healpy_helper import _latlon2cellid
 import geopandas as gpd
 from dggrid4py.dggrid_runner import output_address_types
-from dggrid4py import tool,DGGRIDv7, dggs_types
+from dggrid4py import dggs_types
 
 from shapely import Point
 from vgrid.utils.io import  (
@@ -51,9 +101,12 @@ from vgrid.utils.io import  (
     validate_olc_resolution,
     validate_dggal_type,
     validate_dggal_resolution,
+    validate_dggrid_type,
+    validate_dggrid_resolution,
+    create_dggrid_instance,
 )
 
-from vgrid.dggs.easedggs.dggs.grid_addressing import geos_to_grid_ids
+from ease_dggs.dggs.grid_addressing import geos_to_grid_ids
 
 import argparse
 
@@ -284,26 +337,31 @@ def latlon2isea3h_cli():
         print("ISEA3H is only supported on Windows systems")
 
 
-def latlon2dggrid(dggrid_instance,dggs_type,lat, lon, res, address_type="SEQNUM"):
+def latlon2dggrid(dggrid_instance,dggs_type,lat, lon, res, output_address_type="SEQNUM"):
     point = Point(lon, lat)
+    dggs_type = validate_dggrid_type(dggs_type)
+    res = validate_dggrid_resolution(dggs_type, res)       
     geodf_points_wgs84 = gpd.GeoDataFrame([{"geometry": point}], crs="EPSG:4326")
+    
     dggrid_cell = dggrid_instance.cells_for_geo_points(
         geodf_points_wgs84=geodf_points_wgs84,
         cell_ids_only=True,
         dggs_type=dggs_type,
-        resolution=res,
+        resolution=res
     )
     seqnum = dggrid_cell.loc[0, "name"]
+    if output_address_type == "SEQNUM":
+        return seqnum
     address_type_transform = dggrid_instance.address_transform(
         [seqnum],
         dggs_type=dggs_type,
         resolution=res,
         mixed_aperture_level=None,
         input_address_type="SEQNUM",
-        output_address_type=address_type,
+        output_address_type=output_address_type,
     )
-    dggrid_cell_id = address_type_transform.loc[0, address_type]
-    return dggrid_cell_id
+    dggrid_id = address_type_transform.loc[0, output_address_type]
+    return dggrid_id
 
 def latlon2dggrid_cli():
     """
@@ -314,16 +372,17 @@ def latlon2dggrid_cli():
                                      Usage: latlon2dggrid <lat> <lon> <dggs_type> <res>. \
                                      Ex: latlon2dggrid  10.775275567242561 106.70679737574993 ISEA7H 13"
     )
-    parser.add_argument("lat", type=float, help="Input Latitude")
-    parser.add_argument("lon", type=float, help="Input Longitude")
     parser.add_argument(
         "dggs_type",
         choices=dggs_types,
         help="Select a DGGS type from the available options.",
     )
+
+    parser.add_argument("lat", type=float, help="Input Latitude")
+    parser.add_argument("lon", type=float, help="Input Longitude")
     parser.add_argument("res", type=int, help="Resolution")
     parser.add_argument(
-        "address_type",
+        "output_address_type",
         choices=output_address_types,
         default="SEQNUM",
         nargs="?",  # This makes the argument optional
@@ -332,10 +391,9 @@ def latlon2dggrid_cli():
     args = parser.parse_args()
     dggs_type = args.dggs_type
     res = args.res
-    address_type = args.address_type
-    dggrid_exec = tool.get_portable_executable(".")
-    dggrid_instance = DGGRIDv7(executable=dggrid_exec, working_dir='.', capture_logs=False, silent=True, has_gdal=False, tmp_geo_out_legacy=True, debug=False)
-    dggrid_cell_id = latlon2dggrid(dggrid_instance, dggs_type, args.lat, args.lon,res, address_type)
+    output_address_type = args.output_address_type
+    dggrid_instance = create_dggrid_instance()
+    dggrid_cell_id = latlon2dggrid(dggrid_instance, dggs_type, args.lat, args.lon, res, output_address_type)
     print(dggrid_cell_id)
 
 

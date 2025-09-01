@@ -1,12 +1,18 @@
 """
-Tetrahedron Grid Generator Module.
-This module provides functionality to generate tetrahedron faces for polyhedral projections.
+Tetrahedron Grid Generator Module
+
+Generates Tetrahedron DGGS grids with automatic cell generation and validation for tetrahedral polyhedron representation.
+
+Key Functions:
+- tetrahedron(): Main grid generation function for tetrahedral polyhedron
+- tetrahedron_cli(): Command-line interface for grid generation
 """
 
+import argparse
 from shapely.geometry import Polygon
-import json
-import os
 import geopandas as gpd
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
+from vgrid.utils.io import convert_to_output_format
 
 
 def constructGeometry(facet):
@@ -15,12 +21,15 @@ def constructGeometry(facet):
     return poly
 
 
-def tetrahedron():
+def tetrahedron(output_format="gpd"):
     """
     Generate tetrahedron faces as GeoDataFrame.
     
+    Args:
+        output_format (str, optional): Output format ('geojson', 'csv', etc.). Defaults to "gpd".
+
     Returns:
-        geopandas.GeoDataFrame: GeoDataFrame containing tetrahedron face geometries
+        dict or list: GeoJSON FeatureCollection, list of tokens, or file path depending on output_format
     """
 
     # Define facets with coordinates and cell_ids
@@ -91,20 +100,29 @@ def tetrahedron():
         crs="EPSG:4326"
     )
     
-    return gdf
+    output_name = "tetrahedron"
+    return convert_to_output_format(gdf, output_format, output_name)
 
 
 def tetrahedron_cli():
-    """Command-line interface to generate and save tetrahedron faces as GeoJSON."""
-    gdf = tetrahedron()
-    
-    # Define the GeoJSON file path
-    geojson_path = "tetrahedron.geojson"
-    
-    # Save GeoDataFrame as GeoJSON
-    gdf.to_file(geojson_path, driver="GeoJSON")
+    """CLI interface for generating tetrahedron faces."""
+    parser = argparse.ArgumentParser(description="Generate tetrahedron faces.")
 
-    print(f"Tetrahedron saved as {geojson_path}")
+    parser.add_argument(
+        "-f",
+        "--output_format",
+        type=str,
+        choices=OUTPUT_FORMATS,
+        default="gpd",
+    )
+    args = parser.parse_args()  
+    try:
+        result = tetrahedron(output_format=args.output_format)
+        if args.output_format in STRUCTURED_FORMATS:
+            print(result)
+    except ValueError as e:
+        print(f"Error: {str(e)}")
+        return
 
 
 if __name__ == "__main__":

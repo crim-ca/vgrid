@@ -1,23 +1,12 @@
 """
 Raster to rHEALPix DGGS Conversion Module
 
-This module provides functionality to convert raster data to rHEALPix (Rectified Hierarchical
-Equal Area isoLatitude Pixelization) Discrete Global Grid System (DGGS) output_format.
-
-The module supports:
-- Automatic resolution determination based on raster cell size
-- Multi-band raster processing
-- Output in both GeoJSON and CSV formats
-- Command-line interface for batch processing
+Converts raster data to rHEALPix (Rectified Hierarchical Equal Area isoLatitude Pixelization) DGGS format with automatic resolution determination and multi-band support.
 
 Key Functions:
-- raster2rhealpix: Main conversion function
-- get_nearest_rhealpix_resolution: Determines optimal rHEALPix resolution
-- raster2rhealpix_cli: Command-line interface
-
-The rHEALPix DGGS provides equal-area hierarchical tessellations of the sphere,
-making it suitable for global raster data analysis and visualization.
-
+- raster2rhealpix(): Main conversion function with multiple output formats
+- get_nearest_rhealpix_resolution(): Automatically determines optimal rHEALPix resolution
+- raster2rhealpix_cli(): Command-line interface for conversion process
 """
 
 import os
@@ -28,7 +17,7 @@ from vgrid.utils.geometry import geodesic_dggs_metrics, rhealpix_cell_to_polygon
 from vgrid.utils.io import validate_rhealpix_resolution, convert_to_output_format       
 from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS, DGGS_TYPES, MIN_CELL_AREA
 from math import cos, radians
-from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
+from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS      
 from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 import geopandas as gpd
 from pyproj import datadir
@@ -36,6 +25,8 @@ os.environ["PROJ_LIB"] = datadir.get_data_dir()
 import rasterio
 E = WGS84_ELLIPSOID
 rhealpix_dggs = RHEALPixDGGS(ellipsoid=E, north_square=1, south_square=3, N_side=3)
+min_res = DGGS_TYPES["rhealpix"]["min_res"]
+max_res = DGGS_TYPES["rhealpix"]["max_res"]
 
 def get_nearest_rhealpix_resolution(raster_path):
     """
@@ -60,10 +51,10 @@ def get_nearest_rhealpix_resolution(raster_path):
             cell_size = pixel_width_m * pixel_height_m
 
     min_diff = float("inf")
-    min_res, max_res = DGGS_TYPES["rhealpix"]
     nearest_resolution = min_res
+    
     for res in range(min_res, max_res + 1):
-        _, _, avg_area = rhealpix_metrics(res)
+        _, _, avg_area, _ = rhealpix_metrics(res)
         if avg_area < MIN_CELL_AREA:
             break       
         diff = abs(avg_area - cell_size)
@@ -84,7 +75,8 @@ def raster2rhealpix(raster_path, resolution=None, output_format="gpd"):
         print(f"Cell size: {cell_size} m2")
         print(f"Nearest rHEALPix resolution determined: {resolution}")
     else:
-        resolution = validate_rhealpix_resolution(resolution)   
+        resolution = validate_rhealpix_resolution(resolution)
+     
     # Open the raster file to get metadata and data
     with rasterio.open(raster_path) as src:
         raster_data = src.read()  # Read all bands
@@ -154,7 +146,7 @@ def raster2rhealpix_cli():
         type=int,
         required=False,
         default=None,
-        help="Resolution [0..15]",
+        help=f"rHEALPix resolution [{min_res}..{max_res}]. Required when topology=False, auto-calculated when topology=True",
     )
     parser.add_argument(
         "-f",

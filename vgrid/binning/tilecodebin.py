@@ -1,3 +1,14 @@
+"""
+Tilecode Grid Binning Module
+
+Bins point data into Tilecode grid cells and computes various statistics using hierarchical geospatial indexing system for efficient spatial queries.
+
+Key Functions:
+- tilecode_bin(): Core binning function with spatial joins and aggregation
+- tilecodebin(): Main user-facing function with multiple input/output formats
+- tilecodebin_cli(): Command-line interface for binning functionality
+"""
+
 import argparse
 import geopandas as gpd
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format, validate_tilecode_resolution

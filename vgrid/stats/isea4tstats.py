@@ -8,12 +8,14 @@ import geopandas as gpd
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
-from vgrid.utils.constants import AUTHALIC_AREA, VMIN_TRI, VMAX_TRI, VCENTER_TRI
+from vgrid.utils.constants import AUTHALIC_AREA, VMIN_TRI, VMAX_TRI, VCENTER_TRI, DGGS_TYPES
 from vgrid.generator.isea4tgrid import isea4tgrid
-from vgrid.utils.geometry import check_crossing_geom
+from vgrid.utils.geometry import check_crossing_geom, characteristic_length_scale
 import math
+min_res = DGGS_TYPES["isea4t"]["min_res"]
+max_res = DGGS_TYPES["isea4t"]["max_res"]
 
-def isea4t_metrics(res, unit: str = "m"):
+def isea4t_metrics(res, unit: str = "km"):                       # length unit is km, area unit is km2
     """
     Calculate metrics for ISEA4T DGGS cells at a given resolution.
     
@@ -30,21 +32,18 @@ def isea4t_metrics(res, unit: str = "m"):
         raise ValueError("unit must be one of {'m','km'}")
     
     num_cells = 20 * (4**res)
-    avg_cell_area_km2 = AUTHALIC_AREA / num_cells
-    avg_edge_len_km = math.sqrt((4 * avg_cell_area_km2) / math.sqrt(3))
-    
+    avg_cell_area = AUTHALIC_AREA / num_cells # cell area in km²
+    avg_edge_len = math.sqrt((4 * avg_cell_area) / math.sqrt(3)) # edge length in km
+    cls = characteristic_length_scale(avg_cell_area, unit=unit)
     # Convert to requested unit
     if unit == "m":
-        avg_edge_len = avg_edge_len_km * 1000
-        avg_cell_area = avg_cell_area_km2 * (10**6)
-    else:  # unit == "km"
-        avg_edge_len = avg_edge_len_km * 1000
-        avg_cell_area = avg_cell_area_km2 * (10**6)
-    
-    return num_cells, avg_edge_len, avg_cell_area
+        avg_edge_len = avg_edge_len * 1000 # edge length in m
+        avg_cell_area = avg_cell_area * (10**6) # cell area in m²
+
+    return num_cells, avg_edge_len, avg_cell_area, cls
 
 
-def isea4tstats(unit: str = "m"):
+def isea4tstats(unit: str = "km"):                       # length unit is km, area unit is km2
     """
     Generate statistics for ISEA4T DGGS cells.
     
@@ -63,39 +62,39 @@ def isea4tstats(unit: str = "m"):
     if unit not in {"m", "km"}:
         raise ValueError("unit must be one of {'m','km'}")
 
-    min_res = 0
-    max_res = 39
+  
     
     # Initialize lists to store data
     resolutions = []
     num_cells_list = []
     avg_edge_lens = []
     avg_cell_areas = []
-    
+    cls_list = []
     for res in range(min_res, max_res + 1):
-        num_cells, avg_edge_len, avg_cell_area = isea4t_metrics(res, unit=unit)
+        num_cells, avg_edge_len, avg_cell_area, cls = isea4t_metrics(res, unit=unit)       # length unit is km, area unit is km2
         resolutions.append(res)
         num_cells_list.append(num_cells)
         avg_edge_lens.append(avg_edge_len)
         avg_cell_areas.append(avg_cell_area)
-    
+        cls_list.append(cls)
     # Create DataFrame
     # Build column labels with unit awareness
     avg_edge_len = f"avg_edge_len_{unit}"
     unit_area_label = {"m": "m2", "km": "km2"}[unit]
     avg_cell_area = f"avg_cell_area_{unit_area_label}"
-
+    cls_label = f"cls_{unit}"
     df = pd.DataFrame({
         'resolution': resolutions,
         'number_of_cells': num_cells_list,
         avg_edge_len: avg_edge_lens,
-        avg_cell_area: avg_cell_areas
+        avg_cell_area: avg_cell_areas,
+        cls_label: cls_list
     })
     
     return df
 
 
-def isea4tstats_cli(unit: str = "m"):
+def isea4tstats_cli():
     """
     Command-line interface for generating ISEA4T DGGS statistics.
 
@@ -103,7 +102,7 @@ def isea4tstats_cli(unit: str = "m"):
       -unit, --unit {m,km}
     """
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default=None)
+    parser.add_argument('-unit', '--unit', dest='unit', choices=['m', 'km'], default="km")              
     args, _ = parser.parse_known_args()
 
     unit = args.unit if args.unit is not None else unit
@@ -112,7 +111,7 @@ def isea4tstats_cli(unit: str = "m"):
     df = isea4tstats(unit=unit)
     
     # Display the DataFrame
-    print(df.to_string(index=False))
+    print(df)    
 
 
 def isea4tinspect(res):
@@ -203,6 +202,99 @@ def isea4t_compactness(isea4t_gpd):
     cb_ax.set_xlabel(xlabel= "ISEA4T IPQ Compactness",fontsize=14)
     ax.margins(0)
     ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+    plt.tight_layout()
+
+def isea4t_norm_area_hist(isea4t_gpd):
+    """
+    Plot histogram of normalized area for ISEA4T cells.
+    
+    This function creates a histogram visualization showing the distribution
+    of normalized areas for ISEA4T cells, helping to understand area variations
+    and identify patterns in area distortion.
+    
+    Args:
+        isea4t_gpd: GeoDataFrame from isea4tinspect function
+    """
+    # Filter out cells that cross the dateline
+    isea4t_gpd_filtered = isea4t_gpd[~isea4t_gpd['crossed']]
+    
+    # Create the histogram with color ramp
+    fig, ax = plt.subplots(figsize=(10, 6))
+    
+    # Get histogram data
+    counts, bins, patches = ax.hist(isea4t_gpd_filtered['norm_area'], bins=50, alpha=0.7, edgecolor='black')
+    
+    # Create color ramp using the same normalization as the map function
+    vmin, vmax, vcenter = isea4t_gpd_filtered['norm_area'].min(), isea4t_gpd_filtered['norm_area'].max(), 1
+    norm = TwoSlopeNorm(vmin=vmin, vcenter=vcenter, vmax=vmax)
+    
+    # Apply colors to histogram bars using the same color mapping as the map
+    for i, patch in enumerate(patches):
+        # Use the center of each bin for color mapping
+        bin_center = (bins[i] + bins[i+1]) / 2
+        color = plt.cm.RdYlBu_r(norm(bin_center))
+        patch.set_facecolor(color)
+    
+    # Add reference line at mean area (norm_area = 1)
+    ax.axvline(x=1, color='red', linestyle='--', linewidth=2, label='Mean Area (norm_area = 1)')
+    
+    # Add statistics text box
+    stats_text = f'Mean: {isea4t_gpd_filtered["norm_area"].mean():.3f}\nStd: {isea4t_gpd_filtered["norm_area"].std():.3f}\nMin: {isea4t_gpd_filtered["norm_area"].min():.3f}\nMax: {isea4t_gpd_filtered["norm_area"].max():.3f}'
+    ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=12, verticalalignment='top', 
+             bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+    
+    # Customize the plot
+    ax.set_xlabel('ISEA4T normalized area', fontsize=14)
+    ax.set_ylabel('Number of cells', fontsize=14)
+    ax.legend(fontsize=12)
+    ax.grid(True, alpha=0.3)
+    
+    plt.tight_layout()
+
+def isea4t_compactness_hist(isea4t_gpd):
+    """
+    Plot histogram of IPQ compactness for ISEA4T cells.
+    
+    This function creates a histogram visualization showing the distribution
+    of Isoperimetric Quotient (IPQ) compactness values for ISEA4T cells, helping
+    to understand how close cells are to being regular triangles.
+    
+    Args:
+        isea4t_gpd: GeoDataFrame from isea4tinspect function
+    """
+    # Filter out cells that cross the dateline
+    isea4t_gpd_filtered = isea4t_gpd[~isea4t_gpd['crossed']]
+    
+    # Create the histogram with color ramp
+    fig, ax = plt.subplots(figsize=(10, 6))
+    
+    # Get histogram data
+    counts, bins, patches = ax.hist(isea4t_gpd_filtered['ipq'], bins=50, alpha=0.7, edgecolor='black')
+    
+    # Create color ramp using the same normalization as the map function
+    norm = TwoSlopeNorm(vmin=VMIN_TRI, vcenter=VCENTER_TRI, vmax=VMAX_TRI)
+    
+    # Apply colors to histogram bars using the same color mapping as the map
+    for i, patch in enumerate(patches):
+        # Use the center of each bin for color mapping
+        bin_center = (bins[i] + bins[i+1]) / 2
+        color = plt.cm.viridis(norm(bin_center))
+        patch.set_facecolor(color)
+    
+    # Add reference line at ideal triangle IPQ value (0.604)
+    ax.axvline(x=0.604, color='red', linestyle='--', linewidth=2, label='Ideal Triangle (IPQ = 0.604)')
+    
+    # Add statistics text box
+    stats_text = f'Mean: {isea4t_gpd_filtered["ipq"].mean():.3f}\nStd: {isea4t_gpd_filtered["ipq"].std():.3f}\nMin: {isea4t_gpd_filtered["ipq"].min():.3f}\nMax: {isea4t_gpd_filtered["ipq"].max():.3f}'
+    ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=12, verticalalignment='top', 
+             bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+    
+    # Customize the plot
+    ax.set_xlabel('ISEA4T IPQ Compactness', fontsize=14)
+    ax.set_ylabel('Number of cells', fontsize=14)
+    ax.legend(fontsize=12)
+    ax.grid(True, alpha=0.3)
+    
     plt.tight_layout()
 
 def isea4tinspect_cli():

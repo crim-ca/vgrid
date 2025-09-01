@@ -1,20 +1,12 @@
 
 """
-MGRS Grid Generator Module.
+MGRS Grid Generator Module
 
-This module provides functionality to generate Military Grid Reference System (MGRS)
-Discrete Global Grid System (DGGS) grids. MGRS is a geocoordinate standard used
-by NATO militaries for locating points on Earth.
-
-The module supports:
-- Generation of MGRS grids for specific Grid Zone Designators (GZD)
-- Multiple output formats (GeoJSON, CSV, Shapefile, GeoPackage, Parquet)
-- Resolution levels from 0 to 5
-- UTM coordinate system transformations
+Generates MGRS (Military Grid Reference System) DGGS grids for specified resolutions with automatic cell generation and validation using NATO military coordinate system.
 
 Key Functions:
-- mgrs_grid(): Creates MGRS grid cells for a given GZD and resolution
-- convert_mgrsgrid_output_format(): Converts grid data to various output formats
+- mgrs_grid(): Main grid generation function with GZD support
+- mgrsgrid(): User-facing function with multiple output formats
 - mgrsgrid_cli(): Command-line interface for grid generation
 """
 

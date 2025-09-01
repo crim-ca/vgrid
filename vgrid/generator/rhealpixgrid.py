@@ -1,9 +1,16 @@
 """
-rHEALPix DGGS Grid Generator Module
+rHEALPix Grid Generator Module
+
+Generates rHEALPix DGGS grids for specified resolutions with automatic cell generation and validation using hierarchical equal-area grid system.
+
+Key Functions:
+- rhealpix_grid(): Main grid generation function for whole world
+- rhealpix_grid_within_bbox(): Grid generation within bounding box
+- rhealpixgrid(): User-facing function with multiple output formats
+- rhealpixgrid_cli(): Command-line interface for grid generation
 """
 import argparse
-import json
-from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS
+from vgrid.dggs.rhealpixdggs.dggs import RHEALPixDGGS        
 from shapely.geometry import box, shape
 from tqdm import tqdm
 from shapely.ops import unary_union

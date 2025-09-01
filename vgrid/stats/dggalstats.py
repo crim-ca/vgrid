@@ -17,7 +17,7 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.colors import TwoSlopeNorm
 
-from vgrid.utils.geometry import check_crossing_geom, geod
+from vgrid.utils.geometry import check_crossing_geom, geod, characteristic_length_scale	
 from vgrid.utils.constants import AUTHALIC_AREA, DGGAL_TYPES, VMIN_QUAD, VMAX_QUAD, VCENTER_QUAD, VMIN_HEX, VMAX_HEX, VCENTER_HEX
 from vgrid.generator.dggalgen import dggalgrid                                  
 from pyproj import Geod
@@ -99,7 +99,7 @@ def dggalinfo_cli():
 		print(result)
 
 
-def dggal_metrics(dggs_type: str, res: int, unit: str = "m"):
+def dggal_metrics(dggs_type: str, res: int, unit: str = "km"):					# length unit is km, area unit is km2
 	"""
 	Calculate metrics for DGGAL cells at a given resolution.
 	
@@ -142,27 +142,24 @@ def dggal_metrics(dggs_type: str, res: int, unit: str = "m"):
 	else:
 		num_cells = 1
 
-	avg_cell_area_km2 = AUTHALIC_AREA / num_cells
-	
+	avg_cell_area = AUTHALIC_AREA / num_cells
+	cls = characteristic_length_scale(avg_cell_area, unit=unit)
 	# Calculate average edge length based on the number of edges
 	if num_edges == 6:  # Hexagonal cells
-		avg_edge_len_km = math.sqrt((2 * avg_cell_area_km2) / (3 * math.sqrt(3)))
+		avg_edge_len = math.sqrt((2 * avg_cell_area) / (3 * math.sqrt(3)))
 	else:  # Square or other polygonal cells
-		avg_edge_len_km = math.sqrt(avg_cell_area_km2)
+		avg_edge_len = math.sqrt(avg_cell_area)
 		
 	# Convert to requested unit
 	if unit_norm == "m":
-		avg_edge_len = avg_edge_len_km * 1000
-		avg_cell_area = avg_cell_area_km2 * (10**6)
-	else:  # unit == "km"
-		avg_edge_len = avg_edge_len_km
-		avg_cell_area = avg_cell_area_km2
+		avg_edge_len = avg_edge_len * 1000
+		avg_cell_area = avg_cell_area * (10**6)
 
-	return num_cells, avg_edge_len, avg_cell_area 
+	return num_cells, avg_edge_len, avg_cell_area, cls
 
 
-def dggalstats(dggs_type: str, unit: str = "m") -> pd.DataFrame | None:
-	"""
+def dggalstats(dggs_type: str, unit: str = "km") -> pd.DataFrame | None:			# length unit is km, area unit is km2
+	"""	
 	Compute and return a DataFrame of DGGAL metrics per resolution for the given type.
 
 	Args:
@@ -173,6 +170,7 @@ def dggalstats(dggs_type: str, unit: str = "m") -> pd.DataFrame | None:
 		pandas DataFrame with columns for resolution, number of cells, average edge length,
 		and average cell area in the requested units.
 	"""
+	dggs_type = validate_dggal_type(dggs_type)	
 	min_res = int(DGGAL_TYPES[dggs_type]["min_res"])
 	max_res = int(DGGAL_TYPES[dggs_type]["max_res"])
 	
@@ -181,24 +179,25 @@ def dggalstats(dggs_type: str, unit: str = "m") -> pd.DataFrame | None:
 	num_cells_list = []
 	avg_edge_lens = []
 	avg_cell_areas = []
-	
+	cls_list = []
 	for res in range(min_res, max_res + 1):
-		num_cells, avg_edge_len, avg_cell_area = dggal_metrics(dggs_type, res, unit=unit)
+		num_cells, avg_edge_len, avg_cell_area, cls = dggal_metrics(dggs_type, res, unit=unit)       # length unit is km, area unit is km2
 		resolutions.append(res)
 		num_cells_list.append(num_cells)
 		avg_edge_lens.append(avg_edge_len)
 		avg_cell_areas.append(avg_cell_area)
-	
+		cls_list.append(cls)
 	# Build column labels with unit awareness
 	avg_edge_len_col = f"avg_edge_len_{unit}"
 	unit_area_label = {"m": "m2", "km": "km2"}[unit]
 	avg_cell_area_col = f"avg_cell_area_{unit_area_label}"
-
+	cls_label = f"cls_{unit}"
 	df = pd.DataFrame({
 		"resolution": resolutions,
 		"number_of_cells": num_cells_list,
 		avg_edge_len_col: avg_edge_lens,
 		avg_cell_area_col: avg_cell_areas,
+		cls_label: cls_list
 	})
 	
 	return df
@@ -213,19 +212,14 @@ def dggalstats_cli():
 	  --minres, --maxres
 	"""
 	parser = argparse.ArgumentParser(add_help=False)
-	# Positional shorthand: dggalstats isea3h
-	parser.add_argument("pos_dggs_type", nargs="?", choices=DGGAL_TYPES.keys())
-	# Optional flag remains supported for type
 	parser.add_argument("-dggs", "--dggs_type", dest="dggs_type", choices=DGGAL_TYPES.keys())
-	args, _ = parser.parse_known_args()
+	parser.add_argument("-unit", "--unit", dest="unit", choices=["m", "km"], default="km")
+	args = parser.parse_args()
 
-	# Resolve parameters from positional or flagged inputs
-	dggs_type = args.pos_dggs_type or args.dggs_type
+	dggs_type = args.dggs_type
+	unit = args.unit
 
-	if dggs_type is None:
-		raise SystemExit("Error: dggs_type is required. Usage: dggalstats <dggs_type> or with flag -t")
-
-	result = dggalstats(dggs_type)
+	result = dggalstats(dggs_type, unit)
 	if result is not None:
 		print(result)
 
@@ -312,6 +306,113 @@ def dggal_compactness(gdf: gpd.GeoDataFrame, dggs_type: str = "DGGAL", crs: str 
 	cb_ax.set_xlabel(xlabel=f"{dggs_type.upper()} IPQ Compactness", fontsize=14)
 	ax.margins(0)
 	ax.tick_params(left=False, labelleft=False, bottom=False, labelbottom=False)
+	plt.tight_layout()
+
+
+def dggal_norm_area_hist(gdf, dggs_type="DGGAL"):
+	"""
+	Plot histogram of normalized area for DGGAL cells.
+	
+	This function creates a histogram visualization showing the distribution
+	of normalized areas for DGGAL cells, helping to understand area variations
+	and identify patterns in area distortion.
+	
+	Args:
+		gdf: GeoDataFrame from dggalinspect function
+		dggs_type: DGGS type name for labeling
+	"""
+	# Filter out cells that cross the dateline
+	gdf_filtered = gdf[~gdf['crossed']]
+	
+	# Create the histogram with color ramp
+	fig, ax = plt.subplots(figsize=(10, 6))
+	
+	# Get histogram data
+	counts, bins, patches = ax.hist(gdf_filtered['norm_area'], bins=50, alpha=0.7, edgecolor='black')
+	
+	# Create color ramp using the same normalization as the map function
+	vmin, vmax, vcenter = gdf_filtered['norm_area'].min(), gdf_filtered['norm_area'].max(), 1
+	norm = TwoSlopeNorm(vmin=vmin, vcenter=vcenter, vmax=vmax)
+	
+	# Apply colors to histogram bars using the same color mapping as the map
+	for i, patch in enumerate(patches):
+		# Use the center of each bin for color mapping
+		bin_center = (bins[i] + bins[i+1]) / 2
+		color = plt.cm.RdYlBu_r(norm(bin_center))
+		patch.set_facecolor(color)
+	
+	# Add reference line at mean area (norm_area = 1)
+	ax.axvline(x=1, color='red', linestyle='--', linewidth=2, label='Mean Area (norm_area = 1)')
+	
+	# Add statistics text box
+	stats_text = f'Mean: {gdf_filtered["norm_area"].mean():.3f}\nStd: {gdf_filtered["norm_area"].std():.3f}\nMin: {gdf_filtered["norm_area"].min():.3f}\nMax: {gdf_filtered["norm_area"].max():.3f}'
+	ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=12, verticalalignment='top', 
+			 bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+	
+	# Customize the plot
+	ax.set_xlabel(f'{dggs_type.upper()} normalized area', fontsize=14)
+	ax.set_ylabel('Number of cells', fontsize=14)
+	ax.legend(fontsize=12)
+	ax.grid(True, alpha=0.3)
+	
+	plt.tight_layout()
+
+
+def dggal_compactness_hist(gdf, dggs_type="DGGAL"):
+	"""
+	Plot histogram of IPQ compactness for DGGAL cells.
+	
+	This function creates a histogram visualization showing the distribution
+	of Isoperimetric Quotient (IPQ) compactness values for DGGAL cells, helping
+	to understand how close cells are to being regular shapes.
+	
+	Args:
+		gdf: GeoDataFrame from dggalinspect function
+		dggs_type: DGGS type name for labeling and determining ideal IPQ values
+	"""
+	# Filter out cells that cross the dateline
+	gdf_filtered = gdf[~gdf['crossed']]
+	
+	# Create the histogram with color ramp
+	fig, ax = plt.subplots(figsize=(10, 6))
+	
+	# Get histogram data
+	counts, bins, patches = ax.hist(gdf_filtered['ipq'], bins=50, alpha=0.7, edgecolor='black')
+	
+	# Create color ramp using the same normalization as the map function
+	dggs_type_norm = str(dggs_type).strip().lower()
+	if dggs_type_norm in ["isea3h", "ivea3h", "rtea3h"]:
+		# Hexagonal cells
+		norm = TwoSlopeNorm(vmin=VMIN_HEX, vcenter=VCENTER_HEX, vmax=VMAX_HEX)
+		ideal_ipq = 0.907  # Ideal hexagon
+		shape_name = "Hexagon"
+	else:
+		# Quadrilateral cells (gnosis, isea9r, ivea9r, rtea9r, rhealpix)
+		norm = TwoSlopeNorm(vmin=VMIN_QUAD, vcenter=VCENTER_QUAD, vmax=VMAX_QUAD)
+		ideal_ipq = 0.785  # Ideal square (π/4)
+		shape_name = "Square"
+	
+	# Apply colors to histogram bars using the same color mapping as the map
+	for i, patch in enumerate(patches):
+		# Use the center of each bin for color mapping
+		bin_center = (bins[i] + bins[i+1]) / 2
+		color = plt.cm.viridis(norm(bin_center))
+		patch.set_facecolor(color)
+	
+	# Add reference line at ideal IPQ value
+	ax.axvline(x=ideal_ipq, color='red', linestyle='--', linewidth=2, label=f'Ideal {shape_name} (IPQ = {ideal_ipq:.3f})')
+	
+	# Add statistics text box
+	stats_text = f'Mean: {gdf_filtered["ipq"].mean():.3f}\nStd: {gdf_filtered["ipq"].std():.3f}\nMin: {gdf_filtered["ipq"].min():.3f}\nMax: {gdf_filtered["ipq"].max():.3f}'
+	ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=12, verticalalignment='top', 
+			 bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
+	
+	# Customize the plot
+	ax.set_xlabel(f'{dggs_type.upper()} IPQ Compactness', fontsize=14)
+	ax.set_ylabel('Number of cells', fontsize=14)
+	ax.legend(fontsize=12)
+	ax.grid(True, alpha=0.3)
+	
 	plt.tight_layout()
 
 

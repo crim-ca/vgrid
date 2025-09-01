@@ -1,4 +1,19 @@
-from vgrid.dggs.gars import garsgrid
+"""
+GARS to Geographic Coordinate Conversion Module
+
+This module provides functionality to convert GARS (Global Area Reference System) 
+cell IDs to geographic coordinates and various geometric representations. GARS is 
+a standardized system for identifying areas on the Earth's surface using 
+latitude/longitude-based grid cells.
+
+The module includes functions to:
+- Convert GARS cell IDs to Shapely Polygon objects
+- Convert GARS cell IDs to GeoJSON FeatureCollection format
+- Provide command-line interfaces for both conversion types
+- Handle different resolution levels (30min, 15min, 5min, 1min)
+"""
+
+from gars_field import garsgrid
 from shapely.geometry import Polygon
 import json
 import argparse

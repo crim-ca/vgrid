@@ -1,3 +1,14 @@
+"""
+Quadkey Grid Binning Module
+
+Bins point data into Quadkey grid cells and computes various statistics using hierarchical geospatial indexing system used by mapping services.
+
+Key Functions:
+- quadkey_bin(): Core binning function with spatial joins and aggregation
+- quadkeybin(): Main user-facing function with multiple input/output formats
+- quadkeybin_cli(): Command-line interface for binning functionality
+"""
+
 import argparse
 import geopandas as gpd
 from vgrid.utils.io import process_input_data_bin, convert_to_output_format, validate_quadkey_resolution

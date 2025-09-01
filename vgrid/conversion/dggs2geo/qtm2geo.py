@@ -11,8 +11,6 @@ Functions:
     qtm2geo_cli: Command-line interface for qtm2geo
     qtm2geojson_cli: Command-line interface for qtm2geojson
 
-The module supports both single QTM IDs and lists of QTM IDs, automatically skipping
-invalid or error-prone cells during conversion.
 """
 
 import json

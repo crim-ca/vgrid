@@ -11,7 +11,7 @@ returned as Python objects. The main functions are:
 - easecompact_cli: Command-line interface for compaction.
 - easeexpand_cli: Command-line interface for expansion.
 
-Dependencies: geopandas, pandas, shapely, vgrid.dggs.easedggs, vgrid DGGS.
+Dependencies: geopandas, pandas, shapely, ease_dggs, vgrid DGGS.
 """
 import os
 import argparse
@@ -21,8 +21,8 @@ import re
 from vgrid.conversion.dggs2geo.ease2geo import ease2geo
 from vgrid.utils.geometry import geodesic_dggs_to_geoseries, get_ease_resolution
 from vgrid.utils.io import process_input_data_compact, convert_to_output_format
-from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS
-from vgrid.dggs.easedggs.dggs.hierarchy import _parent_to_children
+from vgrid.utils.constants import OUTPUT_FORMATS, STRUCTURED_FORMATS        
+from ease_dggs.dggs.hierarchy import _parent_to_children
 
 # --- EASE Compaction/Expansion Logic ---
 

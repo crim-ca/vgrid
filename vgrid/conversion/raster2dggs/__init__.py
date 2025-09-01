@@ -15,8 +15,9 @@ from .raster2olc import raster2olc
 from .raster2geohash import raster2geohash
 from .raster2tilecode import raster2tilecode
 from .raster2quadkey import raster2quadkey
+from .raster2dggrid import raster2dggrid
 
 __all__ = [
     'raster2h3', 'raster2s2', 'raster2a5', 'raster2rhealpix', 'raster2isea4t', 'raster2qtm',
-    'raster2olc', 'raster2geohash', 'raster2tilecode', 'raster2quadkey'
+    'raster2olc', 'raster2geohash', 'raster2tilecode', 'raster2quadkey', 'raster2dggrid'
 ]

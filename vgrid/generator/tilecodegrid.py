@@ -1,5 +1,13 @@
 """
-Tilecode DGGS Grid Generator Module
+Tilecode Grid Generator Module
+
+Generates Tilecode DGGS grids for specified resolutions with automatic cell generation and validation using hierarchical geospatial indexing system.
+
+Key Functions:
+- tilecode_grid(): Main grid generation function with bounding box support
+- tilecode_grid_resample(): Grid generation within GeoJSON features
+- tilecodegrid(): User-facing function with multiple output formats
+- tilecodegrid_cli(): Command-line interface for grid generation
 """
 
 import argparse
