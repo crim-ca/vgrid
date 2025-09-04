@@ -75,7 +75,7 @@ def get_nearest_dggrid_resolution(dggrid_instance, dggs_type, raster_path):
 
 
 def raster2dggrid(dggrid_instance,  dggs_type: str, raster_path,  resolution: int | None = None,
-                 output_format: str = "gpd"):   
+                 output_format: str = "gpd", dggrid_input_address_type: str = "SEQNUM"):
     """
     Convert raster data to DGGRID grid cells for a given type and resolution.
 
@@ -83,6 +83,7 @@ def raster2dggrid(dggrid_instance,  dggs_type: str, raster_path,  resolution: in
     - dggrid_instance: DGGRID instance for grid operations
     - dggs_type: one of DGGRID_TYPES
     - resolution: integer resolution understood by DGGRID for the chosen type. If None, auto-selected
+    - dggrid_input_address_type: input address representation for the chosen DGGS type
     - output_format: see OUTPUT_FORMATS
     """
     dggs_type = validate_dggrid_type(dggs_type)
@@ -122,7 +123,7 @@ def raster2dggrid(dggrid_instance,  dggs_type: str, raster_path,  resolution: in
     for dggrid_id, band_values in tqdm(dggrid_ids_band_values.items(), desc="Converting raster to DGGRID", unit=" cells"):
         try:
             # Convert zone to geometry using dggrid2geo
-            cell_polygon = dggrid2geo(dggrid_instance, dggs_type, dggrid_id, resolution)
+            cell_polygon = dggrid2geo(dggrid_instance, dggs_type, dggrid_id, resolution, dggrid_input_address_type)
             
             # Get cell metrics
             if isinstance(cell_polygon, gpd.GeoDataFrame) and not cell_polygon.empty:
